@@ -1,3 +1,4 @@
+// components/portal/article-reader-controls.tsx
 "use client"
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
@@ -58,39 +59,54 @@ export function ArticleReaderControls({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--theme-card-border)] py-3">
+      {/* কালবেলা স্টাইল সোশ্যাল শেয়ার ও ফন্ট সাইজ বার */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--theme-card-border)] py-2.5 my-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {/* Facebook */}
           <a
             href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Facebook-এ সংবাদ শেয়ার করুন"
-            className="inline-flex size-9 items-center justify-center rounded-full bg-[#1877f2] text-white shadow-sm transition hover:brightness-110"
+            aria-label="Facebook-এ শেয়ার করুন"
+            className="inline-flex size-8.5 items-center justify-center rounded-full bg-[#1877f2] text-white shadow-xs transition hover:opacity-90 active:scale-95"
           >
-            <span className="font-sans text-lg font-bold leading-none" aria-hidden="true">f</span>
+            <span className="font-sans text-base font-bold leading-none" aria-hidden="true">f</span>
           </a>
+          {/* Messenger */}
           <button
             type="button"
             onClick={shareToMessenger}
-            aria-label="মেসেঞ্জারে সংবাদ শেয়ার করুন"
-            className="inline-flex size-9 items-center justify-center rounded-full bg-[#0084ff] text-white shadow-sm transition hover:brightness-110"
+            aria-label="মেসেঞ্জারে শেয়ার করুন"
+            className="inline-flex size-8.5 items-center justify-center rounded-full bg-[#0084ff] text-white shadow-xs transition hover:opacity-90 active:scale-95 cursor-pointer"
           >
             <MessageCircle className="size-4" aria-hidden="true" />
           </button>
+          {/* WhatsApp */}
           <a
             href={`https://api.whatsapp.com/send?text=${encodedText}`}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="WhatsApp-এ সংবাদ শেয়ার করুন"
-            className="inline-flex size-9 items-center justify-center rounded-full bg-[#25d366] text-white shadow-sm transition hover:brightness-110"
+            aria-label="WhatsApp-এ শেয়ার করুন"
+            className="inline-flex size-8.5 items-center justify-center rounded-full bg-[#25d366] text-white shadow-xs transition hover:opacity-90 active:scale-95"
           >
             <Phone className="size-4" aria-hidden="true" />
           </a>
+          {/* X / Twitter */}
+          <a
+            href={`https://twitter.com/intent/tweet?text=${encodedText}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="X-এ শেয়ার করুন"
+            className="inline-flex size-8.5 items-center justify-center rounded-full bg-black text-white shadow-xs transition hover:opacity-90 active:scale-95"
+          >
+            <span className="font-bold text-xs">X</span>
+          </a>
+          {/* Copy Link */}
           <button
             type="button"
             onClick={() => copyLink()}
             aria-label="সংবাদের লিংক কপি করুন"
-            className="inline-flex size-9 items-center justify-center rounded-full bg-rose-500 text-white shadow-sm transition hover:bg-rose-600"
+            className="inline-flex size-8.5 items-center justify-center rounded-full bg-slate-700 hover:bg-slate-800 text-white shadow-xs transition active:scale-95 cursor-pointer"
           >
             {copyStatus === "লিংক কপি হয়েছে" ? (
               <Check className="size-4" aria-hidden="true" />
@@ -106,21 +122,22 @@ export function ArticleReaderControls({
             author={author}
             createdAt={createdAt}
             size="md"
-            className="size-9 rounded-full"
+            className="size-8.5 rounded-full"
           />
           {copyStatus && (
-            <span className="text-xs text-[var(--theme-text-body)]" aria-live="polite">
+            <span className="text-xs text-[var(--theme-text-body)] font-bold ml-1 animate-in fade-in" aria-live="polite">
               {copyStatus}
             </span>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1" aria-label="লেখার আকার">
+        {/* কালবেলা স্টাইল অ- / অ+ বাটন */}
+        <div className="flex shrink-0 items-center gap-1.5" aria-label="লেখার আকার">
           <button
             type="button"
             onClick={() => setFontSize((size) => Math.max(15, size - 1))}
             disabled={fontSize <= 15}
-            className="inline-flex h-9 min-w-10 items-center justify-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm font-bold text-slate-800 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-8 items-center justify-center rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2.5 text-xs font-bold text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
             aria-label="লেখা ছোট করুন"
           >
             অ-
@@ -129,7 +146,7 @@ export function ArticleReaderControls({
             type="button"
             onClick={() => setFontSize((size) => Math.min(24, size + 1))}
             disabled={fontSize >= 24}
-            className="inline-flex h-9 min-w-10 items-center justify-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm font-bold text-slate-800 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-8 items-center justify-center rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2.5 text-xs font-bold text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
             aria-label="লেখা বড় করুন"
           >
             অ+
