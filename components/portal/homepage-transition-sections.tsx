@@ -194,7 +194,8 @@ function SocialSiteSlide({ site }: { site: SocialSite }) {
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--theme-brand)] px-3.5 py-1 text-xs font-bold text-[var(--theme-brand-contrast,var(--theme-bg-solid))] shadow-xs transition hover:brightness-110"
+              style={{ color: "var(--theme-brand-contrast, #ffffff)" }}
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--theme-brand)] px-3.5 py-1 text-xs font-bold shadow-xs transition hover:brightness-110"
             >
               <span>{link.label}</span>
               <ExternalLink className="size-3" />
@@ -260,7 +261,10 @@ function FactCheckSlide({ item }: { item: FactCheckItem }) {
   return (
     <article className="glass-card space-y-2.5 overflow-hidden p-4 text-[var(--theme-text-body)] sm:p-5">
       <div className="flex items-center justify-between border-b border-[var(--theme-card-border)] pb-2">
-        <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold ${badgeCls}`}>
+        <span
+          style={isTrue || isFalse ? { color: "#ffffff" } : undefined}
+          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold ${badgeCls}`}
+        >
           {isTrue ? <CheckCircle2 className="size-3.5" /> : <AlertTriangle className="size-3.5" />}
           <span>{label}</span>
         </span>
@@ -337,7 +341,8 @@ function PublicationSlide({ item }: { item: PublicationItem }) {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--theme-brand)] px-4 py-2 text-xs font-bold text-[var(--theme-brand-contrast,var(--theme-bg-solid))] shadow-xs transition hover:brightness-110"
+          style={{ color: "var(--theme-brand-contrast, #ffffff)" }}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--theme-brand)] px-4 py-2 text-xs font-bold shadow-xs transition hover:brightness-110"
         >
           <FileText className="size-3.5" />
           <span>প্রকাশনা দেখুন / ডাউনলোড</span>
