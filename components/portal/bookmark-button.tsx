@@ -57,17 +57,25 @@ export function BookmarkButton({
     <button
       type="button"
       onClick={handleClick}
-      aria-label={saved ? pick('সংরক্ষিত তালিকা থেকে সরান', 'Remove from saved articles') : pick('সংরক্ষিত তালিকায় যোগ করুন', 'Add to saved articles')}
-      title={saved ? pick('সংরক্ষিত হয়েছে; তালিকা থেকে সরাতে নির্বাচন করুন', 'Saved; select to remove from your list') : pick('পরে পড়ার জন্য সংরক্ষণ করুন', 'Save to read later')}
+      aria-label={
+        saved
+          ? pick('সংরক্ষিত তালিকা থেকে সরান', 'Remove from saved articles')
+          : pick('সংরক্ষিত তালিকায় যোগ করুন', 'Add to saved articles')
+      }
+      title={
+        saved
+          ? pick('সংরক্ষিত হয়েছে; তালিকা থেকে সরাতে নির্বাচন করুন', 'Saved; select to remove from your list')
+          : pick('পরে পড়ার জন্য সংরক্ষণ করুন', 'Save to read later')
+      }
       className={`inline-flex items-center justify-center rounded-xl border transition-all cursor-pointer select-none active:scale-90 ${sizeClasses} ${
         saved
-          ? 'bg-amber-500/25 border-amber-400/50 text-amber-300 shadow-xs'
-          : 'bg-white/10 hover:bg-white/20 border-white/20 text-white/70 hover:text-white'
+          ? 'bg-amber-500/15 border-amber-500/50 text-amber-600 [html:not([data-theme="daylight-light"]):not([data-theme="pure-frost"])_&]:text-amber-300 shadow-xs'
+          : 'border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-[var(--theme-text-body)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)]'
       } ${className}`}
     >
       <Bookmark
         className={`${iconSizes} transition-transform ${
-          saved ? 'fill-amber-400 text-amber-400 scale-110' : ''
+          saved ? 'fill-amber-500 text-amber-500 scale-110' : ''
         }`}
       />
     </button>
