@@ -31,6 +31,7 @@ import {
   Mail,
   Menu,
   Newspaper,
+  Play,
   Scale,
   Search,
   Send,
@@ -44,7 +45,9 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  Video,
   Vote,
+  Zap,
 } from 'lucide-react'
 import { getCampusClubs, type ClubItem } from '@/lib/clubs'
 import { getVisibleCategoryNames } from '@/lib/categories'
@@ -68,6 +71,7 @@ import { useSiteSettings } from './site-settings-context'
 import { DEFAULT_SITE_SETTINGS, normalizeUniversityLogoUrl } from '@/lib/site-settings'
 import { BookmarksDialog } from './bookmarks-dialog'
 import { TipSubmissionDialog } from './tip-submission-dialog'
+import { useBookmarks } from '@/lib/bookmarks'
 
 const HEADER_CACHE_KEY = 'mbstu_header_cache_v2'
 const HEADER_CACHE_TTL = 3 * 60 * 1000
@@ -148,12 +152,13 @@ async function fetchHeaderData(): Promise<HeaderCachePayload> {
 }
 
 export function SiteHeader() {
-  const pathname = usePathname()
+  const pathname = usePathname() || '/'
   const settings = useSiteSettings()
   const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
   const [bookmarksOpen, setBookmarksOpen] = useState(false)
   const [tipOpen, setTipOpen] = useState(false)
+  const { count: bookmarkCount } = useBookmarks()
 
   const [clubsList, setClubsList] = useState<ClubItem[]>([])
   const [categoriesList, setCategoriesList] = useState<string[]>([])
@@ -833,6 +838,14 @@ export function SiteHeader() {
           ]
         : []),
       {
+        id: 'all-categories',
+        label: pick('সকল ক্যাটাগরি', 'All Categories'),
+        sublabel: pick('সব সংবাদ বিভাগ ও সেকশন', 'All news categories and sections'),
+        icon: LayoutGrid,
+        iconClass: 'bg-rose-600 text-white',
+        href: '/categories',
+      },
+      {
         id: 'global-search',
         label: pick('সংবাদ অনুসন্ধান', 'Search News'),
         sublabel: pick('তারিখ, লেখক ও বিভাগ অনুযায়ী অনুসন্ধান করুন', 'Search by date, author, and category'),
@@ -961,11 +974,62 @@ export function SiteHeader() {
     [categoriesList]
   )
 
+  // কালবেলা স্টাইল উপরের ৬টি ট্যাব
+  const topQuickTabs = [
+    {
+      id: 'top-home',
+      label: pick('হোম', 'Home'),
+      href: '/',
+      icon: Home,
+      active: pathname === '/',
+    },
+    {
+      id: 'top-latest',
+      label: pick('লেটেস্ট', 'Latest'),
+      href: '/news',
+      icon: Zap,
+      active: pathname === '/news' || pathname.startsWith('/post/'),
+    },
+    {
+      id: 'top-video',
+      label: pick('ভিডিও', 'Video'),
+      href: '/reels',
+      icon: Video,
+      active: pathname === '/reels' || pathname.startsWith('/reel/'),
+    },
+    {
+      id: 'top-story',
+      label: pick('স্টোরি', 'Story'),
+      href: '/stories',
+      icon: Film,
+      active: pathname === '/stories',
+    },
+    {
+      id: 'top-notifications',
+      label: pick('নোটিফিকেশন', 'Notices'),
+      href: '/notices',
+      icon: Bell,
+      active: pathname === '/notices',
+    },
+    {
+      id: 'top-epaper',
+      label: pick('ই-পেপার', 'E-paper'),
+      href: '/publications',
+      icon: Newspaper,
+      active: pathname === '/publications',
+    },
+  ]
+
+  const isBottomHomeActive = pathname === '/'
+  const isBottomCatActive = pathname === '/categories' || pathname.startsWith('/category/')
+  const isBottomVideoActive = pathname === '/reels' || pathname.startsWith('/reel/')
+
   return (
     <>
       <header className="site-header sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))] text-[var(--theme-text-title)] shadow-sm backdrop-blur-xl">
+        {/* সারি ১: লোগো + সার্চ, বিশ্ববিদ্যালয়ের লোগো ও হ্যামবার্গার মেনু */}
         <div className="mx-auto flex h-14 sm:h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
-          <div className="min-w-0 max-w-[55%] sm:max-w-none shrink">
+          <div className="min-w-0 max-w-[60%] sm:max-w-none shrink">
             <Logo />
           </div>
 
@@ -974,19 +1038,9 @@ export function SiteHeader() {
               href="/search"
               aria-label="Search"
               title={pick('সংবাদ অনুসন্ধান করুন', 'Search News')}
-              className="flex size-8.5 sm:size-9 items-center justify-center rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-body)] transition hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] cursor-pointer active:scale-95"
+              className="flex size-8.5 sm:size-9 items-center justify-center rounded-full sm:rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-body)] transition hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] cursor-pointer active:scale-95"
             >
               <Search className="size-4" />
-            </Link>
-
-            <Link
-              href="/publications"
-              aria-label={pick('প্রকাশনা ও ই-পেপার', 'Publications and e-paper')}
-              title={pick('প্রকাশনা ও ই-পেপার', 'Publications and e-paper')}
-              className="inline-flex size-8.5 sm:size-auto items-center justify-center gap-1.5 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2 sm:px-2.5 py-1 text-xs font-bold text-[var(--theme-text-body)] transition hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)]"
-            >
-              <Newspaper className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">{pick('ই-পেপার', 'E-paper')}</span>
             </Link>
 
             <a
@@ -1011,14 +1065,14 @@ export function SiteHeader() {
               )}
             </a>
 
-            <span className="h-5 w-px bg-[var(--theme-card-border)] shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline-block h-5 w-px bg-[var(--theme-card-border)] shrink-0" aria-hidden="true" />
 
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-label="Toggle Navigation Menu"
-              className="inline-flex items-center gap-1.5 h-8.5 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] text-[var(--theme-brand-contrast,var(--theme-bg-solid))] border border-[var(--theme-brand)] cursor-pointer shrink-0 active:scale-95 transition shadow-xs"
+              className="inline-flex items-center gap-1.5 size-8.5 sm:size-auto sm:h-9 justify-center sm:px-3 rounded-full sm:rounded-lg bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] text-[var(--theme-brand-contrast,var(--theme-bg-solid))] border border-[var(--theme-brand)] cursor-pointer shrink-0 active:scale-95 transition shadow-xs"
             >
               <Menu className="size-4 sm:size-4.5" />
               <span className="hidden sm:inline text-xs font-bold">
@@ -1028,46 +1082,73 @@ export function SiteHeader() {
           </div>
         </div>
 
-        <nav className="home-category-nav border-t border-[var(--theme-card-border)] bg-[var(--theme-card-bg)]" aria-label="সংবাদ বিভাগ">
+        {/* সারি ২: কালবেলা স্টাইল আইকন ও টেক্সট বার (হোম, লেটেস্ট, ভিডিও, স্টোরি, নোটিফিকেশন, ই-পেপার) */}
+        <nav
+          aria-label={pick('প্রাথমিক নেভিগেশন', 'Primary quick navigation')}
+          className="border-t border-[var(--theme-card-border)] bg-[var(--theme-nav-bg,var(--theme-card-bg))]"
+        >
+          <div className="mx-auto grid max-w-7xl grid-cols-6 items-stretch">
+            {topQuickTabs.map((tab) => {
+              const Icon = tab.icon
+              return (
+                <Link
+                  key={tab.id}
+                  href={tab.href}
+                  aria-current={tab.active ? 'page' : undefined}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 py-2 px-1 text-center transition-colors ${
+                    tab.active
+                      ? 'text-[var(--theme-brand)] font-bold'
+                      : 'text-[var(--theme-text-body)] hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)] font-semibold'
+                  }`}
+                >
+                  <Icon className="size-4 sm:size-4.5 shrink-0" aria-hidden="true" />
+                  <span className="text-[10px] sm:text-xs leading-tight truncate max-w-full">
+                    {tab.label}
+                  </span>
+                  {tab.active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-t-full bg-[var(--theme-brand)]"
+                    />
+                  )}
+                </Link>
+              )
+            })}
+          </div>
+        </nav>
+
+        {/* সারি ৩: ডেস্কটপ ক্যাটাগরি বার (আগের মতোই ঠিক রাখা হয়েছে) */}
+        <nav className="home-category-nav hidden md:block border-t border-[var(--theme-card-border)] bg-[var(--theme-card-bg)]" aria-label="সংবাদ বিভাগ">
           <div className="mx-auto flex max-w-7xl items-center gap-0 overflow-x-auto px-2 sm:px-4 scrollbar-none">
             <Link
-              href="/"
-              aria-label="হোম"
-              aria-current={pathname === '/' ? 'page' : undefined}
-              className="home-category-nav-link flex shrink-0 items-center justify-center border-r border-[var(--theme-card-border)] px-3 py-2.5 text-[var(--theme-text-body)] transition hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)]"
+              href="/categories"
+              aria-current={pathname === '/categories' ? 'page' : undefined}
+              className="home-category-nav-link shrink-0 border-r border-[var(--theme-card-border)] px-3 py-2 text-xs font-bold text-[var(--theme-text-body)] transition hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)] sm:text-sm whitespace-nowrap inline-flex items-center gap-1"
             >
-              <Home className="size-4" aria-hidden="true" />
-            </Link>
-            <Link
-              href="/news"
-              aria-current={pathname === '/news' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 border-r border-[var(--theme-card-border)] px-3 py-2.5 text-xs font-bold text-[var(--theme-text-body)] transition hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)] sm:text-sm whitespace-nowrap"
-            >
-              {pick('সর্বশেষ', 'Latest')}
+              <LayoutGrid className="size-3.5" aria-hidden="true" />
+              <span>{pick('সব ক্যাটাগরি', 'All Categories')}</span>
             </Link>
             {categoryNavigation.map((category) => (
               <Link
                 key={category}
                 href={`/category/${encodeURIComponent(category)}`}
                 aria-current={pathname === `/category/${encodeURIComponent(category)}` ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 border-r border-[var(--theme-card-border)] px-3 py-2.5 text-xs font-bold text-[var(--theme-text-body)] transition hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)] sm:text-sm whitespace-nowrap"
+                className="home-category-nav-link shrink-0 border-r border-[var(--theme-card-border)] px-3 py-2 text-xs font-bold text-[var(--theme-text-body)] transition hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)] sm:text-sm whitespace-nowrap"
               >
                 {category}
               </Link>
             ))}
             {[
               [pick('মতামত ও সম্পাদকীয়', 'Opinion & Editorial'), '/editorial'],
-              [pick('ডিজিটাল নোটিশ', 'Notices'), '/notices'],
               [pick('স্টুডেন্ট কর্নার', 'Student Corner'), '/student-corner'],
               [pick('ক্লাব', 'Clubs'), '/clubs'],
               [pick('গ্যালারি', 'Gallery'), '/gallery'],
-              [pick('প্রকাশনা', 'Publications'), '/publications'],
             ].map(([label, href]) => (
               <Link
                 key={href}
                 href={href}
                 aria-current={pathname === href ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 border-r border-[var(--theme-card-border)] px-3 py-2.5 text-xs font-bold text-[var(--theme-text-body)] transition hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)] sm:text-sm whitespace-nowrap"
+                className="home-category-nav-link shrink-0 border-r border-[var(--theme-card-border)] px-3 py-2 text-xs font-bold text-[var(--theme-text-body)] transition hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)] sm:text-sm whitespace-nowrap"
               >
                 {label}
               </Link>
@@ -1075,6 +1156,95 @@ export function SiteHeader() {
           </div>
         </nav>
       </header>
+
+      {/* নিচের ফিক্সড বটম নেভিগেশন বার (আলোকিত দর্পণ স্টাইল: হোম, ক্যাটাগরি, ভিডিও, বুকমার্ক, আরও) */}
+      <nav
+        aria-label={pick('নিচের নেভিগেশন বার', 'Bottom navigation')}
+        className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))]/95 text-[var(--theme-text-body)] shadow-[0_-4px_20px_rgba(0,0,0,0.12)] backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="mx-auto grid h-15 max-w-lg grid-cols-5 items-stretch">
+          <Link
+            href="/"
+            aria-current={isBottomHomeActive ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 ${
+              isBottomHomeActive && !menuOpen && !bookmarksOpen
+                ? 'text-[var(--theme-brand)] font-bold'
+                : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-medium'
+            }`}
+          >
+            <Home className="size-5" aria-hidden="true" />
+            <span>{pick('হোম', 'Home')}</span>
+          </Link>
+
+          <Link
+            href="/categories"
+            aria-current={isBottomCatActive ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 ${
+              isBottomCatActive && !menuOpen && !bookmarksOpen
+                ? 'text-[var(--theme-brand)] font-bold'
+                : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-medium'
+            }`}
+          >
+            <LayoutGrid className="size-5" aria-hidden="true" />
+            <span>{pick('ক্যাটাগরি', 'Categories')}</span>
+          </Link>
+
+          <Link
+            href="/reels"
+            aria-current={isBottomVideoActive ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 ${
+              isBottomVideoActive && !menuOpen && !bookmarksOpen
+                ? 'text-[var(--theme-brand)] font-bold'
+                : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-medium'
+            }`}
+          >
+            <span className="flex size-5 items-center justify-center rounded-full border-[1.75px] border-current">
+              <Play className="size-2.5 fill-current ml-0.5" aria-hidden="true" />
+            </span>
+            <span>{pick('ভিডিও', 'Video')}</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setBookmarksOpen(true)}
+            aria-label={pick('সংরক্ষিত সংবাদ', 'Saved Articles')}
+            className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 cursor-pointer ${
+              bookmarksOpen
+                ? 'text-[var(--theme-brand)] font-bold'
+                : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-medium'
+            }`}
+          >
+            <span className="relative">
+              <Bookmark className={`size-5 ${bookmarkCount > 0 ? 'fill-current' : ''}`} aria-hidden="true" />
+              {bookmarkCount > 0 && (
+                <span className="absolute -top-1.5 -right-2 flex min-w-4 h-4 items-center justify-center rounded-full bg-[var(--theme-brand)] px-1 text-[9px] font-bold text-[var(--theme-brand-contrast,white)]">
+                  {bookmarkCount > 99 ? '99+' : bookmarkCount}
+                </span>
+              )}
+            </span>
+            <span>{pick('বুকমার্ক', 'Saved')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-expanded={menuOpen}
+            aria-label={pick('আরও মেনু', 'More menu')}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 cursor-pointer ${
+              menuOpen
+                ? 'text-[var(--theme-brand)] font-bold'
+                : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-medium'
+            }`}
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" className="size-5" aria-hidden="true">
+              <circle cx="5" cy="12" r="2" />
+              <circle cx="12" cy="12" r="2" />
+              <circle cx="19" cy="12" r="2" />
+            </svg>
+            <span>{pick('আরও', 'More')}</span>
+          </button>
+        </div>
+      </nav>
 
       <DrillDownMenu
         open={menuOpen}
