@@ -263,12 +263,12 @@ export function ClubNews({
     return (
       <div
         className={cn(
-          'glass-card flex flex-col justify-between p-4 sm:p-5 select-none text-[var(--theme-text-body)] h-full w-full transition-all',
+          'glass-card flex flex-col justify-between p-4 sm:p-5 select-none text-[var(--theme-text-body)] h-full w-full min-w-0 overflow-hidden transition-all',
           compact ? 'min-h-[240px] sm:min-h-[280px]' : 'min-h-[300px]'
         )}
       >
-        <div className="space-y-3">
-          <div className="flex items-start justify-between gap-2 border-b border-[var(--theme-card-border)] pb-2.5">
+        <div className="space-y-3 min-w-0">
+          <div className="flex items-start justify-between gap-2 border-b border-[var(--theme-card-border)] pb-2.5 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               {raw?.logo_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -283,17 +283,17 @@ export function ClubNews({
                   <Icon className="size-4" aria-hidden="true" />
                 </div>
               )}
-              <span className="font-bold text-xs sm:text-sm text-[var(--theme-text-title)] line-clamp-2 break-words leading-tight flex-1">
+              <span className="font-bold text-xs sm:text-sm text-[var(--theme-text-title)] line-clamp-2 break-words leading-tight flex-1 min-w-0">
                 {club.nameBn || club.name}
               </span>
             </div>
 
-            <span className="rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] px-2.5 py-1 text-[10px] font-bold text-[var(--theme-brand)] shrink-0 whitespace-nowrap">
+            <span className="rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] px-2.5 py-1 text-[10px] font-bold text-[var(--theme-brand)] shrink-0 whitespace-nowrap max-w-[100px] truncate">
               {club.tag}
             </span>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <div className="flex items-center justify-between text-[11px] text-[var(--theme-brand)] gap-1">
               <span className="font-semibold flex items-center gap-1 shrink-0">
                 <Sparkles className="size-3 text-amber-500" />
@@ -307,7 +307,7 @@ export function ClubNews({
             </p>
 
             {activityMediaList.length > 0 && (
-              <div className="-mx-4 sm:-mx-5 relative mt-2 w-auto overflow-hidden bg-black/40">
+              <div className="relative mt-2 w-full overflow-hidden rounded-xl bg-black/40 border border-[var(--theme-card-border)]">
                 {activityMediaList[0].url.includes('youtube') ||
                 activityMediaList[0].url.includes('facebook') ||
                 activityMediaList[0].url.includes('.mp4') ? (
@@ -321,7 +321,7 @@ export function ClubNews({
                     src={activityMediaList[0].url}
                     alt=""
                     loading="lazy"
-                    className="block h-auto w-full object-contain"
+                    className="block h-auto max-h-44 w-full object-cover"
                     onError={(e) => { (e.target as HTMLElement).style.display = 'none' }}
                   />
                 )}
@@ -330,7 +330,7 @@ export function ClubNews({
           </div>
         </div>
 
-        <div className="mt-4 pt-2.5 border-t border-[var(--theme-card-border)] space-y-2">
+        <div className="mt-4 pt-2.5 border-t border-[var(--theme-card-border)] space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-1 text-[11px]">
             <div className="flex items-center gap-1.5">
               {raw?.fb_url && (
@@ -338,7 +338,8 @@ export function ClubNews({
                   href={safeExternalUrl(raw.fb_url)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-2.5 py-0.5 rounded-full bg-[#1877f2] text-white font-bold hover:opacity-90 transition"
+                  style={{ color: '#ffffff' }}
+                  className="px-2.5 py-0.5 rounded-full bg-blue-600 text-white font-bold hover:bg-blue-500 transition"
                 >
                   FB
                 </a>
@@ -367,11 +368,12 @@ export function ClubNews({
           <button
             type="button"
             onClick={() => handleOpenClub(club)}
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] py-2.5 text-xs font-bold text-[var(--theme-brand-contrast,var(--theme-bg-solid))] transition active:scale-95 cursor-pointer shadow-sm"
+            style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] px-3 py-2 text-[11px] sm:text-xs font-bold transition active:scale-95 cursor-pointer shadow-sm text-center"
           >
-            <FileText className="size-3.5" />
-            <span>{pick('প্রতিবেদন ও কমিটির তথ্য দেখুন', 'View reports and committee information')}</span>
-            <ArrowRight className="size-3" />
+            <FileText className="size-3.5 shrink-0" />
+            <span className="truncate">{pick('প্রতিবেদন ও কমিটি দেখুন', 'Reports & Committee')}</span>
+            <ArrowRight className="size-3 shrink-0" />
           </button>
         </div>
       </div>
@@ -437,7 +439,8 @@ export function ClubNews({
               !standalone ? (
                 <Link
                   href="/clubs"
-                  className="inline-flex shrink-0 items-center rounded-full bg-[var(--theme-brand)] px-4 py-2 text-xs font-bold text-[var(--theme-brand-contrast,var(--theme-bg-solid))] transition hover:bg-[var(--theme-brand-dark)]"
+                  style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+                  className="inline-flex shrink-0 items-center rounded-full bg-[var(--theme-brand)] px-4 py-2 text-xs font-bold transition hover:bg-[var(--theme-brand-dark)]"
                 >
                   {pick('সব দেখুন', 'View all')}
                 </Link>
@@ -456,10 +459,11 @@ export function ClubNews({
                   setIsPaused(true)
                 }}
                 aria-pressed={filter === tag}
+                style={filter === tag ? { color: 'var(--theme-brand-contrast, #ffffff)' } : undefined}
                 className={cn(
                   'shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
                   filter === tag
-                    ? 'border-[var(--theme-brand)] bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,var(--theme-bg-solid))] shadow-md font-bold'
+                    ? 'border-[var(--theme-brand)] bg-[var(--theme-brand)] shadow-md font-bold'
                     : 'border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-body)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-text-title)]',
                 )}
               >
@@ -489,8 +493,8 @@ export function ClubNews({
   }
 
   return (
-    <section id="club-news" className="relative py-14 sm:py-20 border-b border-[var(--theme-card-border)] overflow-hidden">
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section id="club-news" className="relative py-12 sm:py-16 border-b border-[var(--theme-card-border)] overflow-hidden">
+      <div className="relative mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
 
         <SectionHeading
           eyebrow={sec?.eyebrow ?? 'Campus Organisations and Clubs'}
@@ -505,15 +509,16 @@ export function ClubNews({
             !standalone ? (
               <Link
                 href="/clubs"
-                className="inline-flex shrink-0 items-center rounded-full bg-[var(--theme-brand)] px-4 py-2 text-xs font-bold text-[var(--theme-brand-contrast,var(--theme-bg-solid))] transition hover:bg-[var(--theme-brand-dark)]"
+                style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+                className="inline-flex shrink-0 items-center rounded-full bg-[var(--theme-brand)] px-4 py-2 text-xs font-bold transition hover:bg-[var(--theme-brand-dark)] shadow-xs"
               >
-                {compact ? pick('সব দেখুন', 'View all') : pick('সকল ক্লাব দেখুন', 'View all clubs')}
+                {pick('সকল ক্লাব দেখুন', 'View all clubs')}
               </Link>
             ) : undefined
           }
         />
 
-        <div className="-mx-4 px-4 sm:mx-0 sm:px-0 mb-6 flex gap-2.5 overflow-x-auto pb-2.5 pt-1 scrollbar-none" role="group">
+        <div className="mb-6 flex gap-2.5 overflow-x-auto pb-2.5 pt-1 scrollbar-none" role="group">
           {tags.map((tag) => (
             <button
               key={tag}
@@ -522,10 +527,11 @@ export function ClubNews({
                 setFilter(tag)
                 setCurrentIndex(0)
               }}
+              style={filter === tag ? { color: 'var(--theme-brand-contrast, #ffffff)' } : undefined}
               className={cn(
                 'shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap',
                 filter === tag
-                  ? 'border-[var(--theme-brand)] bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,var(--theme-bg-solid))] shadow-md font-bold'
+                  ? 'border-[var(--theme-brand)] bg-[var(--theme-brand)] shadow-md font-bold'
                   : 'border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-body)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-text-title)]',
               )}
             >
@@ -544,12 +550,12 @@ export function ClubNews({
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           className={cn(
-            '-mx-4 sm:mx-0 overflow-hidden relative py-2',
+            'overflow-hidden relative py-2 w-full',
             config.pause_on_hover && 'club-marquee-pause',
           )}
         >
           {total === 0 ? (
-            <div className="px-4">
+            <div className="px-1">
               <p className="text-center text-xs text-[var(--theme-text-body)] py-10 glass-card">
                 {pick('কোনো ক্লাব পাওয়া যায়নি।', 'No clubs were found.')}
               </p>
@@ -565,7 +571,7 @@ export function ClubNews({
               {[...visible, ...visible].map((club, idx) => (
                 <div
                   key={`${club.id}-${idx < visible.length ? 'a' : 'b'}`}
-                  className="shrink-0 w-[85vw] sm:w-[46vw] lg:w-[370px] px-2.5 box-border"
+                  className="shrink-0 w-[82vw] max-w-[330px] sm:w-[46vw] sm:max-w-none lg:w-[370px] px-2 box-border"
                 >
                   {renderCard(club)}
                 </div>
@@ -574,7 +580,7 @@ export function ClubNews({
           ) : useDiscreteGrid ? (
             <div
               key={`${filter}-${safeIndex}`}
-              className={cn('grid gap-5 px-4 sm:px-0', effectClass)}
+              className={cn('grid gap-4', effectClass)}
               style={{
                 gridTemplateColumns: `repeat(${Math.min(itemsPerView, discreteSlice.length)}, minmax(0, 1fr))`,
                 animationDuration: `${animMs}ms`,
@@ -597,7 +603,7 @@ export function ClubNews({
               {visible.map((club) => (
                 <div
                   key={club.id}
-                  className="shrink-0 px-4 sm:px-2.5 box-border"
+                  className="shrink-0 px-1.5 sm:px-2.5 box-border"
                   style={{ width: `${100 / itemsPerView}%` }}
                 >
                   {renderCard(club)}
