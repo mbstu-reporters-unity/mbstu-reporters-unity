@@ -39,16 +39,15 @@ export function PollWidget({
   const [devId, setDevId] = useState("")
   const [busyPoll, setBusyPoll] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
-  const [shareStatus, setShareStatus] = useState("")
-  const [todayLabel, setTodayLabel] = useState("")
+  const [shareStatus, setShareStatus] = useState<Record<string, string>>({})
 
   async function copyPollLink(poll: CampusPoll) {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/polls#${encodeURIComponent(poll.id)}`)
-      setShareStatus("জরিপের লিংক কপি হয়েছে!")
-      setTimeout(() => setShareStatus(""), 2500)
+      setShareStatus((prev) => ({ ...prev, [poll.id]: "জরিপের লিংক কপি হয়েছে!" }))
+      setTimeout(() => setShareStatus((prev) => ({ ...prev, [poll.id]: "" })), 2500)
     } catch {
-      setShareStatus("লিংক কপি করা যায়নি।")
+      setShareStatus((prev) => ({ ...prev, [poll.id]: "লিংক কপি করা যায়নি।" }))
     }
   }
 
@@ -65,14 +64,6 @@ export function PollWidget({
   }
 
   useEffect(() => {
-    setTodayLabel(
-      new Intl.DateTimeFormat("bn-BD", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        timeZone: "Asia/Dhaka",
-      }).format(new Date())
-    )
     const id = getDeviceId()
     setDevId(id)
 
@@ -108,37 +99,43 @@ export function PollWidget({
   if (!loaded || polls.length === 0) {
     if (!standalone && !kalbela) return null
     return (
-      <div className="glass-card w-full rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-5 text-center text-xs text-[var(--theme-text-body)] shadow-2xs">
+      <div className="w-full min-w-0 rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-5 text-center text-xs text-[var(--theme-text-body)]">
         {loaded ? "এখনো কোনো সক্রিয় জরিপ নেই।" : "জরিপ লোড হচ্ছে…"}
       </div>
     )
   }
 
   return (
-    <div className="w-full space-y-3">
-      {polls.slice(0, standalone ? undefined : 1).map((poll) => {
+    <div className="w-full min-w-0 space-y-4">
+      {polls.map((poll) => {
         const pollVotes = votes.filter((v) => v.poll_id === poll.id)
         const totalVotes = pollVotes.length
         const myVote = pollVotes.find((v) => v.device_id === devId)?.option_id || null
         const opts = Array.isArray(poll.options) ? poll.options : []
+        const pollDate = new Intl.DateTimeFormat("bn-BD", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "Asia/Dhaka",
+        }).format(new Date(poll.created_at || Date.now()))
 
         return (
           <div
             key={poll.id}
-            className="glass-card w-full rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-4 shadow-2xs text-[var(--theme-text-body)] space-y-3"
+            className="w-full min-w-0 overflow-hidden rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-4 shadow-2xs text-[var(--theme-text-body)] space-y-3"
           >
             {/* হেডার */}
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2">
-              <div className="flex items-center gap-1.5">
-                <span className="flex size-6 items-center justify-center rounded bg-[#c8102e] text-white">
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--theme-card-border)] pb-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex size-6.5 shrink-0 items-center justify-center rounded bg-[#c8102e] text-white">
                   <BarChart3 className="size-3.5" aria-hidden="true" />
                 </span>
-                <div>
-                  <h3 className="text-xs font-bold text-[#c8102e]">
+                <div className="min-w-0">
+                  <h3 className="text-xs sm:text-sm font-bold text-[#c8102e] truncate">
                     অনলাইন জরিপ
                   </h3>
-                  <time className="text-[10px] text-[var(--theme-text-body)] opacity-75">
-                    {todayLabel}
+                  <time className="text-[10px] text-[var(--theme-text-body)] opacity-75 block truncate">
+                    {pollDate}
                   </time>
                 </div>
               </div>
@@ -149,13 +146,13 @@ export function PollWidget({
                 aria-label="জরিপ শেয়ার করুন"
                 className="flex size-7 shrink-0 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] transition hover:border-[var(--theme-brand)] cursor-pointer"
               >
-                <Share2 className="size-3" aria-hidden="true" />
+                <Share2 className="size-3.5" aria-hidden="true" />
               </button>
             </div>
 
-            {/* ছবি (কোনো ভারী স্ট্রোক ছাড়া) */}
+            {/* ছবি (যদি থাকে) */}
             {poll.image_url && (
-              <div className="w-full aspect-[16/9] max-h-52 rounded overflow-hidden bg-slate-900/10">
+              <div className="w-full aspect-[16/9] max-h-52 rounded-sm overflow-hidden bg-slate-900/10">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={poll.image_url}
@@ -166,19 +163,20 @@ export function PollWidget({
             )}
 
             {/* প্রশ্ন */}
-            <p className="font-serif text-xs sm:text-sm font-bold text-[var(--theme-text-title)] leading-snug">
+            <p className="font-serif text-xs sm:text-sm font-bold text-[var(--theme-text-title)] leading-snug break-words">
               {poll.question}
             </p>
 
+            {/* ফলাফল হেডার */}
             {myVote && (
-              <div className="flex items-center justify-between text-xs font-bold text-[var(--theme-text-title)] border-b border-[var(--theme-card-border)] pb-1">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--theme-text-title)] border-b border-[var(--theme-card-border)] pb-1">
                 <span>ফলাফল</span>
-                <span className="text-[#c8102e]">মোট ভোট - {bn(totalVotes)}</span>
+                <span className="text-[#c8102e] shrink-0">মোট ভোট - {bn(totalVotes)}</span>
               </div>
             )}
 
             {/* অপশনসমূহ */}
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 w-full min-w-0">
               {opts.map((opt) => {
                 const count = pollVotes.filter((v) => v.option_id === opt.id).length
                 const pct = totalVotes > 0 ? (count / totalVotes) * 100 : 0
@@ -191,9 +189,9 @@ export function PollWidget({
                     type="button"
                     disabled={Boolean(myVote) || busyPoll === poll.id}
                     onClick={() => handleVote(poll.id, opt.id)}
-                    className={`relative w-full overflow-hidden rounded border p-2 text-left transition ${
+                    className={`relative w-full min-w-0 overflow-hidden rounded border p-2 text-left transition ${
                       isMine
-                        ? "border-[#c8102e] bg-red-50/20 text-[var(--theme-text-title)] font-bold"
+                        ? "border-[#c8102e] bg-red-500/10 text-[var(--theme-text-title)] font-bold"
                         : myVote
                           ? "border-[var(--theme-card-border)] bg-transparent text-[var(--theme-text-body)] cursor-default"
                           : "border-[var(--theme-card-border)] bg-transparent text-[var(--theme-text-title)] hover:border-[#c8102e] hover:bg-[var(--theme-brand-soft)] cursor-pointer active:scale-[0.99]"
@@ -201,13 +199,13 @@ export function PollWidget({
                   >
                     {myVote && (
                       <div
-                        className="absolute inset-y-0 left-0 transition-all duration-500 bg-red-600/15"
+                        className="absolute inset-y-0 left-0 transition-all duration-500 bg-red-600/20"
                         style={{ width: `${pct}%` }}
                       />
                     )}
 
-                    <div className="relative z-10 flex items-center justify-between gap-2 text-xs">
-                      <span className="flex min-w-0 items-center gap-1.5">
+                    <div className="relative z-10 flex items-center justify-between gap-2 text-xs min-w-0">
+                      <span className="flex min-w-0 flex-1 items-center gap-1.5">
                         <span
                           className={`size-3.5 rounded-full border flex items-center justify-center shrink-0 ${
                             isMine ? "border-[#c8102e]" : "border-[var(--theme-text-body)] opacity-60"
@@ -215,7 +213,7 @@ export function PollWidget({
                         >
                           {isMine && <span className="size-2 rounded-full bg-[#c8102e]" />}
                         </span>
-                        <span className="truncate">{opt.label}</span>
+                        <span className="break-words text-left">{opt.label}</span>
                       </span>
 
                       {myVote && (
@@ -238,8 +236,8 @@ export function PollWidget({
               )}
             </div>
 
-            {/* সোশ্যাল বাটন */}
-            <div className="flex items-center justify-center gap-2.5 pt-1.5 border-t border-[var(--theme-card-border)]">
+            {/* ৫টি সোশ্যাল শেয়ার বাটন */}
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2 border-t border-[var(--theme-card-border)]">
               <button
                 type="button"
                 onClick={() => openSocialShare("messenger", poll)}
@@ -282,8 +280,8 @@ export function PollWidget({
               </button>
             </div>
 
-            {shareStatus && (
-              <p className="text-center text-[10px] font-bold text-[#c8102e]">{shareStatus}</p>
+            {shareStatus[poll.id] && (
+              <p className="text-center text-[10px] font-bold text-[#c8102e]">{shareStatus[poll.id]}</p>
             )}
           </div>
         )
