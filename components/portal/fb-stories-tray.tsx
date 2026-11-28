@@ -181,11 +181,11 @@ export function FbStoriesTray({
   const addStoryLabel = pick(sec?.subtitleBn || "গল্প যোগ করুন", sec?.subtitleEn || "Add a story")
   const currentActiveStory = activeStoryIdx !== null ? stories[activeStoryIdx] : null
   const scrollStories = (direction: -1 | 1) => {
-    storyTrayRef.current?.scrollBy({ left: direction * 300, behavior: "smooth" })
+    storyTrayRef.current?.scrollBy({ left: direction * 260, behavior: "smooth" })
   }
 
   return (
-    <div id="stories" className="w-full my-4">
+    <div id="stories" className={`w-full min-w-0 ${newspaper ? "my-0" : "my-4"}`}>
       {!standalone && showHeading && (
         <div className="mx-auto mb-2 flex max-w-7xl items-center justify-between gap-3 px-4">
           <h2 className="font-serif text-base font-bold text-[var(--theme-text-title)]">
@@ -196,15 +196,20 @@ export function FbStoriesTray({
           </Link>
         </div>
       )}
-      <div className="relative">
-        <div ref={storyTrayRef} className="w-full overflow-x-auto py-1 px-3 sm:px-4 scrollbar-none select-none">
+      <div className="relative w-full min-w-0">
+        <div
+          ref={storyTrayRef}
+          className={`w-full max-w-full overflow-x-auto py-1 scrollbar-none select-none touch-pan-x scroll-smooth ${newspaper ? "px-0" : "px-3 sm:px-4"}`}
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
           <div className="flex min-w-max items-center gap-2 sm:gap-2.5">
             {!hideAddStory && (
               <Link
                 href="/admin"
+                style={{ touchAction: "pan-x pan-y" }}
                 className={`group relative ${
-                  portrait ? "aspect-[9/16] w-[155px] sm:w-[180px]" : "h-[175px] w-[105px] sm:h-[205px] sm:w-[125px]"
-                } shrink-0 overflow-hidden rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-center shadow-md transition-all active:scale-95`}
+                  portrait ? "aspect-[9/16] w-[145px] sm:w-[175px]" : "h-[175px] w-[105px] sm:h-[205px] sm:w-[125px]"
+                } shrink-0 overflow-hidden rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-center shadow-sm transition-all active:scale-95`}
               >
                 <div className="h-[65%] w-full bg-slate-800 flex items-center justify-center overflow-hidden">
                   {me?.avatar_url ? (
@@ -219,13 +224,13 @@ export function FbStoriesTray({
 
                 <div className="relative flex h-[35%] flex-col items-center justify-end bg-[var(--theme-card-bg)] px-1 pb-2">
                   <span
-                    className="absolute -top-4 flex size-8 items-center justify-center rounded-full shadow-lg ring-4 ring-[var(--theme-card-bg)] transition group-hover:scale-110"
+                    className="absolute -top-4 flex size-7 items-center justify-center rounded-full shadow-lg ring-2 ring-[var(--theme-card-bg)] transition group-hover:scale-110"
                     style={{
                       backgroundColor: "var(--theme-brand)",
                       color: "var(--theme-bg-solid)",
                     }}
                   >
-                    <Plus className="size-5" />
+                    <Plus className="size-4" />
                   </span>
                   <span className="text-[10px] font-bold leading-tight text-[var(--theme-text-title)]">
                     {addStoryLabel}
@@ -240,6 +245,7 @@ export function FbStoriesTray({
                 onClick={() => openStory(idx)}
                 role="button"
                 tabIndex={0}
+                style={{ touchAction: "pan-x pan-y" }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault()
@@ -248,8 +254,8 @@ export function FbStoriesTray({
                 }}
                 aria-label={st.highlight_title || st.caption || st.author_name}
                 className={`hero-daylight-dark-surface group relative ${
-                  portrait ? "aspect-[9/16] w-[155px] sm:w-[180px]" : "h-[175px] w-[105px] sm:h-[205px] sm:w-[125px]"
-                } shrink-0 cursor-pointer overflow-hidden rounded-2xl border border-[var(--theme-card-border)] bg-slate-950 shadow-lg transition-all active:scale-95`}
+                  portrait ? "aspect-[9/16] w-[145px] sm:w-[175px]" : "h-[175px] w-[105px] sm:h-[205px] sm:w-[125px]"
+                } shrink-0 cursor-pointer overflow-hidden rounded-md bg-slate-950 shadow-sm transition-all active:scale-95`}
               >
                 {st.media_type === "video" ? (
                   <video src={st.media_url} className="size-full object-cover" muted playsInline />
@@ -264,21 +270,10 @@ export function FbStoriesTray({
 
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
 
-                <div className="absolute top-2 left-2 size-8 rounded-full p-0.5 bg-blue-600 ring-2 ring-white/70 overflow-hidden shadow">
-                  {st.author_avatar ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={st.author_avatar} alt="" className="size-full rounded-full object-cover" />
-                  ) : (
-                    <div className="size-full bg-slate-800 text-white flex items-center justify-center text-xs font-bold">
-                      {st.author_name.charAt(0)}
-                    </div>
-                  )}
-                </div>
-
                 {st.is_highlight && (
                   <span
-                    className={`absolute right-2 flex items-center gap-0.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold text-black shadow ${
-                      typeof st.view_count === "number" ? "top-10" : "top-2"
+                    className={`absolute right-2 flex items-center gap-0.5 rounded bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold text-black shadow ${
+                      typeof st.view_count === "number" ? "top-9" : "top-2"
                     }`}
                   >
                     <Sparkles className="size-2.5" />
@@ -286,7 +281,7 @@ export function FbStoriesTray({
                 )}
 
                 {typeof st.view_count === "number" && (
-                  <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 font-mono text-[10px] font-semibold text-white backdrop-blur-md">
+                  <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded bg-black/65 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
                     <Eye className="size-3" aria-hidden="true" />
                     {st.view_count.toLocaleString("bn-BD")}
                   </span>
@@ -294,41 +289,38 @@ export function FbStoriesTray({
 
                 {st.media_type === "video" && (
                   <span className="absolute inset-0 flex items-center justify-center text-white">
-                    <span className="flex size-11 items-center justify-center rounded-full border border-white/40 bg-black/50 shadow-lg backdrop-blur-md">
-                      <Play className="ml-0.5 size-5 fill-current" aria-hidden="true" />
+                    <span className="flex size-10 items-center justify-center rounded-full border border-white/40 bg-black/50 shadow-lg">
+                      <Play className="ml-0.5 size-4.5 fill-current" aria-hidden="true" />
                     </span>
                   </span>
                 )}
 
-                <div className="absolute bottom-2.5 inset-x-2">
-                  <p className="line-clamp-2 text-xs font-bold leading-snug text-white drop-shadow-md sm:text-sm">
+                <div className="absolute bottom-2 inset-x-2">
+                  <p className="line-clamp-2 text-xs font-bold leading-snug text-white drop-shadow">
                     {st.highlight_title || st.caption || st.author_name}
                   </p>
-                  {(st.highlight_title || st.caption) && (
-                    <p className="mt-1 truncate text-[10px] text-white/85">{st.author_name}</p>
-                  )}
                 </div>
               </div>
             ))}
           </div>
         </div>
-        {newspaper && stories.length > 2 && (
+        {newspaper && stories.length > 1 && (
           <>
             <button
               type="button"
               onClick={() => scrollStories(-1)}
               aria-label="আগের ফটো স্টোরি"
-              className="absolute left-1 top-1/2 z-10 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] shadow-md transition hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] sm:flex cursor-pointer"
+              className="absolute left-1 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)]/95 text-[var(--theme-text-title)] shadow-md transition hover:text-[#c8102e] cursor-pointer"
             >
-              <ChevronLeft className="size-5" aria-hidden="true" />
+              <ChevronLeft className="size-4.5" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => scrollStories(1)}
               aria-label="পরের ফটো স্টোরি"
-              className="absolute right-1 top-1/2 z-10 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] shadow-md transition hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] sm:flex cursor-pointer"
+              className="absolute right-1 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)]/95 text-[var(--theme-text-title)] shadow-md transition hover:text-[#c8102e] cursor-pointer"
             >
-              <ChevronRight className="size-5" aria-hidden="true" />
+              <ChevronRight className="size-4.5" aria-hidden="true" />
             </button>
           </>
         )}
@@ -336,14 +328,14 @@ export function FbStoriesTray({
 
       {standalone && (
         <p
-          className="mx-4 mt-2 rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-4 py-3 text-center text-xs text-[var(--theme-text-body)]"
+          className="mt-2 rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3 py-2 text-center text-xs text-[var(--theme-text-body)]"
           aria-live="polite"
         >
           {!loaded
             ? "স্টোরি লোড হচ্ছে..."
             : stories.length === 0
               ? "এখনো কোনো সক্রিয় স্টোরি নেই।"
-              : `${stories.length.toLocaleString("bn-BD")}টি স্টোরি`}
+              : `${stories.length.toLocaleString("bn-BD")}টি ফটো স্টোরি`}
         </p>
       )}
 
@@ -353,7 +345,7 @@ export function FbStoriesTray({
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
-          <div className="relative w-full h-[100dvh] sm:h-[90vh] sm:max-w-md bg-slate-950 sm:rounded-3xl overflow-hidden flex flex-col justify-between shadow-2xl border border-white/10">
+          <div className="relative w-full h-[100dvh] sm:h-[90vh] sm:max-w-md bg-slate-950 sm:rounded-xl overflow-hidden flex flex-col justify-between shadow-2xl border border-white/10">
             <div className="absolute top-3 inset-x-3 z-30 flex gap-1 pointer-events-none">
               {stories.map((_, i) => (
                 <div key={i} className="flex-1 h-1 bg-white/30 rounded-full overflow-hidden">
@@ -457,7 +449,7 @@ export function FbStoriesTray({
             </div>
 
             {(currentActiveStory.caption || currentActiveStory.link_url) && (
-              <div className="absolute bottom-5 inset-x-4 z-30 p-3 rounded-2xl bg-black/75 backdrop-blur-md text-white text-xs text-center border border-white/10 space-y-1.5">
+              <div className="absolute bottom-5 inset-x-4 z-30 p-3 rounded-lg bg-black/75 backdrop-blur-md text-white text-xs text-center border border-white/10 space-y-1.5">
                 {currentActiveStory.caption && <p className="text-white">{currentActiveStory.caption}</p>}
                 {currentActiveStory.link_url && (
                   <a
@@ -465,7 +457,7 @@ export function FbStoriesTray({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-slate-900 font-bold text-[11px] hover:bg-slate-100 transition shadow"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-white text-slate-900 font-bold text-[11px] hover:bg-slate-100 transition shadow"
                   >
                     <span>বিস্তারিত দেখুন</span>
                     <ExternalLink className="size-3" />
