@@ -55,7 +55,7 @@ export function SocialLinks({
             rel="noopener noreferrer"
             aria-label={`${s.name} (opens in new tab)`}
             className={cn(
-              'peer flex items-center justify-center rounded-full bg-white/10 text-white transition-all hover:-translate-y-0.5 hover:bg-brand focus-visible:bg-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold',
+              'peer flex items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] transition-all hover:-translate-y-0.5 hover:border-[var(--theme-brand)] hover:bg-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,white)] focus-visible:bg-[var(--theme-brand)] focus-visible:text-[var(--theme-brand-contrast,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-brand)] shadow-2xs',
               box,
             )}
           >
@@ -64,7 +64,7 @@ export function SocialLinks({
           <span
             role="tooltip"
             className={cn(
-              'pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-md bg-white px-2 py-1 text-xs font-semibold text-navy opacity-0 shadow-lg transition-opacity group-hover:opacity-100 peer-focus-visible:opacity-100',
+              'pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2 py-1 text-xs font-semibold text-[var(--theme-text-title)] opacity-0 shadow-lg transition-opacity group-hover:opacity-100 peer-focus-visible:opacity-100',
               tooltip === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
             )}
           >
