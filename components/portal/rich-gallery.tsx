@@ -133,10 +133,12 @@ function Fig({
         loading="lazy"
       />
       {!hideMeta && (item.caption || item.credit) && (
-        <figcaption className="mt-1 text-xs sm:text-sm text-cyan-100">
+        <figcaption className="mt-1.5 text-xs sm:text-sm text-[var(--theme-text-body)]">
           {item.caption && <span className="block">{item.caption}</span>}
           {item.credit && (
-            <span className="block text-[11px] text-white/60">📷 ছবি: {item.credit}</span>
+            <span className="block text-[11px] text-[var(--theme-text-muted,var(--theme-text-body))] opacity-80">
+              📷 ছবি: {item.credit}
+            </span>
           )}
         </figcaption>
       )}
@@ -160,7 +162,7 @@ function FbTile({
   return (
     <div
       onClick={onOpen}
-      className={`relative overflow-hidden cursor-zoom-in bg-black/30 group ${className}`}
+      className={`relative overflow-hidden cursor-zoom-in bg-black/20 group ${className}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -170,7 +172,7 @@ function FbTile({
         className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${imgClassName}`}
       />
       {extraCount > 0 && (
-        <div className="absolute inset-0 bg-black/55 backdrop-blur-[1px] flex items-center justify-center">
+        <div className="hero-daylight-dark-surface absolute inset-0 bg-black/55 backdrop-blur-[1px] flex items-center justify-center">
           <span className="text-white font-bold text-2xl sm:text-3xl tracking-tight drop-shadow-md">
             +{extraCount}
           </span>
@@ -180,7 +182,6 @@ function FbTile({
   )
 }
 
-/* ==================== ৩ নং ছবির মতো: স্লাইড লাইটবক্স ==================== */
 function Lightbox({
   list,
   index,
@@ -225,7 +226,7 @@ function Lightbox({
 
   return (
     <div
-      className="fixed inset-0 z-[999999] flex flex-col justify-between bg-black text-white select-none animate-in fade-in duration-200"
+      className="hero-daylight-dark-surface fixed inset-0 z-[999999] flex flex-col justify-between bg-black text-white select-none animate-in fade-in duration-200"
       onClick={onClose}
       onTouchStart={(e) => {
         startX.current = e.touches[0].clientX
@@ -241,7 +242,7 @@ function Lightbox({
         className="flex items-center justify-between p-4 z-20 bg-gradient-to-b from-black/80 to-transparent"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="text-xs sm:text-sm font-bold bg-white/15 px-3 py-1 rounded-full border border-white/20">
+        <span className="text-xs sm:text-sm font-bold bg-white/15 px-3 py-1 rounded-full border border-white/20 text-white">
           {many ? `${bnDigits(index + 1)} / ${bnDigits(list.length)}` : "ছবি"}
         </span>
 
@@ -321,7 +322,6 @@ function Lightbox({
   )
 }
 
-/* ==================== ২ নং ছবির মতো: ভার্টিকাল স্ক্রল অ্যালবাম ==================== */
 function VerticalAlbumModal({
   list,
   postTitle,
@@ -351,10 +351,9 @@ function VerticalAlbumModal({
 
   return (
     <div
-      className="fixed inset-0 z-[99999] bg-slate-950/95 text-white backdrop-blur-2xl flex flex-col animate-in fade-in duration-200"
+      className="hero-daylight-dark-surface fixed inset-0 z-[99999] bg-slate-950/95 text-white backdrop-blur-2xl flex flex-col animate-in fade-in duration-200"
       onClick={onClose}
     >
-      {/* স্টিকি হেডার */}
       <div
         className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-white/15 bg-slate-900/90 px-4 py-3 backdrop-blur-xl"
         onClick={(e) => e.stopPropagation()}
@@ -378,7 +377,6 @@ function VerticalAlbumModal({
         </button>
       </div>
 
-      {/* ভার্টিকাল স্ক্রল কার্ডসমূহ (২ নং ছবির ডিজাইন অনুযায়ী) */}
       <div
         className="flex-1 overflow-y-auto px-3 sm:px-6 py-5 space-y-6 max-w-3xl w-full mx-auto"
         onClick={(e) => e.stopPropagation()}
@@ -391,7 +389,6 @@ function VerticalAlbumModal({
 
           return (
             <div key={item.url + idx} className="space-y-2.5">
-              {/* ছবি + জুম করুন বাটন */}
               <div
                 onClick={() => onZoom(idx)}
                 className="relative w-full rounded-2xl overflow-hidden bg-black/40 border border-white/15 shadow-lg cursor-zoom-in group"
@@ -409,7 +406,6 @@ function VerticalAlbumModal({
                 </span>
               </div>
 
-              {/* ছবির নিচে বামপাশে দাগযুক্ত মেটা বক্স (২ নং ছবির মতো) */}
               {hasMeta && (
                 <div className="border-l-2 border-cyan-400/80 bg-white/[0.06] px-3.5 py-2.5 rounded-r-2xl space-y-1">
                   {cardTitle && (
@@ -491,7 +487,7 @@ export default function RichGallery({
   const rInner = compact ? "rounded-none" : "rounded-xl"
   const gapCls = compact ? "gap-0.5" : "gap-2"
   const freeSingleCls = compact
-    ? "h-auto w-full object-contain bg-black/20 mx-auto block"
+    ? "h-auto w-full object-contain bg-[var(--theme-media-bg,rgba(0,0,0,0.2))] mx-auto block"
     : "h-auto w-full rounded-2xl object-contain"
 
   const fig = (i: number, cls: string, imgCls: string) => (
@@ -507,7 +503,6 @@ export default function RichGallery({
 
   let body: React.ReactNode
 
-  /* ==================== ফেসবুক স্টাইল ১: Classic ==================== */
   if (activeLayout === "fb-classic") {
     if (list.length === 1) {
       body = fig(0, "", freeSingleCls)
@@ -555,7 +550,6 @@ export default function RichGallery({
       )
     }
   } else if (activeLayout === "fb-columns") {
-    /* ==================== ফেসবুক স্টাইল ২: Columns ==================== */
     if (list.length === 1) {
       body = fig(0, "", freeSingleCls)
     } else {
@@ -584,7 +578,6 @@ export default function RichGallery({
       )
     }
   } else if (activeLayout === "fb-frame") {
-    /* ==================== ফেসবুক স্টাইল ৩: Frame ==================== */
     body = (
       <div className={`${rOuter} p-2 sm:p-3 shadow-inner`} style={{ backgroundColor: frameColor }}>
         {list.length === 1 && (
@@ -715,17 +708,17 @@ export default function RichGallery({
       <div className={compact ? "" : "space-y-2"}>
         {body}
         {captionedItems.length > 0 && (
-          <div className="rounded-xl bg-white/5 border border-white/10 px-3 py-2 space-y-1 text-xs text-slate-200">
+          <div className="rounded-xl bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] px-3 py-2 space-y-1 text-xs text-[var(--theme-text-body)]">
             {captionedItems.map((c) => (
               <button
                 key={c.idx}
                 type="button"
                 onClick={() => handleOpenPhoto(c.idx)}
-                className="flex items-start gap-1.5 text-left w-full hover:text-cyan-300 transition cursor-pointer"
+                className="flex items-start gap-1.5 text-left w-full hover:text-[var(--theme-brand)] transition cursor-pointer"
               >
-                <Camera className="size-3.5 text-cyan-400 shrink-0 mt-0.5" />
+                <Camera className="size-3.5 text-[var(--theme-brand)] shrink-0 mt-0.5" />
                 <span>
-                  <b className="text-cyan-300">ছবি {bnDigits(c.idx + 1)}:</b> {c.caption}
+                  <b className="text-[var(--theme-brand)]">ছবি {bnDigits(c.idx + 1)}:</b> {c.caption}
                   {c.credit ? ` (📷 ${c.credit})` : ""}
                 </span>
               </button>
