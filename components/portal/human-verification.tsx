@@ -109,15 +109,15 @@ export function HumanVerification({
       </div>
 
       <fieldset
-        className={`rounded-xl border border-white/15 bg-white/5 ${
+        className={`rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] ${
           compact ? 'p-2.5 space-y-2' : 'p-3.5 space-y-2.5'
         }`}
       >
-        <legend className="px-1 text-[11px] font-bold text-cyan-200">
+        <legend className="px-1.5 text-[11px] font-bold text-[var(--theme-brand)]">
           <Tx bn="স্বয়ংক্রিয় যাচাই" en="Automated check" />
         </legend>
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor={answerId} className="text-xs text-slate-200">
+          <label htmlFor={answerId} className="text-xs font-semibold text-[var(--theme-text-title)]">
             <Tx bn={`${question} = কত?`} en={`${question} = ?`} />
           </label>
           <input
@@ -130,12 +130,12 @@ export function HumanVerification({
             maxLength={2}
             value={answer}
             onChange={(event) => onAnswerChange(event.target.value)}
-            className="w-20 rounded-lg border border-white/20 bg-black/30 px-2.5 py-1.5 text-center text-sm text-white focus:border-cyan-400 focus:outline-none"
+            className="w-20 rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input-bg)] px-2.5 py-1.5 text-center text-sm font-bold text-[var(--theme-input-text)] focus:border-[var(--theme-brand)] focus:outline-none"
           />
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-cyan-200 hover:bg-white/10"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[var(--theme-brand)] hover:bg-[var(--theme-brand-soft)] cursor-pointer"
           >
             <RefreshCw className="size-3.5" />
             <Tx bn="নতুন প্রশ্ন দেখুন" en="Refresh question" />
