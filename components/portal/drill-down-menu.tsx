@@ -10,9 +10,14 @@ import {
   ExternalLink,
   Home,
   LayoutGrid,
+  Palette,
   X,
   type LucideIcon,
 } from 'lucide-react'
+import { THEMES, type ThemeId } from './theme-switcher'
+import { LangSwitcher } from './lang-switcher'
+import { FontSizeSwitcher } from './font-size-switcher'
+import { useLang } from '@/lib/i18n'
 
 export interface MenuItem {
   id: string
@@ -43,6 +48,7 @@ interface DrillDownMenuProps {
 
 const SWIPE_THRESHOLD_PX = 64
 const TRANSITION_MS = 300
+const THEME_KEY = 'mbstu_theme'
 
 export function DrillDownMenu({
   open,
@@ -53,10 +59,12 @@ export function DrillDownMenu({
 }: DrillDownMenuProps) {
   const pathname = usePathname() || '/'
   const router = useRouter()
+  const { pick } = useLang()
   const prevPathRef = useRef(pathname)
 
   const [mounted, setMounted] = useState(false)
   const [visible, setVisible] = useState(false)
+  const [activeTheme, setActiveTheme] = useState<ThemeId>('daylight-light')
 
   const [trail, setTrail] = useState<string[]>([])
   const [activeDepth, setActiveDepth] = useState(0)
@@ -85,6 +93,25 @@ export function DrillDownMenu({
     lastDx: number
     lock: 'none' | 'horizontal' | 'vertical'
   } | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const cur = document.documentElement.getAttribute('data-theme') as ThemeId | null
+    if (cur && THEMES.some((t) => t.id === cur)) {
+      setActiveTheme(cur)
+    }
+  }, [open])
+
+  const selectTheme = (id: ThemeId) => {
+    setActiveTheme(id)
+    document.documentElement.setAttribute('data-theme', id)
+    const found = THEMES.find((t) => t.id === id)
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta && found) meta.setAttribute('content', found.bg)
+    try {
+      localStorage.setItem(THEME_KEY, id)
+    } catch {}
+  }
 
   const panels = useMemo(() => {
     const out: Array<{ depth: number; id: string; title: string; items: MenuItem[] }> = [
@@ -202,7 +229,6 @@ export function DrillDownMenu({
           clearTimeout(pendingTimerRef.current)
           pendingTimerRef.current = null
         }
-        // ব্রাউজার popstate প্রসেস শেষ করার পরপরই নতুন রুটে নেভিগেট করা
         setTimeout(() => fn(), 10)
         return
       }
@@ -420,39 +446,40 @@ export function DrillDownMenu({
             ? { transform: `translateX(${dragX}px)`, transition: 'none' }
             : undefined
         }
-        className={`fixed top-0 right-0 z-10 flex h-[100dvh] w-[88vw] max-w-sm flex-col border-l border-white/15 bg-[#0a132e]/95 text-white shadow-[-20px_0_50px_rgba(0,0,0,0.65)] backdrop-blur-2xl touch-pan-y overscroll-contain ${
+        className={`fixed top-0 right-0 z-10 flex h-[100dvh] w-[88vw] max-w-sm flex-col border-l border-[var(--theme-card-border)] bg-[var(--theme-drawer-bg)] text-[var(--theme-text-body)] shadow-[-20px_0_50px_rgba(0,0,0,0.35)] backdrop-blur-2xl touch-pan-y overscroll-contain ${
           isRootDragging
             ? ''
             : 'transition-transform duration-300 ease-out ' +
               (visible ? 'translate-x-0' : 'translate-x-full')
         }`}
       >
-        <div className="shrink-0 border-b border-white/10 bg-white/[0.04] px-3.5 py-3">
+        {/* হেডার */}
+        <div className="shrink-0 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3.5 py-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               {safeActiveDepth > 0 ? (
                 <button
                   type="button"
                   onClick={() => goToDepth(safeActiveDepth - 1)}
-                  className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/30 bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 active:scale-95 transition cursor-pointer"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-[var(--theme-brand)] hover:bg-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,white)] active:scale-95 transition cursor-pointer"
                   aria-label="এক ধাপ পেছনে"
                 >
                   <ArrowLeft className="size-4.5" />
                 </button>
               ) : (
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] shadow-sm">
                   <LayoutGrid className="size-4.5" />
                 </div>
               )}
 
               <div className="min-w-0">
-                <h2 className="truncate text-sm font-bold text-white leading-tight">
+                <h2 className="truncate text-sm font-bold text-[var(--theme-text-title)] leading-tight">
                   {activePanel.title}
                 </h2>
-                <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                <p className="text-[10px] text-[var(--theme-text-body)] opacity-75 truncate mt-0.5">
                   {safeActiveDepth > 0
-                    ? 'ডানে সোয়াইপ বা ← চেপে পেছনে যান'
-                    : 'সকল মেনু ও সেকশন তালিকা'}
+                    ? pick('ডানে সোয়াইপ বা ← চেপে পেছনে যান', 'Swipe right or tap ← to go back')
+                    : pick('সকল মেনু, থিম ও সেটিংস', 'All menus, themes & settings')}
                 </p>
               </div>
             </div>
@@ -460,7 +487,7 @@ export function DrillDownMenu({
             <button
               type="button"
               onClick={dismissDrawer}
-              className="flex size-8.5 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/80 hover:bg-white/20 hover:text-white active:scale-95 transition cursor-pointer"
+              className="flex size-8.5 shrink-0 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)] active:scale-95 transition cursor-pointer"
               aria-label="মেনু বন্ধ করুন"
             >
               <X className="size-4.5" />
@@ -479,19 +506,19 @@ export function DrillDownMenu({
                 return (
                   <React.Fragment key={crumb.id + idx}>
                     {idx > 0 && (
-                      <ChevronRight className="size-3 shrink-0 text-white/35" />
+                      <ChevronRight className="size-3 shrink-0 opacity-40" />
                     )}
                     {isLast ? (
-                      <span className="shrink-0 rounded-full bg-cyan-500/20 border border-cyan-400/30 px-2.5 py-0.5 font-bold text-cyan-200">
+                      <span className="shrink-0 rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/40 px-2.5 py-0.5 font-bold text-[var(--theme-brand)]">
                         {crumb.title}
                       </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => goToDepth(crumb.depth)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/5 hover:bg-white/15 px-2 py-0.5 text-slate-300 hover:text-white transition cursor-pointer"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--theme-card-bg)] border border-[var(--theme-card-border)] hover:border-[var(--theme-brand)] px-2 py-0.5 text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] transition cursor-pointer"
                       >
-                        {idx === 0 && <Home className="size-3 text-cyan-400" />}
+                        {idx === 0 && <Home className="size-3 text-[var(--theme-brand)]" />}
                         <span>{crumb.title}</span>
                       </button>
                     )}
@@ -502,39 +529,97 @@ export function DrillDownMenu({
           )}
         </div>
 
+        {/* সেটিংস ও থিম কন্ট্রোল (আলোকিত দর্পণের মতো) */}
+        {safeActiveDepth === 0 && (
+          <div
+            data-no-swipe="true"
+            className="shrink-0 border-b border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3.5 py-2.5 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--theme-text-title)]">
+                <Palette className="size-3.5 text-[var(--theme-brand)]" />
+                <span>{pick('থিম', 'Theme')}</span>
+              </span>
+              <div className="flex items-center gap-1.5">
+                <LangSwitcher />
+                <FontSizeSwitcher />
+              </div>
+            </div>
+
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+              {THEMES.map((t) => {
+                const selected = activeTheme === t.id
+                const shortLabel =
+                  t.id === 'daylight-light'
+                    ? pick('দিবালোক', 'Daylight')
+                    : t.id === 'pure-frost'
+                      ? pick('শুভ্র', 'Frost')
+                      : t.id === 'ocean-glass'
+                        ? pick('নীল', 'Ocean')
+                        : t.id === 'sunset-peach'
+                          ? pick('গোধূলি', 'Sunset')
+                          : pick('রাত', 'Dark')
+
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => selectTheme(t.id)}
+                    aria-pressed={selected}
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                      selected
+                        ? 'border-[var(--theme-brand)] bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] shadow-2xs'
+                        : 'border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-3 rounded-full border border-black/15 shrink-0"
+                      style={{ background: `linear-gradient(135deg, ${t.bg} 45%, ${t.dot} 100%)` }}
+                    />
+                    <span>{shortLabel}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ইউজার প্রোফাইল ব্যানার */}
         {userBanner && safeActiveDepth === 0 && (
-          <div className="shrink-0 border-b border-white/10 bg-white/[0.02] px-3.5 py-2.5">
+          <div className="shrink-0 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)]/60 px-3.5 py-2.5">
             <Link
               href={userBanner.href || '/admin'}
               onClick={(e) => {
                 e.preventDefault()
                 runAfterClearingGuards(() => router.push(userBanner.href || '/admin'))
               }}
-              className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] p-2 hover:bg-white/[0.1] transition"
+              className="flex items-center gap-2.5 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-2 hover:border-[var(--theme-brand)] transition shadow-2xs"
             >
               {userBanner.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={userBanner.avatarUrl}
                   alt=""
-                  className="size-9 rounded-full object-cover object-top ring-2 ring-cyan-400/60 shrink-0"
+                  className="size-9 rounded-full object-cover object-top ring-2 ring-[var(--theme-brand)] shrink-0"
                 />
               ) : (
-                <div className="size-9 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
+                <div className="size-9 rounded-full bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] font-bold text-sm flex items-center justify-center shrink-0">
                   {userBanner.name.charAt(0)}
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-white truncate">{userBanner.name}</p>
+                <p className="text-xs font-bold text-[var(--theme-text-title)] truncate">{userBanner.name}</p>
                 {userBanner.subtitle && (
-                  <p className="text-[10px] text-cyan-300 truncate">{userBanner.subtitle}</p>
+                  <p className="text-[10px] text-[var(--theme-brand)] font-semibold truncate">{userBanner.subtitle}</p>
                 )}
               </div>
-              <ChevronRight className="size-4 text-white/40 shrink-0" />
+              <ChevronRight className="size-4 opacity-50 shrink-0" />
             </Link>
           </div>
         )}
 
+        {/* মেনু আইটেম তালিকা */}
         <div className="relative flex-1 overflow-hidden touch-pan-y overscroll-contain">
           {panels.map((panel) => {
             const isActive = panel.depth === safeActiveDepth
@@ -582,25 +667,29 @@ export function DrillDownMenu({
                     const targetHref = item.href
                     const active = !hasChildren && isHrefActive(item.href)
 
+                    // হালকা থিমে সাব-মেনু আইকনগুলো যেন পরিষ্কার দেখা যায়
+                    const isTranslucent = !item.iconClass || item.iconClass.includes('bg-white/10')
+                    const resolvedIconCls = isTranslucent
+                      ? 'bg-[var(--theme-brand-soft)] text-[var(--theme-brand)] border border-[var(--theme-card-border)]'
+                      : item.iconClass
+
                     const rowClass = `group flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-all active:scale-[0.98] cursor-pointer ${
                       active
-                        ? 'border-cyan-400/50 bg-cyan-500/15 text-white shadow-sm'
-                        : 'border-transparent hover:border-white/10 hover:bg-white/[0.07] text-slate-100'
+                        ? 'border-[var(--theme-brand)] bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] shadow-2xs'
+                        : 'border-transparent hover:border-[var(--theme-card-border)] hover:bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)]'
                     }`
 
                     const content = (
                       <>
                         <span
-                          className={`flex size-9 shrink-0 items-center justify-center rounded-xl shadow-sm ${
-                            item.iconClass || 'bg-white/10 text-cyan-300'
-                          }`}
+                          className={`flex size-9 shrink-0 items-center justify-center rounded-xl shadow-2xs ${resolvedIconCls}`}
                         >
                           <Icon className="size-4.5" aria-hidden="true" />
                         </span>
 
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
-                            <span className="truncate text-[13px] font-semibold leading-snug">
+                            <span className="truncate text-[13px] font-semibold leading-snug text-[var(--theme-text-title)]">
                               {item.label}
                             </span>
                             {item.verified && (
@@ -608,24 +697,24 @@ export function DrillDownMenu({
                             )}
                           </span>
                           {item.sublabel && (
-                            <span className="block truncate text-[10px] text-slate-400">
+                            <span className="block truncate text-[10px] text-[var(--theme-text-body)] opacity-75">
                               {item.sublabel}
                             </span>
                           )}
                         </span>
 
                         {item.badge && (
-                          <span className="shrink-0 rounded-full bg-cyan-500/20 border border-cyan-400/30 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+                          <span className="shrink-0 rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] px-2 py-0.5 text-[10px] font-bold text-[var(--theme-brand)]">
                             {item.badge}
                           </span>
                         )}
 
                         {hasChildren ? (
-                          <ChevronRight className="size-4 shrink-0 text-white/45 group-hover:text-cyan-300 group-hover:translate-x-0.5 transition-all" />
+                          <ChevronRight className="size-4 shrink-0 text-[var(--theme-text-body)] opacity-50 group-hover:text-[var(--theme-brand)] group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
                         ) : item.external ? (
-                          <ExternalLink className="size-3.5 shrink-0 text-white/40 group-hover:text-cyan-300" />
+                          <ExternalLink className="size-3.5 shrink-0 text-[var(--theme-text-body)] opacity-50 group-hover:text-[var(--theme-brand)]" />
                         ) : active ? (
-                          <span className="size-2 shrink-0 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
+                          <span className="size-2 shrink-0 rounded-full bg-[var(--theme-brand)]" />
                         ) : null}
                       </>
                     )
@@ -698,7 +787,7 @@ export function DrillDownMenu({
                           className={`${rowClass} cursor-not-allowed opacity-60`}
                         >
                           {content}
-                          <span className="shrink-0 text-[10px] font-semibold text-amber-300">
+                          <span className="shrink-0 text-[10px] font-semibold text-amber-600">
                             গন্তব্য নির্ধারিত নয়
                           </span>
                         </div>
@@ -707,7 +796,7 @@ export function DrillDownMenu({
                   })}
 
                   {panel.items.length === 0 && (
-                    <li className="py-10 text-center text-xs text-slate-400">
+                    <li className="py-10 text-center text-xs text-[var(--theme-text-body)] opacity-70">
                       এই তালিকায় এখনো কোনো তথ্য যুক্ত করা হয়নি।
                     </li>
                   )}
