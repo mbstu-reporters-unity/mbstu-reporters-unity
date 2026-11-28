@@ -1,11 +1,16 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import Link from "next/link"
 import { Bell, Download, ExternalLink, MessageSquare, Pin, Search } from "lucide-react"
 import {
-  BRANCHES, getNotices, getNoticeComments, addNoticeComment,
-  downloadUrl, fmtDateTime, timeAgo, isImageType,
+  BRANCHES,
+  getNotices,
+  getNoticeComments,
+  addNoticeComment,
+  downloadUrl,
+  fmtDateTime,
+  timeAgo,
+  isImageType,
 } from "../../lib/notices"
 import type { Notice, NoticeComment } from "../../lib/notices"
 import { getDepartments, type Department } from "../../lib/faculties"
@@ -33,7 +38,9 @@ function Comments({ id }: { id: string }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState("")
 
-  useEffect(() => { getNoticeComments(id).then(setList) }, [id])
+  useEffect(() => {
+    getNoticeComments(id).then(setList)
+  }, [id])
 
   async function send() {
     if (!text.trim()) return
@@ -50,28 +57,37 @@ function Comments({ id }: { id: string }) {
   }
 
   return (
-    <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+    <div className="mt-3 space-y-3 border-t border-[var(--theme-card-border)] pt-3">
       {list.map((c) => (
-        <div key={c.id} className="text-xs sm:text-sm bg-white/5 p-2.5 rounded-xl border border-white/10">
-          <p className="font-bold text-cyan-300">
+        <div
+          key={c.id}
+          className="text-xs sm:text-sm bg-[var(--theme-brand-soft)] p-2.5 rounded-xl border border-[var(--theme-card-border)]"
+        >
+          <p className="font-bold text-[var(--theme-brand)]">
             {c.name || pick("নামহীন পাঠক", "Anonymous reader")}{" "}
-            <span className="font-normal text-[10px] text-white/50 ml-1">{timeAgo(c.created_at)}</span>
+            <span className="font-normal text-[10px] text-[var(--theme-text-muted,var(--theme-text-body))] opacity-75 ml-1">
+              {timeAgo(c.created_at)}
+            </span>
           </p>
-          <p className="whitespace-pre-line text-slate-200 mt-0.5">{c.message}</p>
+          <p className="whitespace-pre-line text-[var(--theme-text-body)] mt-0.5">{c.message}</p>
         </div>
       ))}
-      {list.length === 0 && <p className="text-xs text-white/50">{pick("এখনো কোনো মন্তব্য নেই।", "There are no comments yet.")}</p>}
+      {list.length === 0 && (
+        <p className="text-xs text-[var(--theme-text-muted,var(--theme-text-body))] opacity-75">
+          {pick("এখনো কোনো মন্তব্য নেই।", "There are no comments yet.")}
+        </p>
+      )}
 
       <div className="space-y-2 pt-1">
         <input
-          className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-cyan-400"
+          className="w-full rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-1.5 text-xs text-[var(--theme-input-text,var(--theme-text-title))] placeholder:text-[var(--theme-input-placeholder)] focus:outline-none focus:border-[var(--theme-brand)]"
           placeholder={pick("আপনার নাম (ঐচ্ছিক)", "Your name (optional)")}
           maxLength={60}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
         <textarea
-          className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-cyan-400"
+          className="w-full rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-1.5 text-xs text-[var(--theme-input-text,var(--theme-text-title))] placeholder:text-[var(--theme-input-placeholder)] focus:outline-none focus:border-[var(--theme-brand)]"
           rows={2}
           maxLength={1000}
           placeholder={pick("মন্তব্য লিখুন…", "Write a comment…")}
@@ -79,20 +95,26 @@ function Comments({ id }: { id: string }) {
           onChange={(e) => setText(e.target.value)}
         />
         <button
+          type="button"
           onClick={send}
           disabled={busy || !text.trim()}
-          className="rounded-full bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-1.5 text-xs font-bold disabled:opacity-50 cursor-pointer shadow transition"
+          style={{ color: "var(--theme-brand-contrast, #ffffff)" }}
+          className="rounded-full bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] px-4 py-1.5 text-xs font-bold disabled:opacity-50 cursor-pointer shadow transition"
         >
           {busy ? pick("জমা দেওয়া হচ্ছে…", "Submitting…") : pick("মন্তব্য জমা দিন", "Submit comment")}
         </button>
       </div>
-      {err && <p className="text-xs text-rose-400">{err}</p>}
+      {err && <p className="text-xs text-rose-500 font-semibold">{err}</p>}
     </div>
   )
 }
 
 function NoticeCard({
-  n, highlight, items, layout, deptName,
+  n,
+  highlight,
+  items,
+  layout,
+  deptName,
 }: {
   n: Notice
   highlight: boolean
@@ -107,12 +129,14 @@ function NoticeCard({
   const [origin, setOrigin] = useState("")
   const ref = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { setOrigin(window.location.origin) }, [])
+  useEffect(() => {
+    setOrigin(window.location.origin)
+  }, [])
   useEffect(() => {
     if (highlight) ref.current?.scrollIntoView({ behavior: "smooth", block: "center" })
   }, [highlight])
 
-  const branch = deptName ? `🎓 ${deptName}` : (BRANCHES.find((b) => b.key === n.branch)?.bn || n.branch)
+  const branch = deptName ? `🎓 ${deptName}` : BRANCHES.find((b) => b.key === n.branch)?.bn || n.branch
   const isNew = Date.now() - new Date(n.created_at).getTime() < 48 * 3600 * 1000
   const link = `${origin}/notices?n=${n.id}`
   const long = (n.body || "").length > 300
@@ -132,32 +156,36 @@ function NoticeCard({
   return (
     <div
       ref={ref}
-      className={`glass-card p-5 space-y-3.5 text-white transition-all ${
-        highlight ? "ring-2 ring-cyan-400" : ""
-      } ${n.is_pinned ? "border-l-4 border-amber-400" : ""}`}
+      className={`glass-card p-5 space-y-3.5 text-[var(--theme-text-body)] transition-all ${
+        highlight ? "ring-2 ring-[var(--theme-brand)]" : ""
+      } ${n.is_pinned ? "border-l-4 border-l-amber-500" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {n.is_pinned && (
-          <span className="bg-amber-400/20 text-amber-300 border border-amber-400/40 rounded-full px-2.5 py-0.5 font-bold flex items-center gap-1">
+          <span className="bg-amber-500/15 text-amber-800 [html:not([data-theme='daylight-light']):not([data-theme='pure-frost'])_&]:text-amber-300 border border-amber-500/40 rounded-full px-2.5 py-0.5 font-bold flex items-center gap-1">
             <Pin className="size-3" /> {pick("পিন করা", "Pinned")}
           </span>
         )}
         {isNew && (
-          <span className="bg-rose-500/20 text-rose-300 border border-rose-500/40 rounded-full px-2.5 py-0.5 font-bold">
+          <span className="bg-rose-500/15 text-rose-700 [html:not([data-theme='daylight-light']):not([data-theme='pure-frost'])_&]:text-rose-300 border border-rose-500/40 rounded-full px-2.5 py-0.5 font-bold">
             {pick("নতুন", "New")}
           </span>
         )}
-        <span className="bg-white/15 text-cyan-200 border border-white/20 rounded-full px-3 py-0.5 font-semibold">
+        <span className="bg-[var(--theme-brand-soft)] text-[var(--theme-brand)] border border-[var(--theme-card-border)] rounded-full px-3 py-0.5 font-semibold">
           {branch}
         </span>
-        {n.ref_number && <span className="text-white/60 font-mono text-[11px]">{pick("স্মারক:", "Ref:")} {n.ref_number}</span>}
+        {n.ref_number && (
+          <span className="text-[var(--theme-text-muted,var(--theme-text-body))] opacity-80 font-mono text-[11px]">
+            {pick("স্মারক:", "Ref:")} {n.ref_number}
+          </span>
+        )}
       </div>
 
       <div>
-        <h2 className="text-lg sm:text-xl font-serif font-bold text-white leading-snug drop-shadow-sm">
+        <h2 className="text-lg sm:text-xl font-serif font-bold text-[var(--theme-text-title)] leading-snug">
           {n.title}
         </h2>
-        {n.heading && <p className="text-cyan-200/90 text-xs sm:text-sm mt-1">{n.heading}</p>}
+        {n.heading && <p className="text-[var(--theme-brand)] font-medium text-xs sm:text-sm mt-1">{n.heading}</p>}
       </div>
 
       <PostMetaBadges data={n} />
@@ -165,12 +193,13 @@ function NoticeCard({
       {n.body && (
         <div>
           <div className={long && !more ? "line-clamp-5" : ""}>
-            <FormattedText text={n.body} className="text-xs sm:text-sm text-slate-100 leading-relaxed" />
+            <FormattedText text={n.body} className="text-xs sm:text-sm text-[var(--theme-text-body)] leading-relaxed" />
           </div>
           {long && (
             <button
+              type="button"
               onClick={() => setMore(!more)}
-              className="text-xs font-bold text-cyan-300 mt-1 cursor-pointer hover:underline"
+              className="text-xs font-bold text-[var(--theme-brand)] mt-1 cursor-pointer hover:underline"
             >
               {more ? pick("সংক্ষিপ্ত করুন", "Show less") : pick("আরও পড়ুন", "Read more")}
             </button>
@@ -178,9 +207,7 @@ function NoticeCard({
         </div>
       )}
 
-      {n.embed_media_url && (
-        <UniversalMediaEmbed url={n.embed_media_url} title={n.title} />
-      )}
+      {n.embed_media_url && <UniversalMediaEmbed url={n.embed_media_url} title={n.title} />}
 
       {(items.length > 0 || n.image_urls?.length || n.file_url) && (
         <div className="-mx-5">
@@ -206,17 +233,23 @@ function NoticeCard({
                   href={n.file_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-full bg-white/15 hover:bg-white/25 border border-white/20 px-3 py-1.5 text-white font-semibold flex items-center gap-1.5 transition"
+                  className="rounded-full bg-[var(--theme-brand-soft)] hover:border-[var(--theme-brand)] border border-[var(--theme-card-border)] px-3 py-1.5 text-[var(--theme-text-title)] font-semibold flex items-center gap-1.5 transition"
                 >
                   📄 {pick("পূর্বরূপ দেখুন", "Preview")}
                 </a>
               )}
               <a
                 href={downloadUrl(n.file_url, n.file_name)}
-                className="rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white px-4 py-1.5 font-bold shadow-md transition flex items-center gap-1.5"
+                style={{ color: "var(--theme-brand-contrast, #ffffff)" }}
+                className="rounded-full bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] px-4 py-1.5 font-bold shadow-md transition flex items-center gap-1.5"
               >
                 <Download className="size-3.5" />
-                <span>{pick("ডাউনলোড", "Download")}{n.file_name ? ` (${n.file_name.length > 18 ? n.file_name.slice(0, 16) + "…" : n.file_name})` : ""}</span>
+                <span>
+                  {pick("ডাউনলোড", "Download")}
+                  {n.file_name
+                    ? ` (${n.file_name.length > 18 ? n.file_name.slice(0, 16) + "…" : n.file_name})`
+                    : ""}
+                </span>
               </a>
             </>
           )}
@@ -225,7 +258,7 @@ function NoticeCard({
               href={n.link_url!}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-cyan-300 px-3.5 py-1.5 font-semibold flex items-center gap-1.5 transition"
+              className="rounded-full bg-[var(--theme-brand-soft)] hover:border-[var(--theme-brand)] border border-[var(--theme-card-border)] text-[var(--theme-brand)] px-3.5 py-1.5 font-semibold flex items-center gap-1.5 transition"
             >
               <ExternalLink className="size-3.5" />
               <span>{pick("লিংক খুলুন", "Open link")}</span>
@@ -234,26 +267,34 @@ function NoticeCard({
         </div>
       )}
 
-      <div className="text-[11px] text-white/60 space-y-0.5 border-t border-white/10 pt-2.5">
-        <p>{pick("প্রকাশক:", "Published by:")} {n.poster_name || pick("পরিচালক প্যানেল", "Director Panel")}</p>
+      <div className="text-[11px] text-[var(--theme-text-muted,var(--theme-text-body))] opacity-85 space-y-0.5 border-t border-[var(--theme-card-border)] pt-2.5">
+        <p>
+          {pick("প্রকাশক:", "Published by:")} {n.poster_name || pick("পরিচালক প্যানেল", "Director Panel")}
+        </p>
         <p>
           {fmtDateTime(n.created_at)} · {timeAgo(n.created_at)}
           {n.updated_at ? ` · ${pick("সম্পাদিত:", "Updated:")} ${fmtDateTime(n.updated_at)}` : ""}
         </p>
-        {n.expires_at && <p className="text-amber-300/80">{pick("মেয়াদ শেষ:", "Expires:")} {fmtDateTime(n.expires_at)}</p>}
+        {n.expires_at && (
+          <p className="text-amber-700 [html:not([data-theme='daylight-light']):not([data-theme='pure-frost'])_&]:text-amber-300 font-semibold">
+            {pick("মেয়াদ শেষ:", "Expires:")} {fmtDateTime(n.expires_at)}
+          </p>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-xs border-t border-white/10 pt-2.5">
+      <div className="flex flex-wrap items-center gap-3 text-xs border-t border-[var(--theme-card-border)] pt-2.5">
         <button
+          type="button"
           onClick={() => setOpen(!open)}
-          className="text-cyan-300 hover:text-white font-bold flex items-center gap-1 cursor-pointer"
+          className="text-[var(--theme-brand)] hover:underline font-bold flex items-center gap-1 cursor-pointer"
         >
           <MessageSquare className="size-3.5" />
           <span>{pick("মন্তব্য", "Comments")}</span>
         </button>
         <button
+          type="button"
           onClick={share}
-          className="text-cyan-300 hover:text-white font-bold cursor-pointer"
+          className="text-[var(--theme-brand)] hover:underline font-bold cursor-pointer"
         >
           {copied ? `✅ ${pick("লিংক কপি হয়েছে", "Link copied")}` : `↗ ${pick("শেয়ার করুন", "Share")}`}
         </button>
@@ -261,7 +302,7 @@ function NoticeCard({
           href={`https://wa.me/?text=${encodeURIComponent(n.title + " " + link)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-white/70 hover:text-white ml-auto"
+          className="text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] ml-auto font-semibold"
         >
           WhatsApp
         </a>
@@ -269,7 +310,7 @@ function NoticeCard({
           href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-white/70 hover:text-white"
+          className="text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-semibold"
         >
           Facebook
         </a>
@@ -299,7 +340,9 @@ export default function NoticesPage() {
     Promise.all([getNotices(), getDepartments()]).then(async ([r, depts]) => {
       setList(r)
       const dMap: Record<string, Department> = {}
-      depts.forEach((d) => { dMap[d.id] = d })
+      depts.forEach((d) => {
+        dMap[d.id] = d
+      })
       setDepartments(dMap)
       setLoading(false)
 
@@ -333,10 +376,10 @@ export default function NoticesPage() {
   const count = (k: string) => (k === "all" ? list.length : list.filter((n) => n.branch === k).length)
 
   const tabCls = (on: boolean) =>
-    `shrink-0 rounded-full px-4 py-1.5 text-xs font-bold cursor-pointer transition-all ${
+    `shrink-0 rounded-full px-4 py-1.5 text-xs font-bold cursor-pointer transition-all border ${
       on
-        ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md border border-cyan-300/40"
-        : "bg-white/10 text-white/80 hover:bg-white/20 border border-white/15"
+        ? "bg-[var(--theme-brand)] shadow-md border-[var(--theme-brand)]"
+        : "bg-[var(--theme-card-bg)] text-[var(--theme-text-body)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-text-title)] border-[var(--theme-card-border)]"
     }`
 
   return (
@@ -345,43 +388,76 @@ export default function NoticesPage() {
       <SiteHeader />
       <main className="min-h-screen py-6 sm:py-10 px-4 pb-20">
         <div className="max-w-2xl mx-auto space-y-5">
-
-          <BackNavigation items={[{ label: pick('ডিজিটাল বিজ্ঞপ্তি', 'Digital Notices') }]} />
+          <BackNavigation items={[{ label: pick("ডিজিটাল বিজ্ঞপ্তি", "Digital Notices") }]} />
 
           <div className="text-center space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-white flex items-center justify-center gap-2 drop-shadow-md">
-              <Bell className="size-6 text-cyan-400" />
-              <span>{banner.title || pick('ডিজিটাল বিজ্ঞপ্তি বোর্ড', 'Digital Notice Board')}</span>
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[var(--theme-text-title)] flex items-center justify-center gap-2">
+              <Bell className="size-6 text-[var(--theme-brand)]" />
+              <span>{banner.title || pick("ডিজিটাল বিজ্ঞপ্তি বোর্ড", "Digital Notice Board")}</span>
             </h1>
-            <p className="text-xs text-cyan-200/80">
-              {banner.subtitle || pick('বিশ্ববিদ্যালয়, হল, বিভাগ ও রিপোর্টার্স ইউনিটির আনুষ্ঠানিক বিজ্ঞপ্তি।', 'Official notices from the university, halls, departments, and Reporters’ Unity.')}
+            <p className="text-xs text-[var(--theme-text-body)] opacity-85">
+              {banner.subtitle ||
+                pick(
+                  "বিশ্ববিদ্যালয়, হল, বিভাগ ও রিপোর্টার্স ইউনিটির আনুষ্ঠানিক বিজ্ঞপ্তি।",
+                  "Official notices from the university, halls, departments, and Reporters’ Unity."
+                )}
             </p>
           </div>
 
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-            <button onClick={() => setBranch("all")} className={tabCls(branch === "all")}>
+            <button
+              type="button"
+              onClick={() => setBranch("all")}
+              style={branch === "all" ? { color: "var(--theme-brand-contrast, #ffffff)" } : undefined}
+              className={tabCls(branch === "all")}
+            >
               {pick("সব বিজ্ঞপ্তি", "All notices")} ({count("all")})
             </button>
             {BRANCHES.map((b) => (
-              <button key={b.key} onClick={() => setBranch(b.key)} className={tabCls(branch === b.key)}>
-                {pick(b.bn, ({ university: "University", hall: "Residential Halls", department: "Departments", mbsturu: "MBSTURU", other: "Other" } as const)[b.key])} ({count(b.key)})
+              <button
+                type="button"
+                key={b.key}
+                onClick={() => setBranch(b.key)}
+                style={branch === b.key ? { color: "var(--theme-brand-contrast, #ffffff)" } : undefined}
+                className={tabCls(branch === b.key)}
+              >
+                {pick(
+                  b.bn,
+                  (
+                    {
+                      university: "University",
+                      hall: "Residential Halls",
+                      department: "Departments",
+                      mbsturu: "MBSTURU",
+                      other: "Other",
+                    } as const
+                  )[b.key]
+                )}{" "}
+                ({count(b.key)})
               </button>
             ))}
           </div>
 
           <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-white/40" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--theme-text-muted,var(--theme-text-body))]" />
             <input
-              className="w-full rounded-2xl border border-white/20 bg-white/10 pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-white/40 focus:outline-none focus:border-cyan-400 backdrop-blur-md transition"
-              placeholder={pick("বিজ্ঞপ্তির শিরোনাম বা স্মারক নম্বর দিয়ে খুঁজুন", "Search notices by title or reference number")}
+              className="w-full rounded-2xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-card-bg))] pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--theme-input-text,var(--theme-text-title))] placeholder:text-[var(--theme-input-placeholder)] focus:outline-none focus:border-[var(--theme-brand)] transition"
+              placeholder={pick(
+                "বিজ্ঞপ্তির শিরোনাম বা স্মারক নম্বর দিয়ে খুঁজুন",
+                "Search notices by title or reference number"
+              )}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
 
-          {loading && <p className="text-center text-sm text-cyan-200/70 py-6">{pick("বিজ্ঞপ্তি লোড হচ্ছে…", "Loading notices…")}</p>}
+          {loading && (
+            <p className="text-center text-sm text-[var(--theme-text-body)] py-6">
+              {pick("বিজ্ঞপ্তি লোড হচ্ছে…", "Loading notices…")}
+            </p>
+          )}
           {!loading && shown.length === 0 && (
-            <div className="glass-card text-center p-8 text-white/70">
+            <div className="glass-card text-center p-8 text-[var(--theme-text-body)]">
               <p className="text-sm font-bold">{pick("কোনো বিজ্ঞপ্তি পাওয়া যায়নি।", "No notices were found.")}</p>
             </div>
           )}
@@ -399,7 +475,7 @@ export default function NoticesPage() {
             ))}
           </div>
 
-          <div className="pt-4 border-t border-white/15">
+          <div className="pt-4 border-t border-[var(--theme-card-border)]">
             <BackNavigation fallbackHref="/" />
           </div>
         </div>
