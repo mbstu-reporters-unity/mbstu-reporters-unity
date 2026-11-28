@@ -99,7 +99,7 @@ export function PollWidget({
   if (!loaded || polls.length === 0) {
     if (!standalone && !kalbela) return null
     return (
-      <div className="w-full min-w-0 rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-5 text-center text-xs text-[var(--theme-text-body)]">
+      <div className="w-full min-w-0 rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-5 text-center text-xs text-[var(--theme-text-body)]">
         {loaded ? "এখনো কোনো সক্রিয় জরিপ নেই।" : "জরিপ লোড হচ্ছে…"}
       </div>
     )
@@ -122,12 +122,14 @@ export function PollWidget({
         return (
           <div
             key={poll.id}
-            className="w-full min-w-0 overflow-hidden rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-4 shadow-2xs text-[var(--theme-text-body)] space-y-3"
+            className="w-full min-w-0 overflow-hidden rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-4 shadow-2xs text-[var(--theme-text-body)] space-y-3"
           >
-            {/* হেডার */}
             <div className="flex items-center justify-between gap-2 border-b border-[var(--theme-card-border)] pb-2 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="flex size-6.5 shrink-0 items-center justify-center rounded bg-[#c8102e] text-white">
+                <span
+                  style={{ color: "#ffffff" }}
+                  className="flex size-6.5 shrink-0 items-center justify-center rounded bg-[#c8102e]"
+                >
                   <BarChart3 className="size-3.5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
@@ -150,9 +152,8 @@ export function PollWidget({
               </button>
             </div>
 
-            {/* ছবি (যদি থাকে) */}
             {poll.image_url && (
-              <div className="w-full aspect-[16/9] max-h-52 rounded-sm overflow-hidden bg-slate-900/10">
+              <div className="w-full aspect-[16/9] max-h-52 rounded-lg overflow-hidden bg-slate-900/10">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={poll.image_url}
@@ -162,12 +163,10 @@ export function PollWidget({
               </div>
             )}
 
-            {/* প্রশ্ন */}
             <p className="font-serif text-xs sm:text-sm font-bold text-[var(--theme-text-title)] leading-snug break-words">
               {poll.question}
             </p>
 
-            {/* ফলাফল হেডার */}
             {myVote && (
               <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--theme-text-title)] border-b border-[var(--theme-card-border)] pb-1">
                 <span>ফলাফল</span>
@@ -175,7 +174,6 @@ export function PollWidget({
               </div>
             )}
 
-            {/* অপশনসমূহ */}
             <div className="space-y-1.5 w-full min-w-0">
               {opts.map((opt) => {
                 const count = pollVotes.filter((v) => v.option_id === opt.id).length
@@ -189,7 +187,7 @@ export function PollWidget({
                     type="button"
                     disabled={Boolean(myVote) || busyPoll === poll.id}
                     onClick={() => handleVote(poll.id, opt.id)}
-                    className={`relative w-full min-w-0 overflow-hidden rounded border p-2 text-left transition ${
+                    className={`relative w-full min-w-0 overflow-hidden rounded-lg border p-2 text-left transition ${
                       isMine
                         ? "border-[#c8102e] bg-red-500/10 text-[var(--theme-text-title)] font-bold"
                         : myVote
@@ -227,7 +225,6 @@ export function PollWidget({
               })}
             </div>
 
-            {/* ভোটার সংখ্যা */}
             <div className="text-center pt-0.5 text-xs text-[var(--theme-text-body)]">
               {myVote ? (
                 <span>মোট ভোটারঃ <b className="text-[var(--theme-text-title)]">{bn(totalVotes)} জন</b></span>
@@ -236,13 +233,13 @@ export function PollWidget({
               )}
             </div>
 
-            {/* ৫টি সোশ্যাল শেয়ার বাটন */}
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2 border-t border-[var(--theme-card-border)]">
               <button
                 type="button"
                 onClick={() => openSocialShare("messenger", poll)}
                 aria-label="Messenger"
-                className="flex size-7 items-center justify-center rounded-full bg-[#0084ff] text-white hover:opacity-90 transition cursor-pointer text-xs font-bold"
+                style={{ color: "#ffffff" }}
+                className="flex size-7 items-center justify-center rounded-full bg-[#0084ff] hover:opacity-90 transition cursor-pointer text-xs font-bold"
               >
                 M
               </button>
@@ -250,7 +247,8 @@ export function PollWidget({
                 type="button"
                 onClick={() => openSocialShare("facebook", poll)}
                 aria-label="Facebook"
-                className="flex size-7 items-center justify-center rounded-full bg-[#1877f2] text-white hover:opacity-90 transition cursor-pointer text-xs font-bold font-sans"
+                style={{ color: "#ffffff" }}
+                className="flex size-7 items-center justify-center rounded-full bg-[#1877f2] hover:opacity-90 transition cursor-pointer text-xs font-bold font-sans"
               >
                 f
               </button>
@@ -258,7 +256,8 @@ export function PollWidget({
                 type="button"
                 onClick={() => openSocialShare("whatsapp", poll)}
                 aria-label="WhatsApp"
-                className="flex size-7 items-center justify-center rounded-full bg-[#25d366] text-white hover:opacity-90 transition cursor-pointer text-[10px] font-bold"
+                style={{ color: "#ffffff" }}
+                className="flex size-7 items-center justify-center rounded-full bg-[#25d366] hover:opacity-90 transition cursor-pointer text-[10px] font-bold"
               >
                 WA
               </button>
@@ -266,7 +265,8 @@ export function PollWidget({
                 type="button"
                 onClick={() => openSocialShare("x", poll)}
                 aria-label="X"
-                className="flex size-7 items-center justify-center rounded-full bg-black text-white hover:opacity-90 transition cursor-pointer text-xs font-bold"
+                style={{ color: "#ffffff" }}
+                className="flex size-7 items-center justify-center rounded-full bg-black hover:opacity-90 transition cursor-pointer text-xs font-bold"
               >
                 X
               </button>
