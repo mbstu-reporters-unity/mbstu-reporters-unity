@@ -154,7 +154,7 @@ export function StudentCorner() {
               type="button"
               onClick={autoplay.previous}
               aria-label={pick('পূর্ববর্তী লেখা', 'Previous contribution')}
-              className="rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-2 text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] transition"
+              className="rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-2 text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] transition cursor-pointer"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
             </button>
@@ -162,7 +162,7 @@ export function StudentCorner() {
               type="button"
               onClick={autoplay.next}
               aria-label={pick('পরবর্তী লেখা', 'Next contribution')}
-              className="rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-2 text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] transition"
+              className="rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-2 text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] transition cursor-pointer"
             >
               <ArrowRight className="size-4" aria-hidden="true" />
             </button>
@@ -172,7 +172,8 @@ export function StudentCorner() {
         <div className="mt-6 text-center">
           <Link
             href="/student-corner"
-            className="inline-flex items-center gap-2 rounded-full bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] text-[var(--theme-brand-contrast,var(--theme-bg-solid))] px-6 py-2.5 text-xs sm:text-sm font-bold shadow-md transition-all active:scale-95"
+            style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+            className="inline-flex items-center gap-2 rounded-full bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] px-6 py-2.5 text-xs sm:text-sm font-bold shadow-md transition-all active:scale-95"
           >
             <span>{pick('শিক্ষার্থীদের সব লেখা দেখুন', 'View all student contributions')}</span>
             <ArrowRight className="size-4" />
