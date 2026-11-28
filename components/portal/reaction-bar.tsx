@@ -592,14 +592,14 @@ export function ReactionBar({
                     {isReplying && (
                       <div className="ml-4 p-2.5 rounded-xl bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] space-y-1.5 text-xs">
                         <input
-                          className="w-full rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-input-bg,var(--theme-card-bg))] px-2.5 py-1 text-xs text-[var(--theme-text-title)] placeholder:text-[var(--theme-text-body)]/60 focus:outline-none focus:border-[var(--theme-brand)]"
+                          className="w-full rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-input-bg,var(--theme-card-bg))] px-2.5 py-1 text-xs text-[var(--theme-input-text,var(--theme-text-title))] placeholder:text-[var(--theme-text-body)]/60 focus:outline-none focus:border-[var(--theme-brand)]"
                           placeholder="আপনার নাম (ঐচ্ছিক)"
                           value={rName}
                           onChange={(e) => setRName(e.target.value)}
                         />
                         <div className="flex gap-1.5">
                           <input
-                            className="flex-1 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-input-bg,var(--theme-card-bg))] px-2.5 py-1 text-xs text-[var(--theme-text-title)] placeholder:text-[var(--theme-text-body)]/60 focus:outline-none focus:border-[var(--theme-brand)]"
+                            className="flex-1 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-input-bg,var(--theme-card-bg))] px-2.5 py-1 text-xs text-[var(--theme-input-text,var(--theme-text-title))] placeholder:text-[var(--theme-text-body)]/60 focus:outline-none focus:border-[var(--theme-brand)]"
                             placeholder="রিপ্লাই লিখুন..."
                             value={rText}
                             onChange={(e) => setRText(e.target.value)}
@@ -608,7 +608,8 @@ export function ReactionBar({
                             type="button"
                             disabled={rBusy || !rText.trim()}
                             onClick={() => submitReply(c.id)}
-                            className="rounded-lg bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] text-[var(--theme-brand-contrast,var(--theme-bg-solid))] px-2.5 py-1 text-xs font-bold disabled:opacity-50 cursor-pointer"
+                            style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+                            className="rounded-lg bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] px-2.5 py-1 text-xs font-bold disabled:opacity-50 cursor-pointer"
                           >
                             <CornerDownRight className="size-3.5" />
                           </button>
@@ -657,7 +658,7 @@ export function ReactionBar({
 
           <div className="space-y-1.5">
             <input
-              className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-input-bg,var(--theme-card-bg))] px-3 py-1.5 text-xs text-[var(--theme-text-title)] placeholder:text-[var(--theme-text-body)]/60 focus:outline-none focus:border-[var(--theme-brand)]"
+              className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-input-bg,var(--theme-card-bg))] px-3 py-1.5 text-xs text-[var(--theme-input-text,var(--theme-text-title))] placeholder:text-[var(--theme-text-body)]/60 focus:outline-none focus:border-[var(--theme-brand)]"
               placeholder="আপনার নাম (ঐচ্ছিক)"
               maxLength={60}
               value={cName}
@@ -678,7 +679,7 @@ export function ReactionBar({
                 <User className="size-4" />
               </div>
               <input
-                className="flex-1 rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-input-bg,var(--theme-card-bg))] px-3.5 py-2 text-xs text-[var(--theme-text-title)] placeholder:text-[var(--theme-text-body)]/60 focus:outline-none focus:border-[var(--theme-brand)]"
+                className="flex-1 rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-input-bg,var(--theme-card-bg))] px-3.5 py-2 text-xs text-[var(--theme-input-text,var(--theme-text-title))] placeholder:text-[var(--theme-text-body)]/60 focus:outline-none focus:border-[var(--theme-brand)]"
                 placeholder="মন্তব্য লিখুন..."
                 maxLength={1000}
                 value={cText}
@@ -695,7 +696,8 @@ export function ReactionBar({
                 disabled={cBusy || !cText.trim()}
                 onClick={submitComment}
                 aria-label="মন্তব্য পাঠান"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] text-[var(--theme-brand-contrast,var(--theme-bg-solid))] disabled:opacity-40 cursor-pointer transition"
+                style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] disabled:opacity-40 cursor-pointer transition"
               >
                 <Send className="size-3.5" />
               </button>
