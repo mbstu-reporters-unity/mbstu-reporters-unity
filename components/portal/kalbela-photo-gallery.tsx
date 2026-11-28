@@ -1,8 +1,9 @@
+// components/portal/kalbela-photo-gallery.tsx
 "use client"
 
 import { useState } from "react"
 import Link from "next/link"
-import { ChevronLeft, ChevronRight, Camera, ArrowRight } from "lucide-react"
+import { ChevronLeft, ChevronRight, Camera, ArrowRight, Share2 } from "lucide-react"
 import type { Post } from "@/lib/sb"
 
 export function KalbelaPhotoGallery({ posts }: { posts: Post[] }) {
@@ -50,13 +51,20 @@ export function KalbelaPhotoGallery({ posts }: { posts: Post[] }) {
                 event.currentTarget.style.visibility = "hidden"
               }}
             />
-            <div className="hero-daylight-dark-surface absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/75 to-transparent px-4 pb-4 pt-16 sm:px-6 sm:pb-6">
+            {/* কালবেলা স্টাইল টাইটেল ও আলোকচিত্রীর ক্রেডিট বার */}
+            <div className="hero-daylight-dark-surface absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-4 pb-4 pt-16 sm:px-6 sm:pb-6">
               <span className="mb-1.5 inline-block rounded-full bg-[#c8102e] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                {active.category || "ক্যাম্পাস"}
+                {active.category || "ফটোগ্যালারি"}
               </span>
               <p className="line-clamp-2 font-serif text-base font-bold text-white transition-colors group-hover:text-amber-300 sm:text-xl">
                 {active.title}
               </p>
+              <div className="mt-2 flex items-center justify-between text-xs text-slate-300">
+                <span>ছবি: {active.author || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}</span>
+                <span className="inline-flex items-center gap-1 text-cyan-300 font-semibold">
+                  <Share2 className="size-3" /> শেয়ার
+                </span>
+              </div>
             </div>
           </Link>
 
@@ -82,6 +90,7 @@ export function KalbelaPhotoGallery({ posts }: { posts: Post[] }) {
           )}
         </div>
 
+        {/* নিচের থাম্বনেইল স্ট্রিপ */}
         {photos.length > 1 && (
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-none sm:gap-2.5" aria-label="গ্যালারির ছবিসমূহ">
             {photos.map((post, index) => (
