@@ -27,23 +27,23 @@ export function KalbelaPostImage({
       src={src}
       alt={alt}
       loading="lazy"
-      className={`size-full ${fit === "cover" ? "object-cover" : "object-contain"} ${zoomOnHover ? "transition-transform duration-300 group-hover:scale-[1.02]" : ""}`}
+      className={`size-full ${fit === "cover" ? "object-cover" : "object-contain"} ${zoomOnHover ? "transition-transform duration-300 group-hover:scale-[1.01]" : ""}`}
       onError={() => setFailed(true)}
     />
   ) : (
-    <span className="flex size-full min-h-28 items-center justify-center">
-      <Newspaper className="size-8 text-[var(--theme-text-body)] opacity-40" aria-hidden="true" />
+    <span className="flex size-full min-h-28 items-center justify-center bg-slate-900/10">
+      <Newspaper className="size-7 text-[var(--theme-text-body)] opacity-40" aria-hidden="true" />
     </span>
   )
 
   if (caption || credit) {
     return (
-      <figure className={`overflow-hidden rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] ${className}`}>
+      <figure className={`overflow-hidden bg-[var(--theme-card-bg)] ${className}`}>
         <span className="relative block size-full overflow-hidden">
           {image}
         </span>
-        <figcaption className="border-t border-slate-200 bg-slate-100 px-4 py-2 text-xs font-medium text-slate-600">
-          ছবি : {caption || alt || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
+        <figcaption className="pt-1.5 text-xs text-slate-500 font-normal">
+          {caption || alt || "ছবি : সংগৃহীত"}
           {credit ? ` · ${credit}` : ""}
         </figcaption>
       </figure>
@@ -51,7 +51,7 @@ export function KalbelaPostImage({
   }
 
   return (
-    <span className={`relative block overflow-hidden border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] ${className}`}>
+    <span className={`relative block overflow-hidden ${className}`}>
       {image}
     </span>
   )
