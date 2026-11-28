@@ -214,14 +214,14 @@ export function OfflinePwaManager() {
   return (
     <>
       {!isOnline && (
-        <div className="fixed bottom-4 left-3 z-50 flex items-center gap-2 rounded-full bg-amber-600/95 text-white px-3.5 py-2 text-xs font-bold shadow-2xl border border-amber-300/50 backdrop-blur-md">
+        <div className="fixed bottom-20 md:bottom-4 left-3 z-50 flex items-center gap-2 rounded-full bg-amber-600/95 text-white px-3.5 py-2 text-xs font-bold shadow-2xl border border-amber-300/50 backdrop-blur-md">
           <WifiOff className="size-3.5 shrink-0" />
           <span>অফলাইন মোড — সংরক্ষিত তথ্য দেখাচ্ছে</span>
         </div>
       )}
 
       {isOnline && installPrompt && !hideInstallPill && !dismissed && (
-        <div className="fixed bottom-4 left-3 z-30 flex items-center rounded-full bg-slate-900/95 text-cyan-300 border border-cyan-400/40 shadow-xl backdrop-blur">
+        <div className="fixed bottom-20 md:bottom-4 left-3 z-30 flex items-center rounded-full bg-slate-900/95 text-cyan-300 border border-cyan-400/40 shadow-xl backdrop-blur">
           <button
             type="button"
             onClick={handleInstallApp}
