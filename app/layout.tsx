@@ -4,6 +4,7 @@ import { Noto_Sans_Bengali, Noto_Serif_Bengali } from 'next/font/google'
 import './globals.css'
 import { LangProvider } from '@/lib/i18n'
 import { SiteSettingsProvider } from '@/components/portal/site-settings-context'
+import { WaveCurtainSplash } from '@/components/portal/wave-curtain-splash'
 import { OfflinePwaManager } from '@/components/portal/offline-pwa-manager'
 import { ScrollPositionRestoration } from '@/components/portal/scroll-position-restoration'
 
@@ -66,7 +67,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0284c7',
+  themeColor: '#c8102e',
   width: 'device-width',
   initialScale: 1,
 }
@@ -143,6 +144,7 @@ export default function RootLayout({
         />
         <LangProvider>
           <SiteSettingsProvider>
+            <WaveCurtainSplash />
             {children}
             <OfflinePwaManager />
             <ScrollPositionRestoration />
