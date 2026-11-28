@@ -126,7 +126,8 @@ export function NoticeBoard({
                   {n.file_url ? (
                     <a
                       href={downloadUrl(n.file_url, n.file_name)}
-                      className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] text-[var(--theme-bg-solid)] px-3.5 py-1.5 text-xs font-bold transition shadow-xs self-start sm:self-auto"
+                      style={{ color: "var(--theme-brand-contrast, #ffffff)" }}
+                      className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] px-3.5 py-1.5 text-xs font-bold transition shadow-xs self-start sm:self-auto"
                     >
                       <Download className="size-3" />
                       <span>{pick("ডাউনলোড", "Download")}</span>
