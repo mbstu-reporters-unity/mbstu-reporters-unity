@@ -109,7 +109,7 @@ export function HumanVerification({
       </div>
 
       <fieldset
-        className={`rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] ${
+        className={`rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] ${
           compact ? 'p-2.5 space-y-2' : 'p-3.5 space-y-2.5'
         }`}
       >
@@ -130,12 +130,12 @@ export function HumanVerification({
             maxLength={2}
             value={answer}
             onChange={(event) => onAnswerChange(event.target.value)}
-            className="w-20 rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input-bg)] px-2.5 py-1.5 text-center text-sm font-bold text-[var(--theme-input-text)] focus:border-[var(--theme-brand)] focus:outline-none"
+            className="w-20 rounded-lg border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-card-bg))] px-2.5 py-1.5 text-center text-sm font-bold text-[var(--theme-input-text,var(--theme-text-title))] focus:border-[var(--theme-brand)] focus:outline-none"
           />
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[var(--theme-brand)] hover:bg-[var(--theme-brand-soft)] cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[var(--theme-brand)] hover:bg-[var(--theme-card-bg)] cursor-pointer transition"
           >
             <RefreshCw className="size-3.5" />
             <Tx bn="নতুন প্রশ্ন দেখুন" en="Refresh question" />
