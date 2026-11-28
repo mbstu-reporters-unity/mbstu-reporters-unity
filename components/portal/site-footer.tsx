@@ -34,20 +34,19 @@ export function SiteFooter() {
   return (
     <footer
       id="contact"
-      style={{ backgroundColor: 'var(--theme-footer-bg)' }}
-      className="site-footer text-[var(--theme-text-body)] border-t border-[var(--theme-card-border)] relative z-10 w-full overflow-hidden"
+      className="site-footer border-t border-[var(--theme-card-border)] bg-[var(--theme-footer-bg)] text-[var(--theme-text-body)] relative z-10 w-full overflow-hidden"
     >
       <div className="h-1 bg-gradient-to-r from-[var(--theme-brand)] via-amber-400 to-rose-500" aria-hidden="true" />
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:py-14 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="lg:col-span-2 space-y-4">
           <Logo />
           <p className="max-w-md text-pretty text-xs sm:text-sm leading-relaxed text-[var(--theme-text-body)]">
             {pick(f.descriptionBn, f.descriptionEn)}
           </p>
-          <div className="pt-1">
+          <div className="pt-2">
             <SocialLinks />
           </div>
-          <div className="pt-1 max-w-md">
+          <div className="pt-2 max-w-md">
             <NewsletterBox />
           </div>
         </div>
@@ -99,7 +98,7 @@ export function SiteFooter() {
             {f.phone && (
               <p className="flex gap-2.5">
                 <Phone className="mt-0.5 size-4 shrink-0 text-[var(--theme-brand)]" aria-hidden="true" />
-                <a href={`tel:${f.phone.replace(/[^+\d]/g, '')}`} className="hover:text-[var(--theme-brand)]">
+                <a href={`tel:${f.phone.replace(/[^+\d]/g, '')}`} className="hover:text-[var(--theme-brand)] font-semibold">
                   {f.phone}
                 </a>
               </p>
@@ -107,7 +106,7 @@ export function SiteFooter() {
             {f.email && (
               <p className="flex gap-2.5">
                 <Mail className="mt-0.5 size-4 shrink-0 text-[var(--theme-brand)]" aria-hidden="true" />
-                <a href={`mailto:${f.email}`} className="break-all hover:text-[var(--theme-brand)]">
+                <a href={`mailto:${f.email}`} className="break-all hover:text-[var(--theme-brand)] font-semibold">
                   {f.email}
                 </a>
               </p>
@@ -116,20 +115,18 @@ export function SiteFooter() {
           <div className="mt-4">
             <Link
               href="/contact"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] border border-[var(--theme-card-border)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-brand)] hover:text-white transition"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--theme-card-bg)] hover:bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] hover:border-[var(--theme-brand)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-brand)] transition shadow-2xs"
             >
               <span>{pick('যোগাযোগ ফর্ম, ম্যাপ ও অভিযোগ ডেস্ক →', 'Contact Form, Map & Feedback →')}</span>
             </Link>
           </div>
         </div>
       </div>
-      <div
-        style={{ backgroundColor: 'var(--theme-footer-bottom-bg)' }}
-        className="border-t border-[var(--theme-card-border)] pt-4 pb-20 md:pb-4 px-4 text-xs text-[var(--theme-text-muted)]"
-      >
+
+      <div className="border-t border-[var(--theme-card-border)] bg-[var(--theme-footer-bottom-bg)] pt-4 pb-20 md:pb-4 px-4 text-xs text-[var(--theme-text-muted)]">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <p>{pick(f.copyrightBn, f.copyrightEn)}</p>
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[var(--theme-text-body)]">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             <Link href="/privacy" className="hover:text-[var(--theme-brand)] underline">
               {pick('গোপনীয়তা নীতি', 'Privacy Policy')}
             </Link>
