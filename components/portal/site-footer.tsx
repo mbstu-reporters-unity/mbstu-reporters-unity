@@ -115,7 +115,7 @@ export function SiteFooter() {
           </div>
         </div>
       </div>
-      <div className="border-t border-white/10 bg-[#040918] py-4 px-4 text-xs text-white/50">
+      <div className="border-t border-white/10 bg-[#040918] pt-4 pb-20 md:pb-4 px-4 text-xs text-white/50">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <p>{pick(f.copyrightBn, f.copyrightEn)}</p>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-slate-400">
