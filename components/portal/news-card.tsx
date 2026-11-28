@@ -116,7 +116,10 @@ export function NewsCard({ p }: { p: Post }) {
                   className="size-10 rounded-full object-cover object-top ring-2 ring-[var(--theme-brand)] shadow-sm bg-[var(--theme-bg-solid)]"
                 />
               ) : (
-                <div className="flex size-10 items-center justify-center rounded-full bg-[var(--theme-brand)] text-[var(--theme-bg-solid)] font-bold text-sm ring-2 ring-[var(--theme-card-border)] shadow-sm">
+                <div
+                  style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+                  className="flex size-10 items-center justify-center rounded-full bg-[var(--theme-brand)] font-bold text-sm ring-2 ring-[var(--theme-card-border)] shadow-sm"
+                >
                   {primaryName ? primaryName.charAt(0) : <User className="size-4" />}
                 </div>
               )}
@@ -129,7 +132,10 @@ export function NewsCard({ p }: { p: Post }) {
               className="size-10 shrink-0 rounded-full object-cover object-top ring-2 ring-[var(--theme-brand)] shadow-sm bg-[var(--theme-bg-solid)]"
             />
           ) : (
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--theme-brand)] text-[var(--theme-bg-solid)] font-bold text-sm ring-2 ring-[var(--theme-card-border)] shadow-sm">
+            <div
+              style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--theme-brand)] font-bold text-sm ring-2 ring-[var(--theme-card-border)] shadow-sm"
+            >
               {primaryName ? primaryName.charAt(0) : <User className="size-4" />}
             </div>
           )}
