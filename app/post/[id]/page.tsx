@@ -1,19 +1,12 @@
-// app/post/[id]/page.tsx
 import { cache } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import {
-  ArrowDown,
-  ArrowUp,
-  CalendarDays,
-  CheckCircle2,
   ChevronRight,
   Clock,
   ExternalLink,
-  Home,
   PenLine,
-  Sparkles,
   Tag,
   User,
   MessageCircle,
@@ -28,7 +21,6 @@ import { FormattedText } from '@/components/portal/formatted-text'
 import { ArticleReaderControls } from '@/components/portal/article-reader-controls'
 import { KalbelaPostImage } from '@/components/portal/kalbela-post-image'
 import { UniversalMediaEmbed } from '@/components/portal/universal-media-embed'
-import { PostMetaBadges } from '@/components/portal/post-meta-badges'
 import { TopBar } from '@/components/portal/top-bar'
 import { SiteHeader } from '@/components/portal/site-header'
 import { SiteFooter } from '@/components/portal/site-footer'
@@ -176,12 +168,38 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const tags = Array.from(new Set([...(post.tags || []), category].map((tag) => tag.trim()).filter(Boolean)))
   const description = plainText(post.summary || post.heading || post.body).slice(0, 300)
 
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: post.title,
+    description: description || undefined,
+    image: items[0]?.url ? [items[0].url] : undefined,
+    datePublished: post.created_at,
+    dateModified: updatedAt || post.created_at,
+    author: {
+      '@type': 'Person',
+      name: author,
+      url: post.user_id ? `${BASE}/u/${post.user_id}` : undefined,
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: "MBSTU Reporters' Unity",
+      url: BASE,
+      logo: { '@type': 'ImageObject', url: `${BASE}/icon.png` },
+    },
+    mainEntityOfPage: `${BASE}/post/${id}`,
+  }).replace(/</g, '\\u003c')
+
   return (
     <>
       <TopBar />
       <SiteHeader />
       <main className="min-h-screen px-0 py-4 pb-20 sm:py-8" style={{ color: 'var(--theme-text-body)' }}>
         <PostViewTracker postId={id} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLd }}
+        />
 
         <article
           className="mx-auto max-w-4xl space-y-5 rounded-none px-4 py-4 sm:space-y-6 sm:px-7 sm:py-7 md:rounded-2xl md:border"
@@ -240,7 +258,10 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                   অনলাইন সংস্করণ
                 </span>
                 <span>·</span>
-                <span>{readMins.toLocaleString('bn-BD')} মিনিট পাঠ</span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="size-3" />
+                  {readMins.toLocaleString('bn-BD')} মিনিট পাঠ
+                </span>
               </div>
             </div>
           </header>
@@ -283,7 +304,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 </figure>
               )}
 
-              {/* ছবির নিচে অ্যাড স্লট (ভিডিওতে যেমন এনোভার বিজ্ঞাপন দেখা গেছে) */}
+              {/* ছবির নিচে বিজ্ঞাপন স্লট (ভিডিওর এনোভার বিজ্ঞাপনের মতো) */}
               <AdSlot slot="post_top" prefetchedAds={adBanners} />
 
               {/* ২. সংবাদের বডি টেক্সট এবং মাঝে মাঝে অ্যাড ও 'আরও পড়ুন' */}
@@ -325,7 +346,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 </div>
               )}
 
-              {/* কালবেলা স্টাইল সবুজ হোয়াটসঅ্যাপ ফলো বাটন (ভিডিওর 01:05 ও 01:16 ফ্রেমের মতো) */}
+              {/* কালবেলা স্টাইল সবুজ হোয়াটসঅ্যাপ চ্যানেল ফলো বাটন (ভিডিওর 01:05 ও 01:16 ফ্রেমের মতো) */}
               <div className="pt-2">
                 <a
                   href="https://whatsapp.com/channel/0029Va..."
