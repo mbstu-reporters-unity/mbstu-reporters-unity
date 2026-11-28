@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  Maximize2,
   Calendar,
   Camera,
   X,
@@ -115,15 +114,12 @@ function SingleMediaCard({
 
   return (
     <>
-      {/* ✅ সমাধান: ভারী ফ্রেম, বাক্সের মার্জিন এবং বাড়তি শেয়ার/কমেন্ট বাটন দূর করে ক্লিন এডিটোরিয়াল ডিজাইন */}
       <div className="w-full my-4 space-y-2">
-        
-        {/* ছবি বা ভিডিও প্রদর্শন */}
         {item.url && (
           <div>
             {media.type === 'image' && (
               <div
-                className="relative w-full rounded-2xl overflow-hidden bg-black/20 border border-white/15 shadow-md cursor-zoom-in group/img"
+                className="relative w-full rounded-2xl overflow-hidden bg-[var(--theme-media-bg,rgba(0,0,0,0.2))] border border-[var(--theme-card-border)] shadow-md cursor-zoom-in group/img"
                 onClick={() => setIsTheaterOpen(true)}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -135,17 +131,16 @@ function SingleMediaCard({
                     ;(e.target as HTMLElement).style.display = 'none'
                   }}
                 />
-                
-                {/* বড় করার সূক্ষ্ম ব্যাজ */}
-                <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/60 backdrop-blur-md px-2.5 py-1 text-[10px] font-bold text-white border border-white/20 shadow-md">
-                  <ZoomIn className="size-3 text-cyan-400" />
+
+                <span className="hero-daylight-dark-surface absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 backdrop-blur-md px-2.5 py-1 text-[10px] font-bold text-white border border-white/25 shadow-md">
+                  <ZoomIn className="size-3 text-cyan-300" />
                   <span>জুম করুন</span>
                 </span>
               </div>
             )}
 
             {media.type === 'video' && (
-              <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black shadow-lg border border-white/15">
+              <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black shadow-lg border border-[var(--theme-card-border)]">
                 <video
                   src={media.src}
                   controls
@@ -156,7 +151,7 @@ function SingleMediaCard({
             )}
 
             {media.type === 'youtube' && (
-              <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg border border-white/15 bg-black">
+              <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg border border-[var(--theme-card-border)] bg-black">
                 <iframe
                   src={media.embedSrc}
                   className="size-full border-0"
@@ -168,7 +163,7 @@ function SingleMediaCard({
             )}
 
             {media.type === 'facebook' && (
-              <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg border border-white/15 bg-black">
+              <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg border border-[var(--theme-card-border)] bg-black">
                 <iframe
                   src={media.embedSrc}
                   className="size-full border-0"
@@ -181,33 +176,32 @@ function SingleMediaCard({
           </div>
         )}
 
-        {/* ✅ সংবাদপত্র স্টাইল ক্যাপশন ও বিবরণ (কোনো কৃত্রিম ফ্রেম ছাড়া) */}
         {(item.title || item.subtitle || item.caption || item.description) && (
-          <div className="px-2 pt-1 space-y-0.5 border-l-2 border-cyan-400/70 bg-white/[0.03] py-1.5 rounded-r-xl">
+          <div className="px-3 pt-1.5 space-y-0.5 border-l-2 border-[var(--theme-brand)] bg-[var(--theme-brand-soft)] py-2 rounded-r-xl">
             {item.title && (
-              <p className="font-bold text-xs sm:text-sm text-white">
+              <p className="font-bold text-xs sm:text-sm text-[var(--theme-text-title)]">
                 {item.title}
               </p>
             )}
             {item.subtitle && (
-              <p className="text-[11px] font-semibold text-cyan-300">
+              <p className="text-[11px] font-semibold text-[var(--theme-brand)]">
                 {item.subtitle}
               </p>
             )}
             {item.caption && (
-              <p className="text-[11px] text-slate-300 flex items-center gap-1.5">
-                <Camera className="size-3 text-cyan-400 shrink-0" />
+              <p className="text-[11px] text-[var(--theme-text-body)] flex items-center gap-1.5">
+                <Camera className="size-3 text-[var(--theme-brand)] shrink-0" />
                 <span>{item.caption}</span>
               </p>
             )}
             {item.description && (
-              <p className="text-xs text-slate-200/90 leading-relaxed whitespace-pre-line pt-0.5">
+              <p className="text-xs text-[var(--theme-text-body)] leading-relaxed whitespace-pre-line pt-0.5">
                 {item.description}
               </p>
             )}
             {item.date && (
-              <p className="text-[10px] text-white/50 flex items-center gap-1 pt-0.5">
-                <Calendar className="size-2.5 text-cyan-400" />
+              <p className="text-[10px] text-[var(--theme-text-muted,var(--theme-text-body))] flex items-center gap-1 pt-0.5">
+                <Calendar className="size-2.5 text-[var(--theme-brand)]" />
                 <span>{formatBanglaDate(item.date)}</span>
               </p>
             )}
@@ -215,10 +209,9 @@ function SingleMediaCard({
         )}
       </div>
 
-      {/* ফুলস্ক্রিন লাইটবক্স থিয়েটার */}
       {isTheaterOpen && mounted && createPortal(
         <div
-          className="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-black/95 backdrop-blur-2xl p-3 sm:p-6 animate-in fade-in"
+          className="hero-daylight-dark-surface fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-black/95 text-white backdrop-blur-2xl p-3 sm:p-6 animate-in fade-in"
           onClick={() => setIsTheaterOpen(false)}
         >
           <button
