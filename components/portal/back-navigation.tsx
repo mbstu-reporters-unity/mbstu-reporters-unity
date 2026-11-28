@@ -26,7 +26,6 @@ export function BackNavigation({
   const canShowForward = showForward ?? items.length > 0
 
   const handleStepBack = () => {
-    // ব্রাউজারে আগের পেজের হিস্ট্রি থাকলে ঠিক এক ধাপ পেছনে যাবে
     if (typeof window !== 'undefined' && window.history.length > 1) {
       router.back()
     } else {
@@ -41,7 +40,7 @@ export function BackNavigation({
         <button
           type="button"
           onClick={handleStepBack}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] active:scale-95 border border-[var(--theme-card-border)] px-3 py-1.5 text-xs font-bold text-[var(--theme-text-title)] hover:text-[var(--theme-bg-solid)] transition-all duration-200 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] active:scale-95 border border-[var(--theme-card-border)] px-3 py-1.5 text-xs font-bold text-[var(--theme-text-title)] hover:text-[var(--theme-brand-contrast,#ffffff)] transition-all duration-200 cursor-pointer"
         >
           <ArrowLeft className="size-3.5" />
           <span><Tx bn="পূর্ববর্তী পৃষ্ঠায় ফিরুন" en="Go to the previous page" /></span>
@@ -50,7 +49,7 @@ export function BackNavigation({
           <button
             type="button"
             onClick={() => router.forward()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] active:scale-95 border border-[var(--theme-card-border)] px-3 py-1.5 text-xs font-bold text-[var(--theme-text-title)] hover:text-[var(--theme-bg-solid)] transition-all duration-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] active:scale-95 border border-[var(--theme-card-border)] px-3 py-1.5 text-xs font-bold text-[var(--theme-text-title)] hover:text-[var(--theme-brand-contrast,#ffffff)] transition-all duration-200 cursor-pointer"
           >
             <span><Tx bn="পরবর্তী পৃষ্ঠায় যান" en="Go to the next page" /></span>
             <ArrowRight className="size-3.5" />
