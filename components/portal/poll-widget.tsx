@@ -1,8 +1,7 @@
-// components/portal/poll-widget.tsx
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { BarChart3, CheckCircle2, Copy, Share2 } from "lucide-react"
+import { BarChart3, Copy, Share2 } from "lucide-react"
 import {
   getCampusPolls,
   getPollVotes,
@@ -154,12 +153,24 @@ export function PollWidget({
               </button>
             </div>
 
-            {/* জরিপের প্রশ্ন */}
+            {/* ভিডিওর 00:26 ফ্রেমের মতো প্রশ্নের সাথে ছবি */}
+            {poll.image_url && (
+              <div className="w-full aspect-[16/9] max-h-56 rounded-xl overflow-hidden bg-slate-900/10">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={poll.image_url}
+                  alt={poll.question}
+                  className="size-full object-cover"
+                />
+              </div>
+            )}
+
+            {/* জরিপের মূল প্রশ্ন */}
             <p className="font-serif text-sm sm:text-base font-bold text-[var(--theme-text-title)] leading-snug">
               {poll.question}
             </p>
 
-            {/* যদি ভোট দেওয়া হয়ে থাকে তবে মোট ভোট দেখাবে */}
+            {/* ভোট দেওয়ার পর কালবেলার মতো মোট ভোট হেডার */}
             {myVote && (
               <div className="flex items-center justify-between text-xs font-bold text-[var(--theme-text-title)] border-b border-[var(--theme-card-border)] pb-1.5">
                 <span>ভোটের ফলাফল</span>
@@ -189,7 +200,7 @@ export function PollWidget({
                           : "border-[var(--theme-card-border)] bg-transparent text-[var(--theme-text-title)] hover:border-[#c8102e] hover:bg-[var(--theme-brand-soft)] cursor-pointer active:scale-[0.99]"
                     }`}
                   >
-                    {/* ভোট দেওয়ার পর কালবেলার মতো কালার বার */}
+                    {/* ভোট দেওয়ার পর কালবেলার মতো ব্যাকগ্রাউন্ড প্রগ্রেস বার */}
                     {myVote && (
                       <div
                         className="absolute inset-y-0 left-0 transition-all duration-700 bg-red-600/15"
