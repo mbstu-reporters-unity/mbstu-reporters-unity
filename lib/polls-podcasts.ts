@@ -8,6 +8,7 @@ export interface PollOption {
 export interface CampusPoll {
   id: string
   question: string
+  image_url?: string | null
   options: PollOption[]
   is_active: boolean
   created_at: string
