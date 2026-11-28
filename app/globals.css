@@ -802,27 +802,42 @@ button, a, [role="button"] {
 }
 
 @keyframes waveCurtainLift {
-  0% {
+  0%, 30% {
     transform: translateY(0);
   }
   100% {
-    transform: translateY(-118dvh);
+    transform: translateY(-138dvh);
+  }
+}
+
+@keyframes waveSplashBrand {
+  0%, 40% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  70%, 100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.98);
   }
 }
 
 .wave-flow-slow {
-  animation: waveFlowSlow 2.6s linear infinite;
+  animation: waveFlowSlow 3.4s linear infinite;
   will-change: transform;
 }
 
 .wave-flow-reverse {
-  animation: waveFlowReverse 3.4s linear infinite;
+  animation: waveFlowReverse 4.5s linear infinite;
   will-change: transform;
 }
 
 .wave-curtain-lift {
-  animation: waveCurtainLift 1.2s cubic-bezier(0.55, 0.05, 0.35, 1) forwards;
+  animation: waveCurtainLift 1.75s cubic-bezier(0.65, 0, 0.35, 1) forwards;
   will-change: transform;
+}
+
+.wave-splash-brand {
+  animation: waveSplashBrand 1.75s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -831,6 +846,6 @@ button, a, [role="button"] {
     animation: none !important;
   }
   .wave-curtain-lift {
-    animation: trFade 0.32s ease reverse forwards;
+    animation: trFade 0.4s ease reverse forwards;
   }
 }
