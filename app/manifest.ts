@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'মাভাবিপ্রবি রিপোর্টার্স ইউনিটির অফিসিয়াল অনলাইন ও অফলাইন ক্যাম্পাস পোর্টাল।',
     start_url: '/',
     display: 'standalone',
-    background_color: '#071030',
-    theme_color: '#0284c7',
+    background_color: '#ffffff',
+    theme_color: '#c8102e',
     orientation: 'portrait-primary',
     icons: [
       {
