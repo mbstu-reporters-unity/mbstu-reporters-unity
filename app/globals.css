@@ -788,3 +788,68 @@ button, a, [role="button"] {
 .site-header .home-category-nav-link[aria-current='page'] {
   color: var(--theme-brand, #c8102e) !important;
 }
+/* ========================================================
+   ওয়েবসাইট ও অ্যাপ ওপেনিং লাল ঢেউয়ের পর্দা (Wave Curtain Splash)
+   ======================================================== */
+@keyframes waveFlowSlow {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes waveFlowReverse {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes waveCurtainLift {
+  0%, 36% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-138dvh);
+  }
+}
+
+@keyframes waveSplashBrand {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  18%, 45% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  72%, 100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.98);
+  }
+}
+
+.wave-flow-slow {
+  animation: waveFlowSlow 3.6s linear infinite;
+  will-change: transform;
+}
+
+.wave-flow-reverse {
+  animation: waveFlowReverse 4.8s linear infinite;
+  will-change: transform;
+}
+
+.wave-curtain-lift {
+  animation: waveCurtainLift 1.85s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  will-change: transform;
+}
+
+.wave-splash-brand {
+  animation: waveSplashBrand 1.85s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-flow-slow,
+  .wave-flow-reverse {
+    animation: none !important;
+  }
+  .wave-curtain-lift {
+    animation: trFade 0.45s ease reverse forwards;
+  }
+}
