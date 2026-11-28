@@ -1,9 +1,8 @@
-// components/portal/kalbela-home-controls.tsx
 "use client"
 
 import { useState } from "react"
 import Link from "next/link"
-import { Camera, Images, Search, Play, Eye, ChevronRight, ChevronLeft } from "lucide-react"
+import { Camera, Images, Search, ChevronRight } from "lucide-react"
 import { FbReelsSection } from "./fb-reels-section"
 import { FbStoriesTray } from "./fb-stories-tray"
 import type { FacultyWithDepartments } from "@/lib/faculties"
@@ -29,14 +28,14 @@ export function NumberedHeadlines({
 
   return (
     <section
-      className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8"
+      className="mx-auto max-w-7xl px-3 py-3 sm:px-6 sm:py-5 lg:px-8"
       aria-labelledby="numbered-headlines-title"
     >
-      <div className="glass-card overflow-hidden rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-xs">
-        {/* কালবেলা স্টাইল ট্যাব বার */}
+      <div className="glass-card overflow-hidden rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs">
+        {/* কালবেলা স্টাইল ফ্ল্যাট ট্যাব বার */}
         <div
           id="numbered-headlines-title"
-          className="flex items-center gap-8 border-b border-[var(--theme-card-border)] px-4 pt-3 sm:px-6 bg-[var(--theme-brand-soft)]/30"
+          className="flex items-center gap-6 border-b border-[var(--theme-card-border)] px-3 pt-2.5 sm:px-5"
           role="tablist"
           aria-label="সর্বশেষ ও জনপ্রিয় সংবাদ"
         >
@@ -45,10 +44,10 @@ export function NumberedHeadlines({
             role="tab"
             aria-selected={activeTab === "latest"}
             onClick={() => setActiveTab("latest")}
-            className={`relative cursor-pointer pb-3 font-serif text-base font-bold transition-all sm:text-lg ${
+            className={`relative cursor-pointer pb-2 font-serif text-sm sm:text-base font-bold transition-all ${
               activeTab === "latest"
-                ? "border-b-2 border-[var(--theme-brand)] text-[var(--theme-brand)]"
-                : "text-[var(--theme-text-body)] hover:text-[var(--theme-brand)]"
+                ? "border-b-2 border-[#c8102e] text-[#c8102e]"
+                : "text-[var(--theme-text-body)] hover:text-[#c8102e]"
             }`}
           >
             সর্বশেষ
@@ -58,33 +57,33 @@ export function NumberedHeadlines({
             role="tab"
             aria-selected={activeTab === "popular"}
             onClick={() => setActiveTab("popular")}
-            className={`relative cursor-pointer pb-3 font-serif text-base font-bold transition-all sm:text-lg ${
+            className={`relative cursor-pointer pb-2 font-serif text-sm sm:text-base font-bold transition-all ${
               activeTab === "popular"
-                ? "border-b-2 border-[var(--theme-brand)] text-[var(--theme-brand)]"
-                : "text-[var(--theme-text-body)] hover:text-[var(--theme-brand)]"
+                ? "border-b-2 border-[#c8102e] text-[#c8102e]"
+                : "text-[var(--theme-text-body)] hover:text-[#c8102e]"
             }`}
           >
             জনপ্রিয়
           </button>
         </div>
 
-        {/* ১-২০ বৃত্তাকার নাম্বারিং তালিকা */}
+        {/* ১-২০ পাতলা সার্কেল নাম্বারিং তালিকা */}
         {posts.length > 0 ? (
-          <ol className="divide-y divide-[var(--theme-card-border)] px-2 sm:px-4">
+          <ol className="divide-y divide-[var(--theme-card-border)] px-1 sm:px-3">
             {posts.map((post, index) => (
               <li
                 key={post.id}
-                className="flex items-start gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-[var(--theme-brand-soft)] sm:gap-4 sm:py-3.5"
+                className="flex items-start gap-2.5 px-1.5 py-2.5 transition-colors hover:bg-[var(--theme-brand-soft)] sm:gap-3.5 sm:py-3"
               >
-                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-xs font-bold tabular-nums text-[var(--theme-brand)] sm:size-8 sm:text-sm shadow-2xs">
+                <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-slate-300 dark:border-slate-700 bg-transparent text-[11px] font-bold tabular-nums text-[var(--theme-text-body)] sm:size-6.5 sm:text-xs">
                   {bn(index + 1)}
                 </span>
                 <Link
                   href={`/post/${post.id}`}
-                  className="min-w-0 flex-1 font-serif text-sm font-bold leading-snug text-[var(--theme-text-title)] transition-colors hover:text-[var(--theme-brand)] sm:text-base"
+                  className="min-w-0 flex-1 font-serif text-xs sm:text-sm font-bold leading-snug text-[var(--theme-text-title)] transition-colors hover:text-[#c8102e]"
                 >
                   {post.category && (
-                    <span className="mr-1.5 inline-block font-semibold text-[var(--theme-brand)]">
+                    <span className="mr-1 inline-block font-semibold text-[#c8102e]">
                       {post.category} /
                     </span>
                   )}
@@ -94,19 +93,19 @@ export function NumberedHeadlines({
             ))}
           </ol>
         ) : (
-          <p className="px-5 py-8 text-center text-sm text-[var(--theme-text-body)]" role="status">
+          <p className="px-4 py-6 text-center text-xs text-[var(--theme-text-body)]" role="status">
             এই তালিকায় এখনো কোনো সংবাদ নেই।
           </p>
         )}
 
-        {/* কালবেলা স্টাইল ফুল-উইডথ বাটন */}
-        <div className="p-3 bg-[var(--theme-brand-soft)]/20 border-t border-[var(--theme-card-border)]">
+        {/* নিচে কালবেলার মতো বোতাম */}
+        <div className="p-2 border-t border-[var(--theme-card-border)]">
           <Link
             href="/news"
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] py-2.5 text-xs sm:text-sm font-bold text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] transition shadow-2xs"
+            className="flex w-full items-center justify-center gap-1 rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] py-2 text-xs font-bold text-[var(--theme-text-title)] hover:border-[#c8102e] hover:text-[#c8102e] transition"
           >
             <span>{activeTab === "latest" ? "সর্বশেষ সব খবর" : "জনপ্রিয় সব খবর"}</span>
-            <ChevronRight className="size-4 text-[var(--theme-brand)]" />
+            <ChevronRight className="size-3.5 text-[#c8102e]" />
           </Link>
         </div>
       </div>
@@ -115,7 +114,7 @@ export function NumberedHeadlines({
 }
 
 /* ========================================================
-   ২. অনুষদ ও বিভাগ সার্চ ফিল্টার (কালবেলা 'সারাদেশ' সেকশনের আদলে)
+   ২. অনুষদ ও বিভাগ সার্চ ফিল্টার (কালবেলা 'সারাদেশ' সেকশন)
    ======================================================== */
 export function DepartmentQuickFilter({
   faculties,
@@ -172,19 +171,19 @@ export function DepartmentQuickFilter({
     : campusPosts.slice(0, 4)
 
   const selectClass =
-    "w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-bg-solid)] px-3 py-2 text-xs font-semibold text-[var(--theme-text-title)] outline-none focus:border-[var(--theme-brand)] sm:text-sm"
+    "w-full rounded border border-[var(--theme-card-border)] bg-[var(--theme-bg-solid)] px-2.5 py-1.5 text-xs font-semibold text-[var(--theme-text-title)] outline-none focus:border-[var(--theme-brand)]"
   const optionClass = "bg-[var(--theme-bg-solid)] text-[var(--theme-text-title)]"
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <form
         onSubmit={(event) => {
           event.preventDefault()
           setHasSearched(true)
         }}
-        className="glass-card rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 shadow-xs sm:p-5"
+        className="glass-card rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3 shadow-2xs"
       >
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4">
           <label className="min-w-0">
             <span className="sr-only">অনুষদ নির্বাচন করুন</span>
             <select
@@ -256,42 +255,42 @@ export function DepartmentQuickFilter({
 
           <button
             type="submit"
-            className="col-span-2 inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--theme-brand)] px-4 py-2 text-xs font-bold text-[var(--theme-brand-contrast,#ffffff)] shadow-xs transition hover:bg-[var(--theme-brand-dark)] active:scale-95 sm:text-sm lg:col-span-1"
+            className="col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded bg-[var(--theme-brand)] px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[var(--theme-brand-dark)] active:scale-95 lg:col-span-1"
           >
-            <Search className="size-4" aria-hidden="true" />
+            <Search className="size-3.5" aria-hidden="true" />
             সার্চ
           </button>
         </div>
       </form>
 
       {searchablePosts.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           {searchablePosts.map((post) => (
             <Link
               key={post.id}
               href={`/post/${post.id}`}
-              className="glass-card group min-w-0 overflow-hidden rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-xs transition hover:border-[var(--theme-brand)]"
+              className="glass-card group min-w-0 overflow-hidden rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs transition hover:border-[var(--theme-brand)]"
             >
-              <span className="block aspect-[16/10] overflow-hidden bg-slate-900/20">
+              <span className="block aspect-[16/10] overflow-hidden bg-slate-900/10">
                 {post.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={post.image_url}
                     alt={post.title}
-                    className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className="size-full object-cover transition-transform duration-300 group-hover:scale-102"
                     loading="lazy"
                   />
                 ) : (
                   <span className="flex size-full items-center justify-center text-[var(--theme-text-body)] opacity-50">
-                    <Images className="size-7" />
+                    <Images className="size-6" />
                   </span>
                 )}
               </span>
-              <span className="block p-2.5 sm:p-3">
-                <span className="line-clamp-2 block font-serif text-xs font-bold leading-snug text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)] sm:text-sm">
+              <span className="block p-2 sm:p-2.5">
+                <span className="line-clamp-2 block font-serif text-xs font-bold leading-snug text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {post.title}
                 </span>
-                <span className="mt-1.5 block text-[10px] font-semibold text-[var(--theme-brand)]">
+                <span className="mt-1 block text-[10px] font-semibold text-[var(--theme-brand)]">
                   {post.category || "ক্যাম্পাস"}
                 </span>
               </span>
@@ -304,7 +303,7 @@ export function DepartmentQuickFilter({
 }
 
 /* ========================================================
-   ৩. ভিডিও স্টোরি ও ফটো স্টোরি ট্যাব (ভিডিওর 00:18-00:25 ফ্রেমের আদলে)
+   ৩. ভিডিও স্টোরি ও ফটো স্টোরি ট্যাব
    ======================================================== */
 export function StoryMediaTabs({
   stories,
@@ -327,21 +326,21 @@ export function StoryMediaTabs({
   return (
     <section
       id="video-photo-stories"
-      className="border-b border-[var(--theme-card-border)] bg-transparent py-6 sm:py-8"
+      className="border-b border-[var(--theme-card-border)] bg-transparent py-4 sm:py-6"
     >
       <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2.5">
-          <div className="flex items-center gap-3" role="tablist">
+        <div className="mb-3 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2">
+          <div className="flex items-center gap-4" role="tablist">
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "video"}
               disabled={!hasVideos}
               onClick={() => setActiveTab("video")}
-              className={`inline-flex cursor-pointer items-center gap-2 pb-2 text-sm sm:text-base font-bold transition border-b-2 disabled:opacity-40 ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 pb-1 text-sm font-bold transition border-b-2 disabled:opacity-40 ${
                 activeTab === "video"
-                  ? "border-[var(--theme-brand)] text-[var(--theme-brand)]"
-                  : "border-transparent text-[var(--theme-text-body)] hover:text-[var(--theme-brand)]"
+                  ? "border-[#c8102e] text-[#c8102e]"
+                  : "border-transparent text-[var(--theme-text-body)] hover:text-[#c8102e]"
               }`}
             >
               <Camera className="size-4" aria-hidden="true" />
@@ -353,10 +352,10 @@ export function StoryMediaTabs({
               aria-selected={activeTab === "photo"}
               disabled={!hasPhotos}
               onClick={() => setActiveTab("photo")}
-              className={`inline-flex cursor-pointer items-center gap-2 pb-2 text-sm sm:text-base font-bold transition border-b-2 disabled:opacity-40 ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 pb-1 text-sm font-bold transition border-b-2 disabled:opacity-40 ${
                 activeTab === "photo"
-                  ? "border-[var(--theme-brand)] text-[var(--theme-brand)]"
-                  : "border-transparent text-[var(--theme-text-body)] hover:text-[var(--theme-brand)]"
+                  ? "border-[#c8102e] text-[#c8102e]"
+                  : "border-transparent text-[var(--theme-text-body)] hover:text-[#c8102e]"
               }`}
             >
               <Images className="size-4" aria-hidden="true" />
@@ -365,7 +364,7 @@ export function StoryMediaTabs({
           </div>
           <Link
             href={activeTab === "video" ? "/reels" : "/stories"}
-            className="text-xs font-bold text-[var(--theme-brand)] hover:underline flex items-center gap-1"
+            className="text-xs font-bold text-[#c8102e] hover:underline flex items-center gap-0.5"
           >
             <span>সব দেখুন</span>
             <ChevronRight className="size-3.5" />
