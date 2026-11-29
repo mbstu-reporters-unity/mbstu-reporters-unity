@@ -126,7 +126,7 @@ export function FbReelsSection({
     return (
       <section id={sectionId} className="mx-auto w-full max-w-7xl px-3 py-6">
         <div
-          className="rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-6 text-center text-xs text-[var(--theme-text-body)]"
+          className="rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-6 text-center text-sm font-semibold text-[var(--theme-text-body)]"
           aria-live="polite"
         >
           {loaded ? pick("এখনো কোনো ভিডিও প্রকাশিত হয়নি।", "No videos have been published yet.") : pick("ভিডিও লোড হচ্ছে…", "Loading videos…")}
@@ -145,17 +145,17 @@ export function FbReelsSection({
         {showHeading && (
           <div className="mb-4 flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-2">
-              <Film className="size-4.5 shrink-0 text-rose-500" aria-hidden="true" />
-              <h2 className="font-serif text-base font-bold text-[var(--theme-text-title)] sm:text-lg">
+              <Film className="size-5 shrink-0 text-rose-500" aria-hidden="true" />
+              <h2 className="font-serif text-lg font-black text-[var(--theme-text-title)] sm:text-xl">
                 {headingText}
                 {badgeText && (
-                  <span className="hero-daylight-dark-surface ml-2 rounded bg-red-600 px-1.5 py-0.5 align-middle text-[10px] font-bold text-white">
+                  <span className="hero-daylight-dark-surface ml-2 rounded-none bg-red-600 px-2 py-0.5 align-middle text-xs font-black text-white">
                     {badgeText}
                   </span>
                 )}
               </h2>
             </div>
-            <Link href="/reels" className="shrink-0 text-xs font-bold text-[var(--theme-brand)] hover:underline">
+            <Link href="/reels" className="shrink-0 text-xs sm:text-sm font-extrabold text-[var(--theme-brand)] hover:underline">
               {pick("সকল ভিডিও দেখুন", "View all videos")}
             </Link>
           </div>
@@ -176,7 +176,7 @@ export function FbReelsSection({
                 type="button"
                 onClick={() => openReelAt(idx)}
                 aria-label={pick(`ভিডিও চালান: ${reel.title}`, `Play video: ${reel.title}`)}
-                className="group grid w-full overflow-hidden rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-left sm:grid-cols-[minmax(0,0.9fr)_1fr] cursor-pointer"
+                className="group grid w-full overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-left sm:grid-cols-[minmax(0,0.9fr)_1fr] cursor-pointer"
               >
                 <div className="hero-daylight-dark-surface relative aspect-video min-h-40 bg-slate-950 sm:aspect-auto sm:min-h-52">
                   {thumb ? (
@@ -188,18 +188,18 @@ export function FbReelsSection({
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-                  <span className="absolute inset-0 m-auto flex size-11 items-center justify-center rounded-full bg-red-600 text-white">
+                  <span className="absolute inset-0 m-auto flex size-12 items-center justify-center rounded-full bg-red-600 text-white">
                     <Play className="ml-0.5 size-5 fill-current" aria-hidden="true" />
                   </span>
                 </div>
-                <div className="flex flex-col justify-center gap-2 p-3 sm:p-5">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--theme-brand)]">
+                <div className="flex flex-col justify-center gap-2 p-3.5 sm:p-5">
+                  <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--theme-brand)]">
                     {badgeText}
                   </span>
-                  <h3 className="font-serif text-base font-bold leading-snug text-[var(--theme-text-title)] sm:text-lg">
+                  <h3 className="font-sans text-base font-extrabold leading-snug text-[var(--theme-text-title)] sm:text-xl">
                     {reel.title}
                   </h3>
-                  <div className="flex items-center gap-2 text-xs text-[var(--theme-text-body)]">
+                  <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--theme-text-body)]">
                     <span>{reel.author_name}</span>
                   </div>
                 </div>
@@ -217,15 +217,15 @@ export function FbReelsSection({
         {showHeading && (
           <div className="mb-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Film className="size-4.5 text-[#c8102e]" aria-hidden="true" />
-              <h2 className="font-serif text-base font-bold text-[var(--theme-text-title)] sm:text-lg">ভিডিও</h2>
+              <Film className="size-5 text-[#c8102e]" aria-hidden="true" />
+              <h2 className="font-serif text-lg font-black text-[var(--theme-text-title)] sm:text-xl">ভিডিও</h2>
             </div>
-            <Link href="/reels" className="text-xs font-bold text-[#c8102e] hover:underline">
+            <Link href="/reels" className="text-xs sm:text-sm font-extrabold text-[#c8102e] hover:underline">
               সকল ভিডিও দেখুন →
             </Link>
           </div>
         )}
-        <div className="mb-3 flex flex-wrap gap-x-2.5 gap-y-1 text-[11px] font-semibold text-[var(--theme-text-body)] opacity-85">
+        <div className="mb-3 flex flex-wrap gap-x-2.5 gap-y-1 text-xs sm:text-sm font-bold text-[var(--theme-text-body)] opacity-90">
           {["ক্যাম্পাস বুলেটিন", "সাক্ষাৎকার", "বিশেষ অনুষ্ঠান", "পডকাস্ট", "আয়োজন"].map((tag) => (
             <span key={tag} className="inline-flex items-center gap-2">
               <span>{tag}</span>
@@ -250,7 +250,7 @@ export function FbReelsSection({
                   onClick={() => openReelAt(idx)}
                   style={{ touchAction: "pan-x pan-y" }}
                   aria-label={pick(`ভিডিও চালান: ${reel.title}`, `Play video: ${reel.title}`)}
-                  className="group w-[220px] sm:w-[260px] shrink-0 overflow-hidden rounded-md border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-left shadow-2xs transition hover:border-[var(--theme-brand)] cursor-pointer"
+                  className="group w-[235px] sm:w-[270px] shrink-0 overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-left shadow-2xs transition hover:border-[var(--theme-brand)] cursor-pointer"
                 >
                   <span className="hero-daylight-dark-surface relative block aspect-video bg-slate-950">
                     {thumb ? (
@@ -262,12 +262,12 @@ export function FbReelsSection({
                       </span>
                     )}
                     <span className="absolute inset-0 flex items-center justify-center bg-black/15 transition group-hover:bg-black/30">
-                      <span className="flex size-9 items-center justify-center rounded-full bg-red-600 text-white shadow">
-                        <Play className="ml-0.5 size-4 fill-current" aria-hidden="true" />
+                      <span className="flex size-10 items-center justify-center rounded-full bg-red-600 text-white shadow">
+                        <Play className="ml-0.5 size-4.5 fill-current" aria-hidden="true" />
                       </span>
                     </span>
                   </span>
-                  <span className="line-clamp-2 block px-2.5 py-2 text-xs sm:text-sm font-bold leading-snug text-[var(--theme-text-title)] transition-colors group-hover:text-[#c8102e]">
+                  <span className="line-clamp-3 block px-2 py-2.5 font-sans text-[15px] sm:text-base font-extrabold tracking-tight leading-[1.35] text-[var(--theme-text-title)] transition-colors group-hover:text-[#c8102e]">
                     {reel.title}
                   </span>
                 </button>
@@ -281,17 +281,17 @@ export function FbReelsSection({
                 type="button"
                 onClick={() => scrollReels(-1)}
                 aria-label="আগের ভিডিও"
-                className="flex size-8 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] shadow-2xs transition hover:border-[#c8102e] hover:text-[#c8102e] cursor-pointer active:scale-95"
+                className="flex size-8.5 items-center justify-center rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] shadow-2xs transition hover:border-[#c8102e] hover:text-[#c8102e] cursor-pointer active:scale-95"
               >
-                <ChevronLeft className="size-4" aria-hidden="true" />
+                <ChevronLeft className="size-4.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => scrollReels(1)}
                 aria-label="পরের ভিডিও"
-                className="flex size-8 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] shadow-2xs transition hover:border-[#c8102e] hover:text-[#c8102e] cursor-pointer active:scale-95"
+                className="flex size-8.5 items-center justify-center rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] shadow-2xs transition hover:border-[#c8102e] hover:text-[#c8102e] cursor-pointer active:scale-95"
               >
-                <ChevronRight className="size-4" aria-hidden="true" />
+                <ChevronRight className="size-4.5" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -311,11 +311,11 @@ export function FbReelsSection({
           {showHeading && (
             <div className="flex items-center justify-between px-3 sm:px-4">
               <div className="flex items-center gap-2">
-                <Film className="size-4.5 text-rose-500" />
-                <h3 className="flex items-center gap-1.5 font-serif text-base sm:text-lg font-bold text-[var(--theme-text-title)]">
+                <Film className="size-5 text-rose-500" />
+                <h3 className="flex items-center gap-1.5 font-serif text-lg sm:text-xl font-black text-[var(--theme-text-title)]">
                   <span>{headingText}</span>
                   {badgeText && (
-                    <span className="hero-daylight-dark-surface rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    <span className="hero-daylight-dark-surface rounded-none bg-red-600 px-2 py-0.5 text-xs font-black text-white">
                       {badgeText}
                     </span>
                   )}
@@ -323,7 +323,7 @@ export function FbReelsSection({
               </div>
               <div className="flex items-center gap-3">
                 {!standalone && (
-                  <Link href="/reels" className="text-xs font-bold text-[var(--theme-brand)] hover:underline">
+                  <Link href="/reels" className="text-xs sm:text-sm font-extrabold text-[var(--theme-brand)] hover:underline">
                     {pick("সকল ভিডিও দেখুন", "All videos")}
                   </Link>
                 )}
@@ -355,10 +355,10 @@ export function FbReelsSection({
                       }
                     }}
                     aria-label={pick(`ভিডিও চালান: ${reel.title}`, `Play video: ${reel.title}`)}
-                    className={`hero-daylight-dark-surface group relative shrink-0 cursor-pointer overflow-hidden rounded-md bg-slate-950 shadow-sm transition-all active:scale-95 ${
+                    className={`hero-daylight-dark-surface group relative shrink-0 cursor-pointer overflow-hidden rounded-none bg-slate-950 shadow-sm transition-all active:scale-95 ${
                       displayMode === "portrait"
-                        ? "aspect-[9/16] w-[145px] sm:w-[175px]"
-                        : "h-[210px] w-[130px] sm:h-[250px] sm:w-[155px]"
+                        ? "aspect-[9/16] w-[155px] sm:w-[185px]"
+                        : "h-[220px] w-[140px] sm:h-[260px] sm:w-[165px]"
                     }`}
                   >
                     {thumb ? (
@@ -371,27 +371,27 @@ export function FbReelsSection({
                     ) : (
                       <div className="size-full bg-slate-950 flex flex-col items-center justify-center p-2 text-center">
                         <Film className="size-8 text-white/30 mb-1" />
-                        <span className="text-[10px] text-white/60 line-clamp-2">{reel.title}</span>
+                        <span className="text-xs font-bold text-white/75 line-clamp-3">{reel.title}</span>
                       </div>
                     )}
 
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-black/30 pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-black/30 pointer-events-none" />
 
                     {typeof reel.view_count === "number" && (
-                      <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded bg-black/65 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
-                        <Eye className="size-3" aria-hidden="true" />
+                      <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-none bg-black/70 px-2 py-0.5 font-mono text-xs font-bold text-white">
+                        <Eye className="size-3.5" aria-hidden="true" />
                         {reel.view_count.toLocaleString("bn-BD")}
                       </span>
                     )}
 
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="size-10 rounded-full bg-black/55 border border-white/40 flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
+                      <span className="size-10.5 rounded-full bg-black/60 border border-white/40 flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
                         <Play className="size-4.5 fill-current text-white ml-0.5" />
                       </span>
                     </div>
 
                     <div className="absolute bottom-2 inset-x-2 space-y-1">
-                      <p className="line-clamp-2 text-xs font-bold leading-snug text-white drop-shadow">
+                      <p className="line-clamp-3 font-sans text-xs sm:text-sm font-extrabold tracking-tight leading-snug text-white drop-shadow">
                         {reel.title}
                       </p>
                     </div>
@@ -405,7 +405,7 @@ export function FbReelsSection({
                   type="button"
                   onClick={() => scrollReels(-1)}
                   aria-label="আগের ভিডিও স্টোরি"
-                  className="absolute left-1 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)]/95 text-[var(--theme-text-title)] shadow-md transition hover:text-[#c8102e] cursor-pointer"
+                  className="absolute left-1 top-1/2 z-10 flex size-8.5 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)]/95 text-[var(--theme-text-title)] shadow-md transition hover:text-[#c8102e] cursor-pointer"
                 >
                   <ChevronLeft className="size-4.5" aria-hidden="true" />
                 </button>
@@ -413,7 +413,7 @@ export function FbReelsSection({
                   type="button"
                   onClick={() => scrollReels(1)}
                   aria-label="পরের ভিডিও স্টোরি"
-                  className="absolute right-1 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)]/95 text-[var(--theme-text-title)] shadow-md transition hover:text-[#c8102e] cursor-pointer"
+                  className="absolute right-1 top-1/2 z-10 flex size-8.5 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)]/95 text-[var(--theme-text-title)] shadow-md transition hover:text-[#c8102e] cursor-pointer"
                 >
                   <ChevronRight className="size-4.5" aria-hidden="true" />
                 </button>
@@ -429,14 +429,14 @@ export function FbReelsSection({
             <button
               type="button"
               onClick={closeReel}
-              className="px-3.5 py-1.5 rounded bg-white/20 hover:bg-white/30 text-white text-xs font-bold border border-white/25 backdrop-blur-md cursor-pointer pointer-events-auto active:scale-95 transition"
+              className="px-4 py-1.5 rounded-none bg-white/20 hover:bg-white/30 text-white text-xs sm:text-sm font-extrabold border border-white/25 backdrop-blur-md cursor-pointer pointer-events-auto active:scale-95 transition"
             >
               {pick("✕ বন্ধ করুন", "✕ Close")}
             </button>
 
             <div className="flex items-center gap-2 pointer-events-auto">
-              <span className="text-xs font-bold bg-red-600 px-3 py-1 rounded shadow text-white">Reels</span>
-              <span className="text-xs font-mono font-bold bg-white/10 px-2.5 py-1 rounded border border-white/20 text-white">
+              <span className="text-xs sm:text-sm font-black bg-red-600 px-3 py-1 rounded-none shadow text-white">Reels</span>
+              <span className="text-xs sm:text-sm font-mono font-bold bg-white/10 px-2.5 py-1 rounded-none border border-white/20 text-white">
                 {currentIndex + 1} / {reels.length}
               </span>
             </div>
@@ -519,33 +519,33 @@ export function FbReelsSection({
                   </div>
 
                   <div className="p-4 pb-6 bg-gradient-to-t from-black via-slate-950/80 to-transparent space-y-2 z-20">
-                    <p className="font-serif text-sm sm:text-base font-bold text-white drop-shadow">
+                    <p className="font-serif text-base sm:text-lg font-black text-white drop-shadow leading-snug">
                       {reel.title}
                     </p>
 
-                    <div className="flex items-center justify-between text-xs text-slate-300 border-t border-white/10 pt-2">
+                    <div className="flex items-center justify-between text-xs sm:text-sm text-slate-300 border-t border-white/10 pt-2">
                       <div className="flex items-center gap-2">
                         {reel.author_avatar ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={reel.author_avatar} alt="" className="size-5 rounded-full object-cover border border-cyan-400" />
+                          <img src={reel.author_avatar} alt="" className="size-6 rounded-full object-cover border border-cyan-400" />
                         ) : (
-                          <div className="size-5 rounded-full bg-cyan-600 text-[10px] text-white flex items-center justify-center font-bold">
+                          <div className="size-6 rounded-full bg-cyan-600 text-xs text-white flex items-center justify-center font-bold">
                             {reel.author_name.charAt(0)}
                           </div>
                         )}
-                        <span className="font-semibold text-white">{reel.author_name}</span>
+                        <span className="font-extrabold text-white">{reel.author_name}</span>
                       </div>
 
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 font-bold">
                         {reel.link_url && (
                           <a
                             href={reel.link_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-cyan-300 font-bold hover:underline"
+                            className="inline-flex items-center gap-1 text-cyan-300 font-extrabold hover:underline"
                           >
                             <span>{pick("সংবাদ প্রতিবেদন", "News report")}</span>
-                            <ExternalLink className="size-3" />
+                            <ExternalLink className="size-3.5" />
                           </a>
                         )}
                         <button
@@ -558,9 +558,9 @@ export function FbReelsSection({
                               })
                             }
                           }}
-                          className="inline-flex items-center gap-1 text-white hover:text-cyan-300 cursor-pointer"
+                          className="inline-flex items-center gap-1 text-white hover:text-cyan-300 cursor-pointer font-bold"
                         >
-                          <Share2 className="size-3.5" />
+                          <Share2 className="size-4" />
                           <span>{pick("শেয়ার করুন", "Share")}</span>
                         </button>
                       </div>
