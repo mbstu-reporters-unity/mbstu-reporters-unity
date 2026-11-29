@@ -45,9 +45,7 @@ import {
   UserCheck,
   UserPlus,
   Users,
-  Video,
   Vote,
-  Zap,
 } from 'lucide-react'
 import { getCampusClubs, type ClubItem } from '@/lib/clubs'
 import { getVisibleCategoryNames } from '@/lib/categories'
@@ -974,55 +972,11 @@ export function SiteHeader() {
     [categoriesList]
   )
 
-  // কালবেলা স্টাইল উপরের ৬টি ট্যাব
-  const topQuickTabs = [
-    {
-      id: 'top-home',
-      label: pick('হোম', 'Home'),
-      href: '/',
-      icon: Home,
-      active: pathname === '/',
-    },
-    {
-      id: 'top-latest',
-      label: pick('লেটেস্ট', 'Latest'),
-      href: '/news',
-      icon: Zap,
-      active: pathname === '/news' || pathname.startsWith('/post/'),
-    },
-    {
-      id: 'top-video',
-      label: pick('ভিডিও', 'Video'),
-      href: '/reels',
-      icon: Video,
-      active: pathname === '/reels' || pathname.startsWith('/reel/'),
-    },
-    {
-      id: 'top-story',
-      label: pick('স্টোরি', 'Story'),
-      href: '/stories',
-      icon: Film,
-      active: pathname === '/stories',
-    },
-    {
-      id: 'top-notifications',
-      label: pick('নোটিফিকেশন', 'Notices'),
-      href: '/notices',
-      icon: Bell,
-      active: pathname === '/notices',
-    },
-    {
-      id: 'top-epaper',
-      label: pick('ই-পেপার', 'E-paper'),
-      href: '/publications',
-      icon: Newspaper,
-      active: pathname === '/publications',
-    },
-  ]
-
   const isBottomHomeActive = pathname === '/'
   const isBottomCatActive = pathname === '/categories' || pathname.startsWith('/category/')
   const isBottomVideoActive = pathname === '/reels' || pathname.startsWith('/reel/')
+  const isBottomNoticeActive = pathname === '/notices'
+  const isBottomEpaperActive = pathname === '/publications'
 
   return (
     <>
@@ -1082,42 +1036,7 @@ export function SiteHeader() {
           </div>
         </div>
 
-        {/* সারি ২: কালবেলা স্টাইল আইকন ও টেক্সট বার (হোম, লেটেস্ট, ভিডিও, স্টোরি, নোটিফিকেশন, ই-পেপার) */}
-        <nav
-          aria-label={pick('প্রাথমিক নেভিগেশন', 'Primary quick navigation')}
-          className="border-t border-[var(--theme-card-border)] bg-[var(--theme-nav-bg,var(--theme-card-bg))]"
-        >
-          <div className="mx-auto grid max-w-7xl grid-cols-6 items-stretch">
-            {topQuickTabs.map((tab) => {
-              const Icon = tab.icon
-              return (
-                <Link
-                  key={tab.id}
-                  href={tab.href}
-                  aria-current={tab.active ? 'page' : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-1 py-2 sm:py-2.5 px-1 text-center transition-colors ${
-                    tab.active
-                      ? 'text-[var(--theme-brand)] font-black'
-                      : 'text-[var(--theme-text-body)] hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)] font-bold'
-                  }`}
-                >
-                  <Icon className="size-4.5 sm:size-5 shrink-0" aria-hidden="true" />
-                  <span className="text-xs sm:text-sm leading-tight truncate max-w-full font-bold">
-                    {tab.label}
-                  </span>
-                  {tab.active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-[var(--theme-brand)]"
-                    />
-                  )}
-                </Link>
-              )
-            })}
-          </div>
-        </nav>
-
-        {/* সারি ৩: ডেস্কটপ ক্যাটাগরি বার */}
+        {/* ডেস্কটপ ক্যাটাগরি বার */}
         <nav className="home-category-nav hidden md:block border-t border-[var(--theme-card-border)] bg-[var(--theme-card-bg)]" aria-label="সংবাদ বিভাগ">
           <div className="mx-auto flex max-w-7xl items-center gap-0 overflow-x-auto px-2 sm:px-4 scrollbar-none">
             <Link
@@ -1157,72 +1076,98 @@ export function SiteHeader() {
         </nav>
       </header>
 
-      {/* নিচের ফিক্সড বটম নেভিগেশন বার (আলোকিত দর্পণ স্টাইল: হোম, ক্যাটাগরি, ভিডিও, বুকমার্ক, আরও) */}
+      {/* নিচের ফিক্সড বটম নেভিগেশন বার (হোম, ক্যাটাগরি, ভিডিও, নোটিশ, ই-পেপার, বুকমার্ক, আরও) */}
       <nav
         aria-label={pick('নিচের নেভিগেশন বার', 'Bottom navigation')}
         className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))]/95 text-[var(--theme-text-body)] shadow-[0_-4px_20px_rgba(0,0,0,0.12)] backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-stretch">
+        <div className="mx-auto grid h-16 w-full grid-cols-7 items-stretch px-0.5">
           <Link
             href="/"
             aria-current={isBottomHomeActive ? 'page' : undefined}
-            className={`flex flex-col items-center justify-center gap-1 text-xs transition-colors active:scale-95 ${
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] transition-colors active:scale-95 ${
               isBottomHomeActive && !menuOpen && !bookmarksOpen
                 ? 'text-[var(--theme-brand)] font-black'
                 : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-bold'
             }`}
           >
-            <Home className="size-5.5" aria-hidden="true" />
-            <span className="font-bold">{pick('হোম', 'Home')}</span>
+            <Home className="size-5 shrink-0" aria-hidden="true" />
+            <span className="max-w-full truncate font-bold tracking-tight">{pick('হোম', 'Home')}</span>
           </Link>
 
           <Link
             href="/categories"
             aria-current={isBottomCatActive ? 'page' : undefined}
-            className={`flex flex-col items-center justify-center gap-1 text-xs transition-colors active:scale-95 ${
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] transition-colors active:scale-95 ${
               isBottomCatActive && !menuOpen && !bookmarksOpen
                 ? 'text-[var(--theme-brand)] font-black'
                 : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-bold'
             }`}
           >
-            <LayoutGrid className="size-5.5" aria-hidden="true" />
-            <span className="font-bold">{pick('ক্যাটাগরি', 'Categories')}</span>
+            <LayoutGrid className="size-5 shrink-0" aria-hidden="true" />
+            <span className="max-w-full truncate font-bold tracking-tight">{pick('ক্যাটাগরি', 'Categories')}</span>
           </Link>
 
           <Link
             href="/reels"
             aria-current={isBottomVideoActive ? 'page' : undefined}
-            className={`flex flex-col items-center justify-center gap-1 text-xs transition-colors active:scale-95 ${
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] transition-colors active:scale-95 ${
               isBottomVideoActive && !menuOpen && !bookmarksOpen
                 ? 'text-[var(--theme-brand)] font-black'
                 : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-bold'
             }`}
           >
-            <span className="flex size-5.5 items-center justify-center rounded-full border-2 border-current">
-              <Play className="size-3 fill-current ml-0.5" aria-hidden="true" />
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-current">
+              <Play className="size-2.5 fill-current ml-0.5" aria-hidden="true" />
             </span>
-            <span className="font-bold">{pick('ভিডিও', 'Video')}</span>
+            <span className="max-w-full truncate font-bold tracking-tight">{pick('ভিডিও', 'Video')}</span>
+          </Link>
+
+          <Link
+            href="/notices"
+            aria-current={isBottomNoticeActive ? 'page' : undefined}
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] transition-colors active:scale-95 ${
+              isBottomNoticeActive && !menuOpen && !bookmarksOpen
+                ? 'text-[var(--theme-brand)] font-black'
+                : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-bold'
+            }`}
+          >
+            <Bell className="size-5 shrink-0" aria-hidden="true" />
+            <span className="max-w-full truncate font-bold tracking-tight">{pick('নোটিশ', 'Notice')}</span>
+          </Link>
+
+          <Link
+            href="/publications"
+            aria-current={isBottomEpaperActive ? 'page' : undefined}
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] transition-colors active:scale-95 ${
+              isBottomEpaperActive && !menuOpen && !bookmarksOpen
+                ? 'text-[var(--theme-brand)] font-black'
+                : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-bold'
+            }`}
+          >
+            <Newspaper className="size-5 shrink-0" aria-hidden="true" />
+            <span className="max-w-full truncate font-bold tracking-tight">{pick('ই-পেপার', 'E-Paper')}</span>
           </Link>
 
           <button
             type="button"
             onClick={() => setBookmarksOpen(true)}
             aria-label={pick('সংরক্ষিত সংবাদ', 'Saved Articles')}
-            className={`relative flex flex-col items-center justify-center gap-1 text-xs transition-colors active:scale-95 cursor-pointer ${
+            className={`relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] transition-colors active:scale-95 cursor-pointer ${
               bookmarksOpen
                 ? 'text-[var(--theme-brand)] font-black'
                 : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-bold'
             }`}
           >
             <span className="relative">
-              <Bookmark className={`size-5.5 ${bookmarkCount > 0 ? 'fill-current' : ''}`} aria-hidden="true" />
+              <Bookmark className={`size-5 shrink-0 ${bookmarkCount > 0 ? 'fill-current' : ''}`} aria-hidden="true" />
               {bookmarkCount > 0 && (
-                <span className="absolute -top-1.5 -right-2.5 flex min-w-4.5 h-4.5 items-center justify-center rounded-full bg-[var(--theme-brand)] px-1 text-[10px] font-black text-[var(--theme-brand-contrast,white)]">
+                <span className="absolute -top-1.5 -right-2.5 flex min-w-4 h-4 items-center justify-center rounded-full bg-[var(--theme-brand)] px-1 text-[9px] font-black text-[var(--theme-brand-contrast,white)]">
                   {bookmarkCount > 99 ? '99+' : bookmarkCount}
                 </span>
               )}
             </span>
-            <span className="font-bold">{pick('বুকমার্ক', 'Saved')}</span>
+            <span className="max-w-full truncate font-bold tracking-tight">{pick('বুকমার্ক', 'Saved')}</span>
           </button>
 
           <button
@@ -1230,18 +1175,18 @@ export function SiteHeader() {
             onClick={() => setMenuOpen(true)}
             aria-expanded={menuOpen}
             aria-label={pick('আরও মেনু', 'More menu')}
-            className={`flex flex-col items-center justify-center gap-1 text-xs transition-colors active:scale-95 cursor-pointer ${
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[11px] transition-colors active:scale-95 cursor-pointer ${
               menuOpen
                 ? 'text-[var(--theme-brand)] font-black'
                 : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-bold'
             }`}
           >
-            <svg viewBox="0 0 24 24" fill="currentColor" className="size-5.5" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor" className="size-5 shrink-0" aria-hidden="true">
               <circle cx="5" cy="12" r="2" />
               <circle cx="12" cy="12" r="2" />
               <circle cx="19" cy="12" r="2" />
             </svg>
-            <span className="font-bold">{pick('আরও', 'More')}</span>
+            <span className="max-w-full truncate font-bold tracking-tight">{pick('আরও', 'More')}</span>
           </button>
         </div>
       </nav>
