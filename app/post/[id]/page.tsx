@@ -210,18 +210,18 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             boxShadow: 'var(--theme-card-shadow)',
           }}
         >
-          {/* ব্রেডক্রাম্ব */}
-          <nav aria-label="ব্রেডক্রাম্ব" className="flex items-center gap-1.5 text-xs sm:text-sm text-slate-500 pb-0.5">
+          {/* ব্রেডক্রাম্ব: প্রচ্ছদ ধূসর ও ক্যাটাগরি হালকা নীল */}
+          <nav aria-label="ব্রেডক্রাম্ব" className="flex items-center gap-1.5 text-xs sm:text-sm pb-0.5">
             <Link
               href="/"
-              className="font-extrabold text-[var(--theme-brand)] hover:underline"
+              className="font-semibold text-[var(--theme-text-muted)] hover:text-[var(--theme-text-title)] transition-colors"
             >
               প্রচ্ছদ
             </Link>
-            <ChevronRight className="size-3.5 opacity-60" aria-hidden="true" />
+            <ChevronRight className="size-3.5 text-[var(--theme-text-muted)] opacity-70" aria-hidden="true" />
             <Link
               href={pageInfo ? `/p/${pageInfo.slug}` : `/category/${encodeURIComponent(category)}`}
-              className="font-extrabold text-[var(--theme-brand)] hover:underline"
+              className="font-bold text-sky-700 [html:not([data-theme='daylight-light']):not([data-theme='pure-frost'])_&]:text-sky-300 hover:underline"
             >
               {pageInfo?.name || category}
             </Link>
@@ -233,18 +233,18 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {post.title}
             </h1>
             {subheading && (
-              <p className="font-serif text-base sm:text-lg italic font-bold leading-relaxed text-[var(--theme-text-body)]">
+              <p className="font-sans not-italic text-base sm:text-lg font-medium leading-[1.8] text-[var(--theme-text-body)]">
                 {subheading}
               </p>
             )}
 
-            {/* কালবেলা স্টাইল মেটা সারি */}
-            <div className="space-y-1.5 border-t border-[var(--theme-card-border)] pt-2.5 text-sm text-[var(--theme-text-body)]">
-              <div className="flex items-center gap-2 text-sm sm:text-base font-extrabold text-[var(--theme-text-title)]">
-                <User className="size-4 text-[#c8102e]" aria-hidden="true" />
+            {/* মেটা সারি: হালকা ধূসর রঙে যাতে মূল কালো শিরোনামে নজর থাকে */}
+            <div className="space-y-1.5 border-t border-[var(--theme-card-border)] pt-2.5 text-xs sm:text-sm text-[var(--theme-text-muted)]">
+              <div className="flex items-center gap-1.5 font-semibold text-[var(--theme-text-muted)]">
+                <User className="size-3.5 opacity-80" aria-hidden="true" />
                 <span>{author}</span>
               </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-slate-500 text-xs sm:text-sm font-semibold">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[var(--theme-text-muted)]">
                 <span>প্রকাশ : {formatBanglaDateTime(post.created_at)}</span>
                 {updatedAt && (
                   <>
@@ -253,9 +253,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                   </>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                <span className="inline-flex items-center gap-1 font-extrabold text-[#c8102e]">
-                  <PenLine className="size-3.5" />
+              <div className="flex items-center gap-2 text-xs font-medium text-[var(--theme-text-muted)]">
+                <span className="inline-flex items-center gap-1">
+                  <PenLine className="size-3 opacity-80" aria-hidden="true" />
                   অনলাইন সংস্করণ
                 </span>
                 <span>·</span>
@@ -264,7 +264,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             </div>
           </header>
 
-          {/* সোশ্যাল শেয়ার ও ফন্ট সাইজ কন্ট্রোল */}
+          {/* সোশ্যাল শেয়ার ও ফন্ট সাইজ কন্ট্রোল (একই লাইনে) */}
           <ArticleReaderControls
             postId={id}
             title={post.title}
@@ -275,19 +275,22 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             canonicalUrl={`${BASE}/post/${id}`}
           >
             <div className="space-y-4">
-              {/* ১. মূল ফিচার ছবি */}
+              {/* ১. মূল ফিচার ছবি (মোবাইলে ১০০% ফুল-উইডথ এবং নিচে ক্যাপশনসহ) */}
               {items.length === 1 && (
-                <KalbelaPostImage
-                  src={items[0].url}
-                  alt={items[0].caption || post.title}
-                  className="aspect-video max-h-[500px] w-full"
-                  caption={items[0].caption || 'ছবি : সংগৃহীত'}
-                  credit={items[0].credit}
-                />
+                <div className="-mx-3.5 sm:mx-0">
+                  <KalbelaPostImage
+                    src={items[0].url}
+                    alt={items[0].caption || post.title}
+                    className="aspect-[16/10] sm:aspect-video max-h-[520px] w-full"
+                    fit="cover"
+                    caption={items[0].caption || 'ছবি : সংগৃহীত'}
+                    credit={items[0].credit}
+                  />
+                </div>
               )}
 
               {items.length > 1 && (
-                <figure className="overflow-hidden bg-[var(--theme-card-bg)]">
+                <figure className="-mx-3.5 sm:mx-0 overflow-hidden bg-[var(--theme-card-bg)]">
                   <RichGallery
                     items={items}
                     layout={layout}
@@ -295,7 +298,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     postDate={post.created_at}
                     compact
                   />
-                  <figcaption className="pt-2 text-xs sm:text-sm font-semibold text-slate-500">
+                  <figcaption className="border-b border-[var(--theme-card-border)] px-3 py-2 text-center text-xs sm:text-sm font-medium text-[var(--theme-text-muted)]">
                     ছবি : {items[0].caption || 'মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
                     {items[0].credit ? ` · ${items[0].credit}` : ''}
                   </figcaption>
@@ -328,6 +331,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                                 src={inlineRelated.image_url}
                                 alt={inlineRelated.title}
                                 className="h-16 w-24 shrink-0 rounded-none"
+                                fit="cover"
                               />
                               <span className="min-w-0">
                                 <span className="block text-xs font-black text-[#c8102e]">আরও পড়ুন</span>
@@ -400,7 +404,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           </footer>
         </article>
 
-        {/* এ সম্পর্কিত আরও খবর (২-কলাম মোবাইল গ্রিডে ৫–৭+ শব্দ দেখার সুবিধা) */}
+        {/* এ সম্পর্কিত আরও খবর */}
         {remainingRelated.length > 0 && (
           <section aria-labelledby="related-posts-title" className="mx-auto mt-6 max-w-4xl px-3 sm:px-6">
             <div className="mb-3.5 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2">
