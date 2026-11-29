@@ -203,7 +203,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
 
         {/* কন্টেইনার */}
         <article
-          className="mx-auto max-w-4xl space-y-4 rounded-none px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6 md:rounded-lg md:border"
+          className="mx-auto max-w-4xl space-y-4 rounded-none px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6 md:border"
           style={{
             backgroundColor: 'var(--theme-card-bg)',
             borderColor: 'var(--theme-card-border)',
@@ -322,16 +322,16 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                           {inlineRelated && (
                             <Link
                               href={`/post/${inlineRelated.id}`}
-                              className="flex items-center gap-3 overflow-hidden border-l-4 border-[#c8102e] bg-[var(--theme-brand-soft)] p-3 rounded-r transition hover:opacity-90"
+                              className="flex items-center gap-3 overflow-hidden border-l-4 border-[#c8102e] bg-[var(--theme-brand-soft)] p-2.5 rounded-none transition hover:opacity-90"
                             >
                               <KalbelaPostImage
                                 src={inlineRelated.image_url}
                                 alt={inlineRelated.title}
-                                className="h-16 w-24 shrink-0 rounded-sm"
+                                className="h-16 w-24 shrink-0 rounded-none"
                               />
                               <span className="min-w-0">
                                 <span className="block text-xs font-black text-[#c8102e]">আরও পড়ুন</span>
-                                <span className="line-clamp-2 block font-serif text-sm sm:text-base font-extrabold text-[var(--theme-text-title)]">
+                                <span className="line-clamp-3 block font-sans text-[15px] sm:text-base font-extrabold tracking-tight leading-[1.35] text-[var(--theme-text-title)]">
                                   {inlineRelated.title}
                                 </span>
                               </span>
@@ -350,7 +350,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                   href="https://whatsapp.com/channel/0029Va..."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-2 rounded bg-[#25d366] hover:bg-[#20ba59] text-white py-3 px-3 font-extrabold text-sm sm:text-base shadow-2xs transition active:scale-[0.99]"
+                  className="w-full flex items-center justify-center gap-2 rounded-none bg-[#25d366] hover:bg-[#20ba59] text-white py-3 px-3 font-extrabold text-sm sm:text-base shadow-2xs transition active:scale-[0.99]"
                 >
                   <MessageCircle className="size-5 fill-current" />
                   <span>মাভাবিপ্রবি রিপোর্টার্স ইউনিটি হোয়াটসঅ্যাপ চ্যানেল ফলো করুন</span>
@@ -362,7 +362,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                   href={safeExternalLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] px-3.5 py-2 text-xs sm:text-sm font-extrabold text-[var(--theme-brand)] hover:bg-[var(--theme-brand)] hover:text-white transition"
+                  className="inline-flex items-center gap-1.5 rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] px-3.5 py-2 text-xs sm:text-sm font-extrabold text-[var(--theme-brand)] hover:bg-[var(--theme-brand)] hover:text-white transition"
                 >
                   <ExternalLink className="size-4" aria-hidden="true" />
                   <span>সংযুক্ত মূল সূত্র / ওয়েবসাইট দেখুন</span>
@@ -382,7 +382,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                   <Link
                     key={tag}
                     href={`/search?q=${encodeURIComponent(tag.replace(/^#/, ''))}`}
-                    className="rounded bg-[var(--theme-brand-soft)] px-3 py-1 text-xs sm:text-sm font-bold text-[var(--theme-text-title)] hover:opacity-80"
+                    className="rounded-none bg-[var(--theme-brand-soft)] px-3 py-1 text-xs sm:text-sm font-bold text-[var(--theme-text-title)] hover:opacity-80"
                   >
                     #{tag.replace(/^#/, '')}
                   </Link>
@@ -390,17 +390,17 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               </div>
             )}
 
-            <div className="article-engagement rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5">
+            <div className="article-engagement rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5">
               <ReactionBar postId={id} title={post.title} />
             </div>
 
-            <div className="article-engagement rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5">
+            <div className="article-engagement rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5">
               <CommentForm postId={id} initialComments={comments} />
             </div>
           </footer>
         </article>
 
-        {/* এ সম্পর্কিত আরও খবর */}
+        {/* এ সম্পর্কিত আরও খবর (২-কলাম মোবাইল গ্রিডে ৫–৭+ শব্দ দেখার সুবিধা) */}
         {remainingRelated.length > 0 && (
           <section aria-labelledby="related-posts-title" className="mx-auto mt-6 max-w-4xl px-3 sm:px-6">
             <div className="mb-3.5 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2">
@@ -419,7 +419,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 <Link
                   key={related.id}
                   href={`/post/${related.id}`}
-                  className="glass-card group overflow-hidden rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] transition hover:border-[#c8102e]"
+                  className="glass-card group overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] transition hover:border-[#c8102e]"
                 >
                   <KalbelaPostImage
                     src={related.image_url}
@@ -427,8 +427,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     className="aspect-[16/10] w-full"
                     fit="cover"
                   />
-                  <span className="block p-2.5 sm:p-3">
-                    <span className="line-clamp-2 block font-serif text-sm sm:text-base font-extrabold leading-snug text-[var(--theme-text-title)] group-hover:text-[#c8102e]">
+                  <span className="block px-2 py-2.5 sm:p-3">
+                    <span className="line-clamp-3 block font-sans text-[15px] sm:text-base font-extrabold tracking-tight leading-[1.35] text-[var(--theme-text-title)] group-hover:text-[#c8102e]">
                       {related.title}
                     </span>
                   </span>
