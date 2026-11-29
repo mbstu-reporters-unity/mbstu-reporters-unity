@@ -21,13 +21,14 @@
   --color-foreground: var(--theme-text-body, #1f2937);
   --color-background: var(--theme-bg-solid, #ffffff);
 
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.25rem;
-  --radius-2xl: 1.5rem;
-  --radius-3xl: 2rem;
-  --radius-4xl: 2.5rem;
+  /* কালবেলার মতো তীক্ষ্ণ কোণার জন্য সব কার্ড ও বক্সের রেডিয়াস 0px করা হলো */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
 
   --animate-marquee: marquee 40s linear infinite;
 
@@ -89,7 +90,6 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100%;
-    /* মোবাইলের জন্য মূল বেস ফন্ট সাইজ বৃদ্ধি */
     font-size: 16.5px;
   }
 
@@ -107,7 +107,6 @@
     background-attachment: fixed;
     background-size: cover;
     color: var(--theme-text-body, #1f2937);
-    /* পূর্বে ছিল font-weight: 400 (পাতলা), এখন font-weight: 500 (গাঢ় ও স্পষ্ট) */
     font-weight: 500;
     line-height: 1.8;
     transition: background 0.25s ease, color 0.25s ease;
@@ -117,7 +116,6 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* শিরোনামগুলোর মাঝে স্পষ্ট পার্থক্য ও বোল্ডনেস */
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-serif), var(--font-hind), sans-serif;
     color: var(--theme-text-title, #0f172a);
@@ -454,33 +452,42 @@ main:not(.admin-shell) textarea::placeholder {
 }
 
 /* ========================================================
-   গ্লাস কার্ড কমন ইউটিলিটি
+   গ্লাস কার্ড ও সব পোস্টের শেপ কালবেলার মতো তীক্ষ্ণ (0px)
    ======================================================== */
 .glass-card,
-.newspaper-card {
+.newspaper-card,
+.news-card {
   background: var(--theme-card-bg, #ffffff) !important;
   border: 1px solid var(--theme-card-border, #e5e7eb) !important;
   box-shadow: var(--theme-card-shadow, 0 1px 2px rgba(15, 23, 42, 0.04)) !important;
-  border-radius: 1rem !important;
+  border-radius: 0px !important;
   color: var(--theme-text-body, #1f2937) !important;
   backdrop-filter: blur(16px);
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
+/* পোস্ট কার্ড ও ছবির কন্টেইনারগুলোর তীক্ষ্ণ এজ নিশ্চিতকরণ (গোল অবয়ব ছাড়া) */
+main :is(article, figure):not(.rounded-full) {
+  border-radius: 0px !important;
+}
+
 html[data-theme='daylight-light'] .glass-card,
-html[data-theme='daylight-light'] .newspaper-card {
+html[data-theme='daylight-light'] .newspaper-card,
+html[data-theme='daylight-light'] .news-card {
   backdrop-filter: none !important;
 }
 
 .glass-card:hover,
-.newspaper-card:hover {
+.newspaper-card:hover,
+.news-card:hover {
   border-color: var(--theme-card-hover-border, rgba(0, 210, 255, 0.6)) !important;
   box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.16) !important;
   transform: translateY(-2px);
 }
 
 html[data-theme='daylight-light'] .glass-card:hover,
-html[data-theme='daylight-light'] .newspaper-card:hover {
+html[data-theme='daylight-light'] .newspaper-card:hover,
+html[data-theme='daylight-light'] .news-card:hover {
   transform: none !important;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
 }
@@ -746,7 +753,7 @@ main {
 :focus-visible {
   outline: 2px solid var(--theme-brand, #dc2626);
   outline-offset: 3px;
-  border-radius: 0.375rem;
+  border-radius: 0px;
 }
 
 button, a, [role="button"] {
