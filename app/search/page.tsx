@@ -118,22 +118,22 @@ export default function GlobalSearchPage() {
           <BackNavigation items={[{ label: pick('সাইটজুড়ে সংবাদ অনুসন্ধান', 'Site-wide News Search') }]} />
 
           {/* হেডার ব্যানার */}
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-900/90 via-indigo-950 to-slate-950 text-white p-6 sm:p-10 shadow-2xl border border-white/20 text-center space-y-3">
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-cyan-400 text-slate-950 font-bold text-xs uppercase tracking-wider shadow">
+          <div className="hero-daylight-dark-surface relative overflow-hidden rounded-none bg-gradient-to-br from-blue-900/90 via-indigo-950 to-slate-950 text-white p-6 sm:p-10 shadow-2xl border border-white/20 text-center space-y-3">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-none bg-cyan-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow">
               <Search className="size-3.5" />
               <span>{pick('উন্নত অনুসন্ধান', 'Advanced Search')}</span>
             </span>
 
-            <h1 className="font-serif text-2xl sm:text-4xl font-bold leading-tight drop-shadow-md">
+            <h1 className="font-serif text-2xl sm:text-4xl font-black leading-tight drop-shadow-md">
               {pick('সাইটজুড়ে সংবাদ ও প্রতিবেদন অনুসন্ধান', 'Search News and Reports Across the Site')}
             </h1>
-            <p className="text-slate-200 text-xs sm:text-sm max-w-2xl mx-auto leading-relaxed">
+            <p className="text-slate-200 text-sm sm:text-base font-medium max-w-2xl mx-auto leading-relaxed">
               {pick('তারিখ, বিভাগ, লেখক ও পাঠসংখ্যা অনুযায়ী ক্যাম্পাসের সংবাদ, ফিচার ও অনুসন্ধানী প্রতিবেদন খুঁজুন।', 'Find campus news, features, and investigative reports by date, category, author, or readership.')}
             </p>
           </div>
 
           {/* সার্চ ও ফিল্টার প্যানেল */}
-          <section className="glass-card p-5 sm:p-6 space-y-4 text-white">
+          <section className="glass-card rounded-none p-4 sm:p-6 space-y-4 text-white">
             <div className="relative w-full">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-5 text-cyan-400" />
               <input
@@ -141,17 +141,17 @@ export default function GlobalSearchPage() {
                 placeholder={pick('সংবাদের শিরোনাম, মূল বক্তব্য অথবা বিষয় দিয়ে অনুসন্ধান করুন', 'Search by headline, key statement, or subject')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="w-full rounded-2xl border border-white/20 bg-white/10 pl-11 pr-4 py-3 text-sm text-white placeholder-white/40 focus:outline-none focus:border-cyan-400 backdrop-blur"
+                className="w-full rounded-none border border-white/20 bg-white/10 pl-11 pr-4 py-3 text-sm sm:text-base font-semibold text-white placeholder-white/40 focus:outline-none focus:border-cyan-400 backdrop-blur"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs sm:text-sm">
               <div>
-                <label className="font-bold text-cyan-200 block mb-1">{pick('বিভাগ:', 'Category:')}</label>
+                <label className="font-extrabold text-cyan-200 block mb-1">{pick('বিভাগ:', 'Category:')}</label>
                 <select
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-slate-900 px-3 py-2 text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-none border border-white/20 bg-slate-900 px-3 py-2 font-bold text-white focus:outline-none focus:border-cyan-400"
                 >
                   {categories.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -160,44 +160,44 @@ export default function GlobalSearchPage() {
               </div>
 
               <div>
-                <label className="font-bold text-cyan-200 block mb-1">{pick('প্রতিবেদকের নাম:', 'Reporter:')}</label>
+                <label className="font-extrabold text-cyan-200 block mb-1">{pick('প্রতিবেদকের নাম:', 'Reporter:')}</label>
                 <input
                   placeholder={pick('উদাহরণ: তানভীর আহমেদ', 'For example: Tanvir Ahmed')}
                   value={authorQuery}
                   onChange={(e) => setAuthorQuery(e.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-white placeholder-white/40 focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-none border border-white/20 bg-white/10 px-3 py-2 font-semibold text-white placeholder-white/40 focus:outline-none focus:border-cyan-400"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-cyan-200 block mb-1">{pick('শুরুর তারিখ:', 'Start date:')}</label>
+                <label className="font-extrabold text-cyan-200 block mb-1">{pick('শুরুর তারিখ:', 'Start date:')}</label>
                 <input
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-slate-900 px-3 py-1.5 text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-none border border-white/20 bg-slate-900 px-3 py-1.5 font-bold text-white focus:outline-none focus:border-cyan-400"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-cyan-200 block mb-1">{pick('শেষের তারিখ:', 'End date:')}</label>
+                <label className="font-extrabold text-cyan-200 block mb-1">{pick('শেষের তারিখ:', 'End date:')}</label>
                 <input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-slate-900 px-3 py-1.5 text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-none border border-white/20 bg-slate-900 px-3 py-1.5 font-bold text-white focus:outline-none focus:border-cyan-400"
                 />
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs">
-              <div className="flex items-center gap-1.5 font-bold">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs sm:text-sm">
+              <div className="flex flex-wrap items-center gap-1.5 font-extrabold">
                 <span className="text-slate-300">{pick('ক্রম:', 'Sort:')}</span>
                 <button
                   type="button"
                   onClick={() => setSortBy('newest')}
-                  className={`px-3 py-1 rounded-full border cursor-pointer ${
-                    sortBy === 'newest' ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400' : 'border-white/20 bg-white/10'
+                  className={`px-3 py-1 rounded-none border cursor-pointer ${
+                    sortBy === 'newest' ? 'bg-cyan-500 text-slate-950 font-black border-cyan-400' : 'border-white/20 bg-white/10'
                   }`}
                 >
                   {pick('সাম্প্রতিক', 'Newest')}
@@ -205,32 +205,32 @@ export default function GlobalSearchPage() {
                 <button
                   type="button"
                   onClick={() => setSortBy('popular')}
-                  className={`px-3 py-1 rounded-full border cursor-pointer flex items-center gap-1 ${
-                    sortBy === 'popular' ? 'bg-amber-400 text-slate-950 font-bold border-amber-300' : 'border-white/20 bg-white/10'
+                  className={`px-3 py-1 rounded-none border cursor-pointer flex items-center gap-1 ${
+                    sortBy === 'popular' ? 'bg-amber-400 text-slate-950 font-black border-amber-300' : 'border-white/20 bg-white/10'
                   }`}
                 >
-                  <TrendingUp className="size-3" />
+                  <TrendingUp className="size-3.5" />
                   <span>{pick('সর্বাধিক পঠিত', 'Most read')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setSortBy('oldest')}
-                  className={`px-3 py-1 rounded-full border cursor-pointer ${
-                    sortBy === 'oldest' ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400' : 'border-white/20 bg-white/10'
+                  className={`px-3 py-1 rounded-none border cursor-pointer ${
+                    sortBy === 'oldest' ? 'bg-cyan-500 text-slate-950 font-black border-cyan-400' : 'border-white/20 bg-white/10'
                   }`}
                 >
                   {pick('প্রাচীনতম', 'Oldest')}
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="text-cyan-300 font-bold">
+              <div className="flex items-center gap-2.5">
+                <span className="text-cyan-300 font-extrabold">
                   {pick('মোট ফলাফল:', 'Total results:')} {bn(filtered.length)}
                 </span>
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="text-slate-400 hover:text-white underline cursor-pointer"
+                  className="text-slate-400 hover:text-white underline font-bold cursor-pointer"
                 >
                   {pick('ফিল্টার মুছুন', 'Clear filters')}
                 </button>
@@ -240,50 +240,50 @@ export default function GlobalSearchPage() {
 
           {/* ফলাফল গ্রিড */}
           {loading ? (
-            <div className="glass-card p-12 text-center text-sm text-slate-300">
+            <div className="glass-card rounded-none p-12 text-center text-sm font-bold text-slate-300">
               সংবাদ লোড হচ্ছে...
             </div>
           ) : filtered.length > 0 ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 grid-cols-2 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((post) => (
                 <article
                   key={post.id}
-                  className="glass-card flex flex-col justify-between overflow-hidden text-white p-4 space-y-3 group hover:border-cyan-400 transition"
+                  className="glass-card rounded-none flex flex-col justify-between overflow-hidden text-white p-2 sm:p-4 space-y-2.5 group hover:border-cyan-400 transition"
                 >
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     {post.image_url ? (
-                      <div className="relative aspect-[16/10] rounded-xl overflow-hidden bg-black/40">
+                      <div className="relative aspect-[16/10] rounded-none overflow-hidden bg-black/40">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={post.image_url}
                           alt={post.title}
                           className="size-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        <span className="absolute top-2 left-2 rounded-full bg-black/70 backdrop-blur px-2.5 py-0.5 text-[10px] font-bold text-cyan-200 border border-white/20">
+                        <span className="hero-daylight-dark-surface absolute top-1.5 left-1.5 rounded-none bg-black/75 backdrop-blur px-2 py-0.5 text-[11px] font-black text-cyan-200 border border-white/20">
                           {post.category || 'সংবাদ'}
                         </span>
                       </div>
                     ) : (
-                      <span className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-cyan-200 border border-white/20">
+                      <span className="inline-block rounded-none bg-white/15 px-2.5 py-0.5 text-xs font-black text-cyan-200 border border-white/20">
                         {post.category || 'সংবাদ'}
                       </span>
                     )}
 
-                    <h2 className="font-serif text-base font-bold leading-snug group-hover:text-cyan-300 transition-colors line-clamp-2">
+                    <h2 className="font-sans text-[15px] sm:text-lg font-extrabold tracking-tight leading-[1.35] group-hover:text-cyan-300 transition-colors line-clamp-3">
                       <Link href={`/post/${post.id}`}>{post.title}</Link>
                     </h2>
 
                     {post.body && (
-                      <p className="text-xs text-slate-200 line-clamp-2 leading-relaxed">
+                      <p className="hidden sm:line-clamp-3 text-xs sm:text-sm font-medium text-slate-200 leading-relaxed">
                         {post.body}
                       </p>
                     )}
                   </div>
 
-                  <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-300">
-                    <span className="truncate">{post.author || 'প্রতিবেদক'}</span>
+                  <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-1 text-xs font-bold text-slate-300">
+                    <span>{post.author || 'প্রতিবেদক'}</span>
                     <span className="flex items-center gap-1 text-cyan-200">
-                      <CalendarDays className="size-3" />
+                      <CalendarDays className="size-3.5" />
                       {new Date(post.created_at).toLocaleDateString('bn-BD')}
                     </span>
                   </div>
@@ -291,10 +291,10 @@ export default function GlobalSearchPage() {
               ))}
             </div>
           ) : (
-            <div className="glass-card p-12 text-center text-slate-300 space-y-2">
+            <div className="glass-card rounded-none p-12 text-center text-slate-300 space-y-2">
               <Search className="size-10 text-white/40 mx-auto" />
-              <p className="text-base font-bold text-white">কোনো সংবাদ পাওয়া যায়নি।</p>
-              <p className="text-xs">অন্য কোনো শব্দ বা ফিল্টার দিয়ে পুনরায় চেষ্টা করুন।</p>
+              <p className="text-base font-extrabold text-white">কোনো সংবাদ পাওয়া যায়নি।</p>
+              <p className="text-xs sm:text-sm font-medium">অন্য কোনো শব্দ বা ফিল্টার দিয়ে পুনরায় চেষ্টা করুন।</p>
             </div>
           )}
 
