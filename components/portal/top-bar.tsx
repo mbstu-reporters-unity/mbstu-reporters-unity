@@ -7,7 +7,6 @@ import { LiveClock } from './live-clock'
 import { SocialLinks } from './social-links'
 import { LangSwitcher } from './lang-switcher'
 import { ThemeSwitcher } from './theme-switcher'
-import { FontSizeSwitcher } from './font-size-switcher'
 import { BookmarksDialog } from './bookmarks-dialog'
 import { TipSubmissionDialog } from './tip-submission-dialog'
 import { useBookmarks } from '@/lib/bookmarks'
@@ -111,10 +110,11 @@ export function TopBar() {
                 </div>
               )}
 
-              <div className="flex items-center gap-1">
-                <FontSizeSwitcher />
-                {tb.showThemeSwitcher && <ThemeSwitcher />}
-              </div>
+              {tb.showThemeSwitcher && (
+                <div className="flex items-center">
+                  <ThemeSwitcher />
+                </div>
+              )}
 
               {tb.showSocialLinks && (
                 <div className="hidden xl:block">
