@@ -58,99 +58,102 @@ export function ArticleReaderControls({
 
   return (
     <>
-      {/* কালবেলা স্টাইল স্লিম সোশ্যাল শেয়ার ও ফন্ট সাইজ বার */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-y border-[var(--theme-card-border)] py-2.5 my-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {/* Facebook */}
-          <a
-            href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Facebook-এ শেয়ার করুন"
-            className="inline-flex size-8 items-center justify-center rounded-full bg-[#1877f2] text-white shadow-2xs transition hover:opacity-90 active:scale-95"
-          >
-            <span className="font-sans text-base font-black leading-none" aria-hidden="true">f</span>
-          </a>
-          {/* Messenger */}
-          <button
-            type="button"
-            onClick={shareToMessenger}
-            aria-label="মেসেঞ্জারে শেয়ার করুন"
-            className="inline-flex size-8 items-center justify-center rounded-full bg-[#0084ff] text-white shadow-2xs transition hover:opacity-90 active:scale-95 cursor-pointer"
-          >
-            <MessageCircle className="size-4" aria-hidden="true" />
-          </button>
-          {/* WhatsApp */}
-          <a
-            href={`https://api.whatsapp.com/send?text=${encodedText}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="WhatsApp-এ শেয়ার করুন"
-            className="inline-flex size-8 items-center justify-center rounded-full bg-[#25d366] text-white shadow-2xs transition hover:opacity-90 active:scale-95"
-          >
-            <Phone className="size-4" aria-hidden="true" />
-          </a>
-          {/* X / Twitter */}
-          <a
-            href={`https://twitter.com/intent/tweet?text=${encodedText}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="X-এ শেয়ার করুন"
-            className="inline-flex size-8 items-center justify-center rounded-full bg-black text-white shadow-2xs transition hover:opacity-90 active:scale-95"
-          >
-            <span className="font-black text-sm">X</span>
-          </a>
-          {/* Copy Link */}
-          <button
-            type="button"
-            onClick={() => copyLink()}
-            aria-label="সংবাদের লিংক কপি করুন"
-            className="inline-flex size-8 items-center justify-center rounded-full bg-slate-700 hover:bg-slate-800 text-white shadow-2xs transition active:scale-95 cursor-pointer"
-          >
-            {copyStatus === "লিংক কপি হয়েছে" ? (
-              <Check className="size-4" aria-hidden="true" />
-            ) : (
-              <Share2 className="size-4" aria-hidden="true" />
-            )}
-          </button>
-          <BookmarkButton
-            postId={postId}
-            title={title}
-            imageUrl={imageUrl}
-            category={category}
-            author={author}
-            createdAt={createdAt}
-            size="md"
-            className="rounded-full"
-          />
-          {copyStatus && (
-            <span className="text-xs sm:text-sm text-[var(--theme-text-body)] font-extrabold ml-1 animate-in fade-in" aria-live="polite">
-              {copyStatus}
-            </span>
-          )}
+      {/* কালবেলা স্টাইল স্লিম সোশ্যাল শেয়ার ও ফন্ট সাইজ বার (একই সারিতে পাশাপাশি) */}
+      <div className="border-y border-[var(--theme-card-border)] py-2.5 my-2.5 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {/* Facebook */}
+            <a
+              href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Facebook-এ শেয়ার করুন"
+              className="inline-flex size-7.5 sm:size-8 shrink-0 items-center justify-center rounded-full bg-[#1877f2] text-white shadow-2xs transition hover:opacity-90 active:scale-95"
+            >
+              <span className="font-sans text-sm font-black leading-none" aria-hidden="true">f</span>
+            </a>
+            {/* Messenger */}
+            <button
+              type="button"
+              onClick={shareToMessenger}
+              aria-label="মেসেঞ্জারে শেয়ার করুন"
+              className="inline-flex size-7.5 sm:size-8 shrink-0 items-center justify-center rounded-full bg-[#0084ff] text-white shadow-2xs transition hover:opacity-90 active:scale-95 cursor-pointer"
+            >
+              <MessageCircle className="size-3.5 sm:size-4" aria-hidden="true" />
+            </button>
+            {/* WhatsApp */}
+            <a
+              href={`https://api.whatsapp.com/send?text=${encodedText}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="WhatsApp-এ শেয়ার করুন"
+              className="inline-flex size-7.5 sm:size-8 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-white shadow-2xs transition hover:opacity-90 active:scale-95"
+            >
+              <Phone className="size-3.5 sm:size-4" aria-hidden="true" />
+            </a>
+            {/* X / Twitter */}
+            <a
+              href={`https://twitter.com/intent/tweet?text=${encodedText}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="X-এ শেয়ার করুন"
+              className="inline-flex size-7.5 sm:size-8 shrink-0 items-center justify-center rounded-full bg-black text-white shadow-2xs transition hover:opacity-90 active:scale-95"
+            >
+              <span className="font-black text-xs sm:text-sm">X</span>
+            </a>
+            {/* Copy Link */}
+            <button
+              type="button"
+              onClick={() => copyLink()}
+              aria-label="সংবাদের লিংক কপি করুন"
+              className="inline-flex size-7.5 sm:size-8 shrink-0 items-center justify-center rounded-full bg-slate-700 hover:bg-slate-800 text-white shadow-2xs transition active:scale-95 cursor-pointer"
+            >
+              {copyStatus === "লিংক কপি হয়েছে" ? (
+                <Check className="size-3.5 sm:size-4" aria-hidden="true" />
+              ) : (
+                <Share2 className="size-3.5 sm:size-4" aria-hidden="true" />
+              )}
+            </button>
+            <BookmarkButton
+              postId={postId}
+              title={title}
+              imageUrl={imageUrl}
+              category={category}
+              author={author}
+              createdAt={createdAt}
+              size="sm"
+              className="!size-7.5 sm:!size-8 !rounded-full shrink-0"
+            />
+          </div>
+
+          {/* কালবেলা স্টাইল অ- / অ+ বাটন (শেয়ার বাটনের পাশেই) */}
+          <div className="flex shrink-0 items-center gap-1" aria-label="লেখার আকার">
+            <button
+              type="button"
+              onClick={() => setFontSize((size) => Math.max(17, size - 1))}
+              disabled={fontSize <= 17}
+              className="inline-flex h-7.5 sm:h-8 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2 sm:px-2.5 text-xs sm:text-sm font-black text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
+              aria-label="লেখা ছোট করুন"
+            >
+              অ-
+            </button>
+            <button
+              type="button"
+              onClick={() => setFontSize((size) => Math.min(26, size + 1))}
+              disabled={fontSize >= 26}
+              className="inline-flex h-7.5 sm:h-8 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2 sm:px-2.5 text-xs sm:text-sm font-black text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
+              aria-label="লেখা বড় করুন"
+            >
+              অ+
+            </button>
+          </div>
         </div>
 
-        {/* কালবেলা স্টাইল অ- / অ+ বাটন */}
-        <div className="flex shrink-0 items-center gap-1.5" aria-label="লেখার আকার">
-          <button
-            type="button"
-            onClick={() => setFontSize((size) => Math.max(17, size - 1))}
-            disabled={fontSize <= 17}
-            className="inline-flex h-8.5 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2.5 text-sm font-black text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
-            aria-label="লেখা ছোট করুন"
-          >
-            অ-
-          </button>
-          <button
-            type="button"
-            onClick={() => setFontSize((size) => Math.min(26, size + 1))}
-            disabled={fontSize >= 26}
-            className="inline-flex h-8.5 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2.5 text-sm font-black text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
-            aria-label="লেখা বড় করুন"
-          >
-            অ+
-          </button>
-        </div>
+        {copyStatus && (
+          <p className="text-xs text-[var(--theme-text-body)] font-bold animate-in fade-in" aria-live="polite">
+            {copyStatus}
+          </p>
+        )}
       </div>
 
       <div
