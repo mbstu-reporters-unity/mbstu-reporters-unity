@@ -34,7 +34,7 @@ export function NumberedHeadlines({
       <div className="glass-card overflow-hidden rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs">
         <div
           id="numbered-headlines-title"
-          className="flex items-center gap-6 border-b border-[var(--theme-card-border)] px-3 pt-2.5 sm:px-5"
+          className="flex items-center gap-6 border-b border-[var(--theme-card-border)] px-4 pt-3 sm:px-5"
           role="tablist"
           aria-label="সর্বশেষ ও জনপ্রিয় সংবাদ"
         >
@@ -43,7 +43,7 @@ export function NumberedHeadlines({
             role="tab"
             aria-selected={activeTab === "latest"}
             onClick={() => setActiveTab("latest")}
-            className={`relative cursor-pointer pb-2 font-serif text-sm sm:text-base font-bold transition-all ${
+            className={`relative cursor-pointer pb-2.5 font-serif text-base sm:text-lg font-black transition-all ${
               activeTab === "latest"
                 ? "border-b-2 border-[var(--theme-brand)] text-[var(--theme-brand)]"
                 : "text-[var(--theme-text-body)] hover:text-[var(--theme-brand)]"
@@ -56,7 +56,7 @@ export function NumberedHeadlines({
             role="tab"
             aria-selected={activeTab === "popular"}
             onClick={() => setActiveTab("popular")}
-            className={`relative cursor-pointer pb-2 font-serif text-sm sm:text-base font-bold transition-all ${
+            className={`relative cursor-pointer pb-2.5 font-serif text-base sm:text-lg font-black transition-all ${
               activeTab === "popular"
                 ? "border-b-2 border-[var(--theme-brand)] text-[var(--theme-brand)]"
                 : "text-[var(--theme-text-body)] hover:text-[var(--theme-brand)]"
@@ -67,21 +67,21 @@ export function NumberedHeadlines({
         </div>
 
         {posts.length > 0 ? (
-          <ol className="divide-y divide-[var(--theme-card-border)] px-1 sm:px-3">
+          <ol className="divide-y divide-[var(--theme-card-border)] px-1.5 sm:px-3">
             {posts.map((post, index) => (
               <li
                 key={post.id}
-                className="flex items-start gap-2.5 px-1.5 py-2.5 transition-colors hover:bg-[var(--theme-brand-soft)] sm:gap-3.5 sm:py-3"
+                className="flex items-start gap-3 px-2 py-3 transition-colors hover:bg-[var(--theme-brand-soft)]"
               >
-                <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-transparent text-[11px] font-bold tabular-nums text-[var(--theme-text-title)] sm:size-6.5 sm:text-xs">
+                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-xs font-black tabular-nums text-[var(--theme-brand)]">
                   {bn(index + 1)}
                 </span>
                 <Link
                   href={`/post/${post.id}`}
-                  className="min-w-0 flex-1 font-serif text-xs sm:text-sm font-bold leading-snug text-[var(--theme-text-title)] transition-colors hover:text-[var(--theme-brand)]"
+                  className="min-w-0 flex-1 font-serif text-sm sm:text-base font-extrabold leading-snug text-[var(--theme-text-title)] transition-colors hover:text-[var(--theme-brand)]"
                 >
                   {post.category && (
-                    <span className="mr-1 inline-block font-semibold text-[var(--theme-brand)]">
+                    <span className="mr-1.5 inline-block font-black text-[var(--theme-brand)]">
                       {post.category} /
                     </span>
                   )}
@@ -91,18 +91,18 @@ export function NumberedHeadlines({
             ))}
           </ol>
         ) : (
-          <p className="px-4 py-6 text-center text-xs text-[var(--theme-text-body)]" role="status">
+          <p className="px-4 py-6 text-center text-sm font-semibold text-[var(--theme-text-body)]" role="status">
             এই তালিকায় এখনো কোনো সংবাদ নেই।
           </p>
         )}
 
-        <div className="p-2 border-t border-[var(--theme-card-border)]">
+        <div className="p-2.5 border-t border-[var(--theme-card-border)]">
           <Link
             href="/news"
-            className="flex w-full items-center justify-center gap-1 rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] py-2 text-xs font-bold text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] transition"
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] py-2.5 text-sm font-extrabold text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] transition"
           >
             <span>{activeTab === "latest" ? "সর্বশেষ সব খবর" : "জনপ্রিয় সব খবর"}</span>
-            <ChevronRight className="size-3.5 text-[var(--theme-brand)]" />
+            <ChevronRight className="size-4 text-[var(--theme-brand)]" />
           </Link>
         </div>
       </div>
@@ -168,17 +168,17 @@ export function DepartmentQuickFilter({
     : campusPosts.slice(0, 4)
 
   const selectClass =
-    "w-full rounded-lg border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-2.5 py-2 text-xs font-semibold text-[var(--theme-input-text,var(--theme-text-title))] outline-none focus:border-[var(--theme-brand)]"
-  const optionClass = "bg-[var(--theme-bg-solid)] text-[var(--theme-text-title)]"
+    "w-full rounded-lg border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-2.5 text-xs sm:text-sm font-bold text-[var(--theme-input-text,var(--theme-text-title))] outline-none focus:border-[var(--theme-brand)]"
+  const optionClass = "bg-[var(--theme-bg-solid)] text-[var(--theme-text-title)] font-medium"
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3.5">
       <form
         onSubmit={(event) => {
           event.preventDefault()
           setHasSearched(true)
         }}
-        className="glass-card rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3 shadow-2xs"
+        className="glass-card rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 shadow-2xs"
       >
         <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4">
           <label className="min-w-0">
@@ -253,9 +253,9 @@ export function DepartmentQuickFilter({
           <button
             type="submit"
             style={{ color: "var(--theme-brand-contrast, #ffffff)" }}
-            className="col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[var(--theme-brand)] px-3 py-2 text-xs font-bold shadow-2xs transition hover:bg-[var(--theme-brand-dark)] active:scale-95 lg:col-span-1"
+            className="col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[var(--theme-brand)] px-4 py-2.5 text-sm font-extrabold shadow-2xs transition hover:bg-[var(--theme-brand-dark)] active:scale-95 lg:col-span-1"
           >
-            <Search className="size-3.5" aria-hidden="true" />
+            <Search className="size-4" aria-hidden="true" />
             <span>সার্চ</span>
           </button>
         </div>
@@ -284,11 +284,11 @@ export function DepartmentQuickFilter({
                   </span>
                 )}
               </span>
-              <span className="block p-2 sm:p-2.5">
-                <span className="line-clamp-2 block font-serif text-xs font-bold leading-snug text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+              <span className="block p-2.5 sm:p-3">
+                <span className="line-clamp-2 block font-serif text-sm font-extrabold leading-snug text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {post.title}
                 </span>
-                <span className="mt-1 block text-[10px] font-semibold text-[var(--theme-brand)]">
+                <span className="mt-1.5 block text-xs font-bold text-[var(--theme-brand)]">
                   {post.category || "ক্যাম্পাস"}
                 </span>
               </span>
@@ -327,21 +327,21 @@ export function StoryMediaTabs({
       className="border-b border-[var(--theme-card-border)] bg-transparent py-4 sm:py-6"
     >
       <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-        <div className="mb-3 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2">
-          <div className="flex items-center gap-4" role="tablist">
+        <div className="mb-3.5 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2.5">
+          <div className="flex items-center gap-5" role="tablist">
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "video"}
               disabled={!hasVideos}
               onClick={() => setActiveTab("video")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 pb-1 text-sm font-bold transition border-b-2 disabled:opacity-40 ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 pb-1 text-base font-black transition border-b-2 disabled:opacity-40 ${
                 activeTab === "video"
                   ? "border-[var(--theme-brand)] text-[var(--theme-brand)]"
                   : "border-transparent text-[var(--theme-text-body)] hover:text-[var(--theme-brand)]"
               }`}
             >
-              <Camera className="size-4" aria-hidden="true" />
+              <Camera className="size-4.5" aria-hidden="true" />
               <span>ভিডিও স্টোরি</span>
             </button>
             <button
@@ -350,22 +350,22 @@ export function StoryMediaTabs({
               aria-selected={activeTab === "photo"}
               disabled={!hasPhotos}
               onClick={() => setActiveTab("photo")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 pb-1 text-sm font-bold transition border-b-2 disabled:opacity-40 ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 pb-1 text-base font-black transition border-b-2 disabled:opacity-40 ${
                 activeTab === "photo"
                   ? "border-[var(--theme-brand)] text-[var(--theme-brand)]"
                   : "border-transparent text-[var(--theme-text-body)] hover:text-[var(--theme-brand)]"
               }`}
             >
-              <Images className="size-4" aria-hidden="true" />
+              <Images className="size-4.5" aria-hidden="true" />
               <span>ফটো স্টোরি</span>
             </button>
           </div>
           <Link
             href={activeTab === "video" ? "/reels" : "/stories"}
-            className="text-xs font-bold text-[var(--theme-brand)] hover:underline flex items-center gap-0.5"
+            className="text-xs sm:text-sm font-bold text-[var(--theme-brand)] hover:underline flex items-center gap-0.5"
           >
             <span>সব দেখুন</span>
-            <ChevronRight className="size-3.5" />
+            <ChevronRight className="size-4" />
           </Link>
         </div>
 
