@@ -79,11 +79,11 @@ function KalbelaTwoColCard({ post }: { post: Post }) {
           fit="cover"
         />
       </div>
-      <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between">
-        <h3 className="line-clamp-2 font-serif text-xs sm:text-sm font-bold leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
+      <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between">
+        <h3 className="line-clamp-2 font-serif text-sm sm:text-base font-extrabold leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
           {post.title}
         </h3>
-        <span className="mt-1.5 text-[10px] font-semibold text-[var(--theme-brand)] truncate">
+        <span className="mt-2 text-xs font-bold text-[var(--theme-brand)] truncate">
           {post.category || "ক্যাম্পাস"} · {formatBanglaDate(post.created_at)}
         </span>
       </div>
@@ -95,9 +95,9 @@ function KalbelaHorizontalRow({ post }: { post: Post }) {
   return (
     <Link
       href={`/post/${post.id}`}
-      className="group min-w-0 flex items-center gap-3 border-b border-[var(--theme-card-border)] py-2.5 last:border-b-0 hover:bg-[var(--theme-brand-soft)] rounded-lg px-2 transition-colors"
+      className="group min-w-0 flex items-center gap-3 border-b border-[var(--theme-card-border)] py-3 last:border-b-0 hover:bg-[var(--theme-brand-soft)] rounded-lg px-2.5 transition-colors"
     >
-      <div className="aspect-[16/10] w-24 sm:w-28 shrink-0 overflow-hidden rounded-lg bg-slate-900/10">
+      <div className="aspect-[16/10] w-28 sm:w-32 shrink-0 overflow-hidden rounded-lg bg-slate-900/10">
         <KalbelaPostImage
           src={post.image_url}
           alt={post.title}
@@ -106,11 +106,11 @@ function KalbelaHorizontalRow({ post }: { post: Post }) {
         />
       </div>
       <div className="min-w-0 flex-1">
-        <h4 className="line-clamp-2 font-serif text-xs sm:text-sm font-bold text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors leading-snug">
+        <h4 className="line-clamp-2 font-serif text-sm sm:text-base font-extrabold text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors leading-snug">
           {post.title}
         </h4>
-        <span className="mt-1 flex items-center gap-1 text-[10px] text-[var(--theme-text-muted,var(--theme-text-body))] font-medium truncate">
-          <Clock3 className="size-3 text-[var(--theme-brand)] shrink-0" />
+        <span className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--theme-text-muted,var(--theme-text-body))] font-bold truncate">
+          <Clock3 className="size-3.5 text-[var(--theme-brand)] shrink-0" />
           <span>{post.category || "সংবাদ"} · {formatBanglaDate(post.created_at)}</span>
         </span>
       </div>
@@ -128,19 +128,19 @@ function CategoryBlock({
   return (
     <section className="border-b border-[var(--theme-card-border)] py-5 sm:py-7 bg-transparent" aria-label={`${category} সংবাদ`}>
       <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-        <div className="mb-3 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2">
+        <div className="mb-3.5 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2.5">
           <div className="flex items-center gap-2">
-            <span className="w-1 h-4 rounded-full bg-[var(--theme-brand)]" />
-            <h2 className="font-serif text-base sm:text-lg font-bold text-[var(--theme-text-title)]">
+            <span className="w-1.5 h-5 rounded-full bg-[var(--theme-brand)]" />
+            <h2 className="font-serif text-lg sm:text-xl font-black text-[var(--theme-text-title)]">
               {category}
             </h2>
           </div>
           <Link
             href={`/category/${encodeURIComponent(category)}`}
             aria-label={`${category} বিভাগের সব সংবাদ`}
-            className="flex size-7 items-center justify-center rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] hover:bg-[var(--theme-brand)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,#ffffff)] transition"
+            className="flex size-7.5 items-center justify-center rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] hover:bg-[var(--theme-brand)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,#ffffff)] transition"
           >
-            <ChevronRight className="size-3.5" />
+            <ChevronRight className="size-4" />
           </Link>
         </div>
 
@@ -220,10 +220,10 @@ export function KalbelaHomeSections({
 
   return (
     <div className="bg-transparent text-[var(--theme-text-body)] overflow-x-hidden">
-      {/* ১. টপ নিউজ সেকশন */}
+      {/* ১. টপ প্রধান সংবাদ সেকশন */}
       {isSectionVisible(sections, "general_news") && leadPost && (
         <section id="general-news" className="border-b border-[var(--theme-card-border)] py-3 sm:py-6 bg-transparent">
-          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 space-y-3">
+          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 space-y-3.5">
             
             <Link
               href={`/post/${leadPost.id}`}
@@ -237,28 +237,28 @@ export function KalbelaHomeSections({
                   fit="cover"
                 />
               </div>
-              <div className="p-3 sm:p-4">
+              <div className="p-3.5 sm:p-5">
                 <span
                   style={{ color: "var(--theme-brand-contrast, #ffffff)" }}
-                  className="inline-block rounded bg-[var(--theme-brand)] px-2.5 py-0.5 text-[10px] font-bold mb-1.5"
+                  className="inline-block rounded-md bg-[var(--theme-brand)] px-3 py-1 text-xs font-black mb-2 shadow-xs"
                 >
                   {leadPost.category || "প্রধান সংবাদ"}
                 </span>
-                <h2 className="font-serif text-lg sm:text-2xl md:text-3xl font-bold leading-tight text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+                <h2 className="font-serif text-xl sm:text-3xl md:text-4xl font-black leading-tight text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {leadPost.title}
                 </h2>
                 {postExcerpt(leadPost) && (
-                  <p className="mt-1.5 line-clamp-2 text-xs sm:text-sm leading-relaxed text-[var(--theme-text-body)] opacity-90">
+                  <p className="mt-2 line-clamp-3 text-sm sm:text-base font-medium leading-relaxed text-[var(--theme-text-body)] opacity-95">
                     {postExcerpt(leadPost)}
                   </p>
                 )}
-                <div className="mt-2.5 flex items-center gap-4 text-[11px] text-[var(--theme-text-muted,var(--theme-text-body))] border-t border-[var(--theme-card-border)] pt-2">
-                  <span className="inline-flex items-center gap-1">
-                    <Clock3 className="size-3 text-[var(--theme-brand)]" />
+                <div className="mt-3 flex flex-wrap items-center gap-4 sm:gap-6 text-xs sm:text-sm font-bold text-[var(--theme-text-muted,var(--theme-text-body))] border-t border-[var(--theme-card-border)] pt-2.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock3 className="size-3.5 text-[var(--theme-brand)]" />
                     <time dateTime={leadPost.created_at}>{formatBanglaDateTime(leadPost.created_at)}</time>
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Newspaper className="size-3 text-[var(--theme-brand)]" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <Newspaper className="size-3.5 text-[var(--theme-brand)]" />
                     <span>{leadPost.author?.trim() || "মাভাবিপ্রবি প্রতিনিধি"}</span>
                   </span>
                 </div>
@@ -276,7 +276,7 @@ export function KalbelaHomeSections({
             )}
 
             {midBannerPost && (
-              <div className="space-y-2.5 pt-1">
+              <div className="space-y-3 pt-1">
                 <Link
                   href={`/post/${midBannerPost.id}`}
                   className="group block overflow-hidden rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs transition hover:border-[var(--theme-brand)]"
@@ -289,8 +289,8 @@ export function KalbelaHomeSections({
                       fit="cover"
                     />
                   </div>
-                  <div className="p-2.5 sm:p-3">
-                    <h3 className="font-serif text-sm sm:text-lg font-bold text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
+                  <div className="p-3 sm:p-3.5">
+                    <h3 className="font-serif text-base sm:text-xl font-black leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
                       {midBannerPost.title}
                     </h3>
                   </div>
@@ -319,16 +319,16 @@ export function KalbelaHomeSections({
       {isSectionVisible(sections, "departments") && (
         <section className="border-b border-[var(--theme-card-border)] py-5 sm:py-7 bg-transparent" aria-labelledby="department-quick-filter-title">
           <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-            <div className="mb-3 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2">
+            <div className="mb-3.5 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2.5">
               <div className="flex items-center gap-2">
-                <Building2 className="size-4.5 text-[var(--theme-brand)]" aria-hidden="true" />
-                <h2 id="department-quick-filter-title" className="font-serif text-base sm:text-lg font-bold text-[var(--theme-text-title)]">
+                <Building2 className="size-5 text-[var(--theme-brand)]" aria-hidden="true" />
+                <h2 id="department-quick-filter-title" className="font-serif text-base sm:text-xl font-black text-[var(--theme-text-title)]">
                   ক্যাম্পাস অনুষদ ও বিভাগসমূহ
                 </h2>
               </div>
-              <Link href="/administration" className="text-xs font-bold text-[var(--theme-brand)] hover:underline flex items-center gap-1">
+              <Link href="/administration" className="text-xs sm:text-sm font-bold text-[var(--theme-brand)] hover:underline flex items-center gap-1">
                 <span>প্রশাসন দেখুন</span>
-                <ChevronRight className="size-3.5" />
+                <ChevronRight className="size-4" />
               </Link>
             </div>
             <DepartmentQuickFilter faculties={faculties} posts={latestPosts} />
