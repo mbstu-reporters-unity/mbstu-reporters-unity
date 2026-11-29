@@ -31,7 +31,7 @@ export function NumberedHeadlines({
       className="mx-auto max-w-7xl px-3 py-3 sm:px-6 sm:py-5 lg:px-8"
       aria-labelledby="numbered-headlines-title"
     >
-      <div className="glass-card overflow-hidden rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs">
+      <div className="glass-card overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs">
         <div
           id="numbered-headlines-title"
           className="flex items-center gap-6 border-b border-[var(--theme-card-border)] px-4 pt-3 sm:px-5"
@@ -78,7 +78,7 @@ export function NumberedHeadlines({
                 </span>
                 <Link
                   href={`/post/${post.id}`}
-                  className="min-w-0 flex-1 font-serif text-sm sm:text-base font-extrabold leading-snug text-[var(--theme-text-title)] transition-colors hover:text-[var(--theme-brand)]"
+                  className="min-w-0 flex-1 font-sans text-sm sm:text-base font-extrabold leading-snug text-[var(--theme-text-title)] transition-colors hover:text-[var(--theme-brand)]"
                 >
                   {post.category && (
                     <span className="mr-1.5 inline-block font-black text-[var(--theme-brand)]">
@@ -99,7 +99,7 @@ export function NumberedHeadlines({
         <div className="p-2.5 border-t border-[var(--theme-card-border)]">
           <Link
             href="/news"
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] py-2.5 text-sm font-extrabold text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] transition"
+            className="flex w-full items-center justify-center gap-1.5 rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] py-2.5 text-sm font-extrabold text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] transition"
           >
             <span>{activeTab === "latest" ? "সর্বশেষ সব খবর" : "জনপ্রিয় সব খবর"}</span>
             <ChevronRight className="size-4 text-[var(--theme-brand)]" />
@@ -168,7 +168,7 @@ export function DepartmentQuickFilter({
     : campusPosts.slice(0, 4)
 
   const selectClass =
-    "w-full rounded-lg border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-2.5 text-xs sm:text-sm font-bold text-[var(--theme-input-text,var(--theme-text-title))] outline-none focus:border-[var(--theme-brand)]"
+    "w-full rounded-none border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-2.5 text-xs sm:text-sm font-bold text-[var(--theme-input-text,var(--theme-text-title))] outline-none focus:border-[var(--theme-brand)]"
   const optionClass = "bg-[var(--theme-bg-solid)] text-[var(--theme-text-title)] font-medium"
 
   return (
@@ -178,7 +178,7 @@ export function DepartmentQuickFilter({
           event.preventDefault()
           setHasSearched(true)
         }}
-        className="glass-card rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 shadow-2xs"
+        className="glass-card rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 shadow-2xs"
       >
         <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4">
           <label className="min-w-0">
@@ -253,7 +253,7 @@ export function DepartmentQuickFilter({
           <button
             type="submit"
             style={{ color: "var(--theme-brand-contrast, #ffffff)" }}
-            className="col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[var(--theme-brand)] px-4 py-2.5 text-sm font-extrabold shadow-2xs transition hover:bg-[var(--theme-brand-dark)] active:scale-95 lg:col-span-1"
+            className="col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-none bg-[var(--theme-brand)] px-4 py-2.5 text-sm font-extrabold shadow-2xs transition hover:bg-[var(--theme-brand-dark)] active:scale-95 lg:col-span-1"
           >
             <Search className="size-4" aria-hidden="true" />
             <span>সার্চ</span>
@@ -267,7 +267,7 @@ export function DepartmentQuickFilter({
             <Link
               key={post.id}
               href={`/post/${post.id}`}
-              className="glass-card group min-w-0 overflow-hidden rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs transition hover:border-[var(--theme-brand)]"
+              className="glass-card group min-w-0 overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs transition hover:border-[var(--theme-brand)]"
             >
               <span className="block aspect-[16/10] overflow-hidden bg-slate-900/10">
                 {post.image_url ? (
@@ -284,11 +284,11 @@ export function DepartmentQuickFilter({
                   </span>
                 )}
               </span>
-              <span className="block p-2.5 sm:p-3">
-                <span className="line-clamp-2 block font-serif text-sm font-extrabold leading-snug text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+              <span className="block px-2 py-2.5 sm:p-3">
+                <span className="line-clamp-3 block font-sans text-[15px] sm:text-base font-extrabold tracking-tight leading-[1.35] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {post.title}
                 </span>
-                <span className="mt-1.5 block text-xs font-bold text-[var(--theme-brand)]">
+                <span className="mt-1.5 block text-xs font-bold leading-snug text-[var(--theme-brand)]">
                   {post.category || "ক্যাম্পাস"}
                 </span>
               </span>
