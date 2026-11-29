@@ -38,11 +38,11 @@ export function KalbelaPostImage({
 
   if (caption || credit) {
     return (
-      <figure className={`overflow-hidden bg-[var(--theme-card-bg)] ${className}`}>
-        <span className="relative block size-full overflow-hidden">
+      <figure className="w-full overflow-hidden bg-[var(--theme-card-bg)]">
+        <span className={`relative block overflow-hidden ${className}`}>
           {image}
         </span>
-        <figcaption className="pt-1.5 text-xs text-slate-500 font-normal">
+        <figcaption className="border-b border-[var(--theme-card-border)] px-3 py-2 text-center text-xs sm:text-sm font-medium text-[var(--theme-text-muted)]">
           {caption || alt || "ছবি : সংগৃহীত"}
           {credit ? ` · ${credit}` : ""}
         </figcaption>
