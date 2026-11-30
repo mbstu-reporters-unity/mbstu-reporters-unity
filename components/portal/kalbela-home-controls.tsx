@@ -28,7 +28,7 @@ export function NumberedHeadlines({
 
   return (
     <section
-      className="mx-auto max-w-7xl px-3 py-3 sm:px-6 sm:py-5 lg:px-8"
+      className="mx-auto max-w-7xl px-2 py-3 sm:px-6 sm:py-5 lg:px-8"
       aria-labelledby="numbered-headlines-title"
     >
       <div className="glass-card overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs">
@@ -78,7 +78,7 @@ export function NumberedHeadlines({
                 </span>
                 <Link
                   href={`/post/${post.id}`}
-                  className="line-clamp-2 min-w-0 flex-1 font-sans text-sm sm:text-base font-extrabold leading-snug text-[var(--theme-text-title)] transition-colors hover:text-[var(--theme-brand)]"
+                  className="min-w-0 flex-1 font-sans text-sm sm:text-base font-extrabold leading-snug text-[var(--theme-text-title)] transition-colors hover:text-[var(--theme-brand)]"
                 >
                   {post.category && (
                     <span className="mr-1.5 inline-block font-black text-[var(--theme-brand)]">
@@ -262,14 +262,14 @@ export function DepartmentQuickFilter({
       </form>
 
       {searchablePosts.length > 0 && (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:gap-4 lg:grid-cols-4">
           {searchablePosts.map((post) => (
             <Link
               key={post.id}
               href={`/post/${post.id}`}
               className="group min-w-0 overflow-hidden bg-transparent transition"
             >
-              <span className="block aspect-[16/10] overflow-hidden rounded-[3px] bg-slate-900/10">
+              <span className="block aspect-[4/3] overflow-hidden rounded-[3px] bg-slate-900/10">
                 {post.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -285,7 +285,7 @@ export function DepartmentQuickFilter({
                 )}
               </span>
               <span className="block pt-2 pb-1">
-                <span className="line-clamp-2 block font-sans text-[17px] sm:text-[18.5px] font-extrabold tracking-normal leading-[1.4] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+                <span className="line-clamp-2 block font-sans text-[16.5px] sm:text-[18px] font-black tracking-normal leading-[1.4] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {post.title}
                 </span>
               </span>
@@ -323,7 +323,7 @@ export function StoryMediaTabs({
       id="video-photo-stories"
       className="border-b border-[var(--theme-card-border)] bg-transparent py-4 sm:py-6"
     >
-      <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-2 sm:px-6 lg:px-8">
         <div className="mb-3.5 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2.5">
           <div className="flex items-center gap-5" role="tablist">
             <button
