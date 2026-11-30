@@ -78,7 +78,7 @@ export function NumberedHeadlines({
                 </span>
                 <Link
                   href={`/post/${post.id}`}
-                  className="min-w-0 flex-1 font-sans text-sm sm:text-base font-extrabold leading-snug text-[var(--theme-text-title)] transition-colors hover:text-[var(--theme-brand)]"
+                  className="line-clamp-2 min-w-0 flex-1 font-sans text-sm sm:text-base font-extrabold leading-snug text-[var(--theme-text-title)] transition-colors hover:text-[var(--theme-brand)]"
                 >
                   {post.category && (
                     <span className="mr-1.5 inline-block font-black text-[var(--theme-brand)]">
@@ -285,7 +285,7 @@ export function DepartmentQuickFilter({
                 )}
               </span>
               <span className="block pt-2 pb-1">
-                <span className="line-clamp-3 block font-sans text-[15.5px] sm:text-[17px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+                <span className="line-clamp-2 block font-sans text-[17px] sm:text-[18.5px] font-extrabold tracking-normal leading-[1.4] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {post.title}
                 </span>
               </span>
