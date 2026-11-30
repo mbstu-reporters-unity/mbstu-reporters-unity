@@ -288,9 +288,6 @@ export function DepartmentQuickFilter({
                 <span className="line-clamp-3 block font-sans text-[15px] sm:text-base font-extrabold tracking-tight leading-[1.35] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {post.title}
                 </span>
-                <span className="mt-1.5 block text-xs font-bold leading-snug text-[var(--theme-brand)]">
-                  {post.category || "ক্যাম্পাস"}
-                </span>
               </span>
             </Link>
           ))}
