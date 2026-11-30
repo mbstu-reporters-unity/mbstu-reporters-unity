@@ -5,7 +5,6 @@ import { notFound } from 'next/navigation'
 import {
   ChevronRight,
   ExternalLink,
-  PenLine,
   Tag,
   User,
   MessageCircle,
@@ -41,7 +40,7 @@ function formatBanglaDateTime(val?: string | null): string {
       timeZone: 'Asia/Dhaka',
     })
     const timeParts = new Intl.DateTimeFormat('bn-BD', {
-      hour: 'numeric',
+      hour: '2-digit',
       minute: '2-digit',
       hour12: true,
       timeZone: 'Asia/Dhaka',
@@ -219,34 +218,41 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
 
           {/* শিরোনাম ও উপশিরোনাম */}
           <header className="space-y-3">
-            <h1 className="font-serif text-[21px] sm:text-2xl md:text-3xl lg:text-4xl font-black leading-[1.32] text-[var(--theme-text-title)] tracking-tight break-words">
+            <h1 className="font-serif text-[26px] sm:text-3xl md:text-4xl lg:text-[44px] font-black leading-[1.3] text-[var(--theme-text-title)] tracking-tight break-words">
               {post.title}
             </h1>
             {subheading && (
-              <p className="font-sans not-italic text-[15px] sm:text-[17px] font-normal leading-[1.7] text-[var(--theme-text-body)] opacity-95 text-left break-words">
+              <p className="font-sans not-italic text-[15px] sm:text-[17px] font-normal leading-[1.75] text-[var(--theme-text-body)] opacity-95 text-justify break-words">
                 {subheading}
               </p>
             )}
 
-            {/* মেটা সারি */}
-            <div className="space-y-1.5 border-t border-[var(--theme-card-border)] pt-2.5 text-xs sm:text-sm text-[var(--theme-text-muted)]">
-              <div className="flex items-center gap-1.5 font-bold text-[var(--theme-text-muted)]">
-                <User className="size-3.5 opacity-80" aria-hidden="true" />
-                <span>{author}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-[var(--theme-text-muted)]">
-                <span>প্রকাশ : {formatBanglaDateTime(post.created_at)}</span>
-                {updatedAt && (
-                  <>
-                    <span>|</span>
-                    <span>আপডেট : {formatBanglaDateTime(updatedAt)}</span>
-                  </>
-                )}
-                <span>|</span>
-                <span className="inline-flex items-center gap-1">
-                  <PenLine className="size-3 opacity-80" aria-hidden="true" />
-                  অনলাইন সংস্করণ
+            {/* মেটা সারি (ছবি ২-এর মতো) */}
+            <div className="space-y-2 border-t border-[var(--theme-card-border)] pt-3 text-xs sm:text-sm text-[var(--theme-text-muted)]">
+              {author && (
+                <div className="flex items-center gap-1.5 font-bold text-[var(--theme-text-title)]">
+                  <User className="size-3.5 opacity-80" aria-hidden="true" />
+                  <span>{author}</span>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13.5px] font-semibold text-[var(--theme-text-title)]">
+                {/* ছবি ২-এর ত্রিভুজাকার আইকন */}
+                <svg
+                  className="size-4 shrink-0 text-slate-800 dark:text-slate-200"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M4 6h16l-8 5zM4 18h16l-8-5z" />
+                </svg>
+                <span>
+                  প্রকাশ : {formatBanglaDateTime(post.created_at)} | অনলাইন সংস্করণ
                 </span>
+                {updatedAt && (
+                  <span className="text-[var(--theme-text-muted)]">
+                    | আপডেট : {formatBanglaDateTime(updatedAt)}
+                  </span>
+                )}
               </div>
             </div>
           </header>
@@ -295,14 +301,14 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {/* ছবির নিচের বিজ্ঞাপন */}
               <AdSlot slot="post_top" prefetchedAds={adBanners} />
 
-              {/* ২. সংবাদের বডি টেক্সট */}
+              {/* ২. সংবাদের বডি টেক্সট (Image 1-এর মতো স্বাভাবিক ফন্ট ও সুষম জাস্টিফাই) */}
               {bodyParagraphs.length > 0 && (
                 <div className="space-y-4">
                   {bodyParagraphs.map((paragraph, index) => (
                     <div key={`paragraph-${index}`}>
                       <FormattedText
                         text={paragraph}
-                        className="article-body-content font-normal text-[var(--theme-text-body)] leading-[1.85]"
+                        className="article-body-content text-[var(--theme-text-body)] leading-[1.85]"
                       />
 
                       {/* প্যারাগ্রাফের মাঝে 'আরও পড়ুন' এবং বিজ্ঞাপন */}
