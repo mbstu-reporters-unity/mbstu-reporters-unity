@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { Camera, Images, Search, ChevronRight } from "lucide-react"
 import { FbReelsSection } from "./fb-reels-section"
@@ -14,7 +14,7 @@ import { CAT_CAMPUS, type Post } from "@/lib/sb"
 const bn = (value: number) => value.toLocaleString("bn-BD")
 
 /* ========================================================
-   ১. নাম্বারিং হেডলাইন তালিকা (সর্বশেষ ও জনপ্রিয় - ১ থেকে ২০)
+   ১. নাম্বারিং হেডলাইন তালিকা (সর্বোচ্চ ৬টি দৃশ্যমান, বাকিগুলো নিচে স্ক্রলযোগ্য)
    ======================================================== */
 export function NumberedHeadlines({
   latestPosts,
@@ -24,7 +24,45 @@ export function NumberedHeadlines({
   popularPosts: Post[]
 }) {
   const [activeTab, setActiveTab] = useState<"latest" | "popular">("latest")
+  const [listMaxHeight, setListMaxHeight] = useState<number | null>(null)
+  const listRef = useRef<HTMLOListElement>(null)
   const posts = (activeTab === "latest" ? latestPosts : popularPosts).slice(0, 20)
+
+  useEffect(() => {
+    const el = listRef.current
+    if (!el) return
+
+    const updateHeight = () => {
+      if (posts.length <= 6) {
+        setListMaxHeight(null)
+        return
+      }
+      const sixth = el.children[5] as HTMLElement | undefined
+      if (sixth) {
+        setListMaxHeight(sixth.offsetTop + sixth.offsetHeight)
+      }
+    }
+
+    updateHeight()
+
+    let observer: ResizeObserver | null = null
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(updateHeight)
+      observer.observe(el)
+    }
+    window.addEventListener("resize", updateHeight)
+
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener("resize", updateHeight)
+    }
+  }, [posts, activeTab])
+
+  useEffect(() => {
+    if (listRef.current) {
+      listRef.current.scrollTop = 0
+    }
+  }, [activeTab])
 
   return (
     <section
@@ -67,7 +105,15 @@ export function NumberedHeadlines({
         </div>
 
         {posts.length > 0 ? (
-          <ol className="divide-y divide-[var(--theme-card-border)] px-1.5 sm:px-3">
+          <ol
+            ref={listRef}
+            style={posts.length > 6 && listMaxHeight ? { maxHeight: `${listMaxHeight}px` } : undefined}
+            className={`relative divide-y divide-[var(--theme-card-border)] px-1.5 sm:px-3 ${
+              posts.length > 6
+                ? "max-h-[430px] sm:max-h-[460px] overflow-y-auto scroll-smooth"
+                : ""
+            }`}
+          >
             {posts.map((post, index) => (
               <li
                 key={post.id}
@@ -96,7 +142,7 @@ export function NumberedHeadlines({
           </p>
         )}
 
-        <div className="p-2.5 border-t border-[var(--theme-card-border)]">
+        <div className="relative z-10 p-2.5 border-t border-[var(--theme-card-border)] bg-[var(--theme-card-bg)]">
           <Link
             href="/news"
             className="flex w-full items-center justify-center gap-1.5 rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] py-2.5 text-sm font-extrabold text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] transition"
