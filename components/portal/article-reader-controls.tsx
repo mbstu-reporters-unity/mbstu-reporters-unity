@@ -23,7 +23,7 @@ export function ArticleReaderControls({
   canonicalUrl: string
   children: ReactNode
 }) {
-  const [fontSize, setFontSize] = useState(19)
+  const [fontSize, setFontSize] = useState(17)
   const [copyStatus, setCopyStatus] = useState("")
   const [shareUrl, setShareUrl] = useState(canonicalUrl)
   const encodedUrl = encodeURIComponent(shareUrl)
@@ -130,8 +130,8 @@ export function ArticleReaderControls({
           <div className="flex shrink-0 items-center gap-1" aria-label="লেখার আকার">
             <button
               type="button"
-              onClick={() => setFontSize((size) => Math.max(17, size - 1))}
-              disabled={fontSize <= 17}
+              onClick={() => setFontSize((size) => Math.max(15, size - 1))}
+              disabled={fontSize <= 15}
               className="inline-flex h-7.5 sm:h-8 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2 sm:px-2.5 text-xs sm:text-sm font-black text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
               aria-label="লেখা ছোট করুন"
             >
@@ -139,8 +139,8 @@ export function ArticleReaderControls({
             </button>
             <button
               type="button"
-              onClick={() => setFontSize((size) => Math.min(26, size + 1))}
-              disabled={fontSize >= 26}
+              onClick={() => setFontSize((size) => Math.min(24, size + 1))}
+              disabled={fontSize >= 24}
               className="inline-flex h-7.5 sm:h-8 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2 sm:px-2.5 text-xs sm:text-sm font-black text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
               aria-label="লেখা বড় করুন"
             >
