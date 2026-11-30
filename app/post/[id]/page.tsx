@@ -335,7 +335,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                               />
                               <span className="min-w-0">
                                 <span className="block text-xs font-black text-[#c8102e]">আরও পড়ুন</span>
-                                <span className="line-clamp-3 block font-sans text-[15px] sm:text-base font-extrabold tracking-tight leading-[1.35] text-[var(--theme-text-title)]">
+                                <span className="line-clamp-3 block font-sans text-[13.5px] sm:text-[15px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)]">
                                   {inlineRelated.title}
                                 </span>
                               </span>
@@ -418,12 +418,12 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 এই বিভাগের সব খবর →
               </Link>
             </div>
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4 sm:grid-cols-3">
               {remainingRelated.map((related) => (
                 <Link
                   key={related.id}
                   href={`/post/${related.id}`}
-                  className="glass-card group overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] transition hover:border-[#c8102e]"
+                  className="group overflow-hidden bg-transparent transition"
                 >
                   <KalbelaPostImage
                     src={related.image_url}
@@ -431,8 +431,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     className="aspect-[16/10] w-full"
                     fit="cover"
                   />
-                  <span className="block px-2 py-2.5 sm:p-3">
-                    <span className="line-clamp-3 block font-sans text-[15px] sm:text-base font-extrabold tracking-tight leading-[1.35] text-[var(--theme-text-title)] group-hover:text-[#c8102e]">
+                  <span className="block pt-2 pb-1">
+                    <span className="line-clamp-3 block font-sans text-[13.5px] sm:text-[15px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] group-hover:text-[#c8102e]">
                       {related.title}
                     </span>
                   </span>
