@@ -269,13 +269,13 @@ export function DepartmentQuickFilter({
               href={`/post/${post.id}`}
               className="group min-w-0 overflow-hidden bg-transparent transition"
             >
-              <span className="block aspect-[4/3] overflow-hidden rounded-[3px] bg-slate-900/10">
+              <span className="block aspect-[16/15] w-[80%] mx-auto overflow-hidden rounded-[3px] bg-slate-900/10">
                 {post.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={post.image_url}
                     alt={post.title}
-                    className="size-full object-cover transition-transform duration-300 group-hover:scale-102"
+                    className="size-full object-fill transition-transform duration-300 group-hover:scale-102"
                     loading="lazy"
                   />
                 ) : (
