@@ -2,7 +2,6 @@ import Link from "next/link"
 import {
   Building2,
   Clock3,
-  Newspaper,
   ChevronRight,
 } from "lucide-react"
 import { AdSlot } from "@/components/portal/ad-slot"
@@ -51,25 +50,11 @@ function formatBanglaDate(value: string): string {
   })
 }
 
-function formatBanglaDateTime(value: string): string {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ""
-  return date.toLocaleString("bn-BD", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Dhaka",
-  })
-}
-
 function KalbelaTwoColCard({ post }: { post: Post }) {
   return (
     <Link
       href={`/post/${post.id}`}
-      className="group min-w-0 flex flex-col justify-between overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs transition hover:border-[var(--theme-brand)]"
+      className="group min-w-0 flex flex-col overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs transition hover:border-[var(--theme-brand)]"
     >
       <div className="aspect-[16/10] w-full overflow-hidden bg-slate-900/10">
         <KalbelaPostImage
@@ -79,13 +64,10 @@ function KalbelaTwoColCard({ post }: { post: Post }) {
           fit="cover"
         />
       </div>
-      <div className="px-2 py-2.5 sm:p-3 flex-1 flex flex-col justify-between">
+      <div className="px-2 py-2.5 sm:p-3 flex-1">
         <h3 className="line-clamp-3 font-sans text-[15px] sm:text-base font-extrabold tracking-tight leading-[1.35] text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
           {post.title}
         </h3>
-        <span className="mt-1.5 text-xs font-bold leading-snug text-[var(--theme-brand)]">
-          {post.category || "ক্যাম্পাস"} · {formatBanglaDate(post.created_at)}
-        </span>
       </div>
     </Link>
   )
@@ -227,7 +209,7 @@ export function KalbelaHomeSections({
             
             <Link
               href={`/post/${leadPost.id}`}
-              className="group block overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs transition hover:border-[var(--theme-brand)]"
+              className="group -mx-3 sm:mx-0 block overflow-hidden rounded-none border border-x-0 sm:border-x border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs transition hover:border-[var(--theme-brand)]"
             >
               <div className="aspect-[16/9] max-h-[460px] w-full overflow-hidden bg-slate-900/10">
                 <KalbelaPostImage
@@ -252,16 +234,6 @@ export function KalbelaHomeSections({
                     {postExcerpt(leadPost)}
                   </p>
                 )}
-                <div className="mt-3 flex flex-wrap items-center gap-4 sm:gap-6 text-xs sm:text-sm font-bold text-[var(--theme-text-muted,var(--theme-text-body))] border-t border-[var(--theme-card-border)] pt-2.5">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock3 className="size-3.5 text-[var(--theme-brand)]" />
-                    <time dateTime={leadPost.created_at}>{formatBanglaDateTime(leadPost.created_at)}</time>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Newspaper className="size-3.5 text-[var(--theme-brand)]" />
-                    <span>{leadPost.author?.trim() || "মাভাবিপ্রবি প্রতিনিধি"}</span>
-                  </span>
-                </div>
               </div>
             </Link>
 
@@ -279,7 +251,7 @@ export function KalbelaHomeSections({
               <div className="space-y-3 pt-1">
                 <Link
                   href={`/post/${midBannerPost.id}`}
-                  className="group block overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs transition hover:border-[var(--theme-brand)]"
+                  className="group -mx-3 sm:mx-0 block overflow-hidden rounded-none border border-x-0 sm:border-x border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs transition hover:border-[var(--theme-brand)]"
                 >
                   <div className="aspect-[16/9] max-h-72 w-full overflow-hidden bg-slate-900/10">
                     <KalbelaPostImage
