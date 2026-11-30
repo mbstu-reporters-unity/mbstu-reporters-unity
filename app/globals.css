@@ -136,9 +136,15 @@
   h6 { font-size: 0.95rem; font-weight: 800; line-height: 1.5; }
 }
 
-body .font-normal,
-body .font-medium,
-body .font-semibold,
+body .font-normal {
+  font-weight: 400;
+}
+body .font-medium {
+  font-weight: 500;
+}
+body .font-semibold {
+  font-weight: 600;
+}
 body .font-bold {
   font-weight: 800;
 }
@@ -781,24 +787,36 @@ button, a, [role="button"] {
   touch-action: pan-y;
 }
 
+/* শব্দের মাঝে অপ্রয়োজনীয় বড় ফাঁকা জায়গা দূর করে স্বাভাবিক ও সুন্দর অ্যালাইনমেন্ট নিশ্চিতকরণ */
 .formatted-text,
 .formatted-text p,
 .formatted-text li,
 .article-justify {
-  text-align: justify;
-  text-align-last: start;
-  text-justify: inter-word;
+  text-align: left !important;
+  word-spacing: normal !important;
+  letter-spacing: normal !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
 }
 
 .article-reader-content {
   min-width: 0;
 }
 
+.article-body-content,
+.article-body-content p,
+.article-body-content span {
+  font-weight: 400 !important;
+}
+
 .article-body-content {
-  font-size: calc(var(--article-font-size, 19px) + 3px);
+  font-size: var(--article-font-size, 17px) !important;
   font-family: 'SolaimanLipi', ui-sans-serif, system-ui, sans-serif;
-  font-weight: 800;
-  line-height: 1.95;
+  font-weight: 400 !important;
+  line-height: 1.85 !important;
+  text-align: left !important;
+  word-spacing: normal !important;
+  letter-spacing: normal !important;
   transition: font-size 200ms ease;
 }
 
