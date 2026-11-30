@@ -6,7 +6,6 @@ import {
   ChevronRight,
   ExternalLink,
   Tag,
-  User,
   MessageCircle,
 } from 'lucide-react'
 import { ReactionBar } from '@/components/portal/reaction-bar'
@@ -33,12 +32,17 @@ function formatBanglaDateTime(val?: string | null): string {
   if (!val) return ''
   const d = new Date(val)
   if (!isNaN(d.getTime())) {
-    const date = d.toLocaleDateString('bn-BD', {
+    const dateParts = new Intl.DateTimeFormat('bn-BD', {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
       timeZone: 'Asia/Dhaka',
-    })
+    }).formatToParts(d)
+    const day = dateParts.find((part) => part.type === 'day')?.value || ''
+    const month = dateParts.find((part) => part.type === 'month')?.value || ''
+    const year = dateParts.find((part) => part.type === 'year')?.value || ''
+    const date = `${day} ${month} ${year}`.trim()
+
     const timeParts = new Intl.DateTimeFormat('bn-BD', {
       hour: '2-digit',
       minute: '2-digit',
@@ -222,37 +226,42 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {post.title}
             </h1>
             {subheading && (
-              <p className="font-sans not-italic text-[15px] sm:text-[17px] font-normal leading-[1.75] text-[var(--theme-text-body)] opacity-95 text-justify break-words">
+              <p className="font-sans not-italic text-[15px] sm:text-[17px] font-bold leading-[1.75] text-[var(--theme-text-body)] opacity-95 text-justify break-words">
                 {subheading}
               </p>
             )}
 
-            {/* মেটা সারি (ছবি ২-এর মতো) */}
-            <div className="space-y-2 border-t border-[var(--theme-card-border)] pt-3 text-xs sm:text-sm text-[var(--theme-text-muted)]">
+            {/* মেটা সারি (ছবির মতো রেগুলার টেক্সট ও আইকন) */}
+            <div
+              className="space-y-2 border-t border-[var(--theme-card-border)] pt-3 text-[13.5px] sm:text-sm font-normal text-[var(--theme-text-body)]"
+              style={{ fontWeight: 400, textShadow: 'none' }}
+            >
               {author && (
-                <div className="flex items-center gap-1.5 font-bold text-[var(--theme-text-title)]">
-                  <User className="size-3.5 opacity-80" aria-hidden="true" />
-                  <span>{author}</span>
+                <div className="flex items-center gap-2 font-normal">
+                  <svg
+                    className="size-4 shrink-0 text-[var(--theme-text-title)]"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z" />
+                  </svg>
+                  <span className="font-normal">{author}</span>
                 </div>
               )}
-              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13.5px] font-semibold text-[var(--theme-text-title)]">
-                {/* ছবি ২-এর ত্রিভুজাকার আইকন */}
+              <div className="flex items-start gap-2 font-normal">
                 <svg
-                  className="size-4 shrink-0 text-slate-800 dark:text-slate-200"
+                  className="mt-1 size-4 shrink-0 text-[var(--theme-text-title)]"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
                 >
-                  <path d="M4 6h16l-8 5zM4 18h16l-8-5z" />
+                  <path d="M12 3L21 10.5H3L12 3ZM3 13.5H21L12 21L3 13.5Z" />
                 </svg>
-                <span>
+                <span className="min-w-0 flex-1 font-normal leading-relaxed">
                   প্রকাশ : {formatBanglaDateTime(post.created_at)} | অনলাইন সংস্করণ
+                  {updatedAt ? ` | আপডেট : ${formatBanglaDateTime(updatedAt)}` : ''}
                 </span>
-                {updatedAt && (
-                  <span className="text-[var(--theme-text-muted)]">
-                    | আপডেট : {formatBanglaDateTime(updatedAt)}
-                  </span>
-                )}
               </div>
             </div>
           </header>
@@ -301,7 +310,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {/* ছবির নিচের বিজ্ঞাপন */}
               <AdSlot slot="post_top" prefetchedAds={adBanners} />
 
-              {/* ২. সংবাদের বডি টেক্সট (Image 1-এর মতো স্বাভাবিক ফন্ট ও সুষম জাস্টিফাই) */}
+              {/* ২. সংবাদের বডি টেক্সট */}
               {bodyParagraphs.length > 0 && (
                 <div className="space-y-4">
                   {bodyParagraphs.map((paragraph, index) => (
