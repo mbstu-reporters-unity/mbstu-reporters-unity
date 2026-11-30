@@ -406,7 +406,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
 
         {/* এ সম্পর্কিত আরও খবর */}
         {remainingRelated.length > 0 && (
-          <section aria-labelledby="related-posts-title" className="mx-auto mt-6 max-w-4xl px-3 sm:px-6">
+          <section aria-labelledby="related-posts-title" className="mx-auto mt-6 max-w-4xl px-2 sm:px-6">
             <div className="mb-3.5 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2">
               <h2 id="related-posts-title" className="font-serif text-lg sm:text-xl font-black text-[var(--theme-text-title)]">
                 এ সম্পর্কিত আরও খবর
@@ -418,7 +418,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 এই বিভাগের সব খবর →
               </Link>
             </div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:gap-4 sm:grid-cols-3">
               {remainingRelated.map((related) => (
                 <Link
                   key={related.id}
@@ -428,7 +428,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                   <KalbelaPostImage
                     src={related.image_url}
                     alt={related.title}
-                    className="aspect-[16/10] w-full rounded-[3px]"
+                    className="aspect-[4/3] w-full rounded-[3px]"
                     fit="cover"
                   />
                   <span className="block pt-2 pb-1">
