@@ -330,12 +330,12 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                               <KalbelaPostImage
                                 src={inlineRelated.image_url}
                                 alt={inlineRelated.title}
-                                className="h-16 w-24 shrink-0 rounded-none"
+                                className="h-16 w-24 shrink-0 rounded-[3px]"
                                 fit="cover"
                               />
                               <span className="min-w-0">
                                 <span className="block text-xs font-black text-[#c8102e]">আরও পড়ুন</span>
-                                <span className="line-clamp-3 block font-sans text-[13.5px] sm:text-[15px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)]">
+                                <span className="line-clamp-3 block font-sans text-[15.5px] sm:text-[17px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)]">
                                   {inlineRelated.title}
                                 </span>
                               </span>
@@ -428,11 +428,11 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                   <KalbelaPostImage
                     src={related.image_url}
                     alt={related.title}
-                    className="aspect-[16/10] w-full"
+                    className="aspect-[16/10] w-full rounded-[3px]"
                     fit="cover"
                   />
                   <span className="block pt-2 pb-1">
-                    <span className="line-clamp-3 block font-sans text-[13.5px] sm:text-[15px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] group-hover:text-[#c8102e]">
+                    <span className="line-clamp-3 block font-sans text-[15.5px] sm:text-[17px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] group-hover:text-[#c8102e]">
                       {related.title}
                     </span>
                   </span>
