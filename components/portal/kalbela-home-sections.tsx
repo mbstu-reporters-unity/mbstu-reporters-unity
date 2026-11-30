@@ -56,7 +56,7 @@ function KalbelaTwoColCard({ post }: { post: Post }) {
       href={`/post/${post.id}`}
       className="group min-w-0 flex flex-col overflow-hidden bg-transparent transition"
     >
-      <div className="aspect-[16/10] w-full overflow-hidden bg-slate-900/10">
+      <div className="aspect-[16/10] w-full overflow-hidden rounded-[3px] bg-slate-900/10">
         <KalbelaPostImage
           src={post.image_url}
           alt={post.title}
@@ -65,7 +65,7 @@ function KalbelaTwoColCard({ post }: { post: Post }) {
         />
       </div>
       <div className="pt-2 pb-1 flex-1">
-        <h3 className="line-clamp-3 font-sans text-[16px] sm:text-[17.5px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
+        <h3 className="line-clamp-3 font-sans text-[15.5px] sm:text-[17px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
           {post.title}
         </h3>
       </div>
@@ -79,7 +79,7 @@ function KalbelaHorizontalRow({ post }: { post: Post }) {
       href={`/post/${post.id}`}
       className="group min-w-0 flex items-center gap-3 border-b border-[var(--theme-card-border)] py-3 last:border-b-0 hover:bg-[var(--theme-brand-soft)] rounded-none transition-colors"
     >
-      <div className="aspect-[16/10] w-24 sm:w-32 shrink-0 overflow-hidden rounded-none bg-slate-900/10">
+      <div className="aspect-[16/10] w-24 sm:w-32 shrink-0 overflow-hidden rounded-[3px] bg-slate-900/10">
         <KalbelaPostImage
           src={post.image_url}
           alt={post.title}
@@ -88,7 +88,7 @@ function KalbelaHorizontalRow({ post }: { post: Post }) {
         />
       </div>
       <div className="min-w-0 flex-1">
-        <h4 className="line-clamp-3 font-sans text-[16px] sm:text-[17.5px] font-bold tracking-normal text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors leading-[1.45]">
+        <h4 className="line-clamp-3 font-sans text-[15.5px] sm:text-[17px] font-bold tracking-normal text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors leading-[1.45]">
           {post.title}
         </h4>
         <span className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--theme-text-muted,var(--theme-text-body))] font-bold leading-snug">
