@@ -56,7 +56,7 @@ function KalbelaTwoColCard({ post }: { post: Post }) {
       href={`/post/${post.id}`}
       className="group min-w-0 flex flex-col overflow-hidden bg-transparent transition"
     >
-      <div className="aspect-[16/10] w-full overflow-hidden rounded-[3px] bg-slate-900/10">
+      <div className="aspect-[4/3] w-full overflow-hidden rounded-[3px] bg-slate-900/10">
         <KalbelaPostImage
           src={post.image_url}
           alt={post.title}
@@ -65,7 +65,7 @@ function KalbelaTwoColCard({ post }: { post: Post }) {
         />
       </div>
       <div className="pt-2 pb-1 flex-1">
-        <h3 className="line-clamp-2 font-sans text-[17px] sm:text-[18.5px] font-extrabold tracking-normal leading-[1.4] text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
+        <h3 className="line-clamp-2 font-sans text-[16.5px] sm:text-[18px] font-black tracking-normal leading-[1.4] text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
           {post.title}
         </h3>
       </div>
@@ -88,7 +88,7 @@ function KalbelaHorizontalRow({ post }: { post: Post }) {
         />
       </div>
       <div className="min-w-0 flex-1">
-        <h4 className="line-clamp-2 font-sans text-[17px] sm:text-[18.5px] font-extrabold tracking-normal text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors leading-[1.4]">
+        <h4 className="line-clamp-2 font-sans text-[16.5px] sm:text-[18px] font-black tracking-normal text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors leading-[1.4]">
           {post.title}
         </h4>
         <span className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--theme-text-muted,var(--theme-text-body))] font-bold leading-snug">
@@ -109,7 +109,7 @@ function CategoryBlock({
 }) {
   return (
     <section className="border-b border-[var(--theme-card-border)] py-5 sm:py-7 bg-transparent" aria-label={`${category} সংবাদ`}>
-      <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-2 sm:px-6 lg:px-8">
         <div className="mb-3.5 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2.5">
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-5 rounded-full bg-[var(--theme-brand)]" />
@@ -126,7 +126,7 @@ function CategoryBlock({
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:gap-4 lg:grid-cols-4">
           {posts.slice(0, 4).map((post) => (
             <KalbelaTwoColCard key={post.id} post={post} />
           ))}
@@ -205,11 +205,11 @@ export function KalbelaHomeSections({
       {/* ১. টপ প্রধান সংবাদ সেকশন */}
       {isSectionVisible(sections, "general_news") && leadPost && (
         <section id="general-news" className="border-b border-[var(--theme-card-border)] py-3 sm:py-6 bg-transparent">
-          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 space-y-4">
+          <div className="mx-auto max-w-7xl px-2 sm:px-6 lg:px-8 space-y-4">
             
             <Link
               href={`/post/${leadPost.id}`}
-              className="group -mx-3 sm:mx-0 block overflow-hidden bg-transparent transition"
+              className="group -mx-2 sm:mx-0 block overflow-hidden bg-transparent transition"
             >
               <div className="aspect-[16/9] max-h-[460px] w-full overflow-hidden bg-slate-900/10">
                 <KalbelaPostImage
@@ -219,14 +219,14 @@ export function KalbelaHomeSections({
                   fit="cover"
                 />
               </div>
-              <div className="px-3 py-3 sm:px-0 sm:py-4">
+              <div className="px-2 py-3 sm:px-0 sm:py-4">
                 <span
                   style={{ color: "var(--theme-brand-contrast, #ffffff)" }}
-                  className="inline-block rounded-none bg-[var(--theme-brand)] px-3 py-1 text-xs font-extrabold mb-2"
+                  className="inline-block rounded-none bg-[var(--theme-brand)] px-3 py-1 text-xs font-bold mb-2"
                 >
                   {leadPost.category || "প্রধান সংবাদ"}
                 </span>
-                <h2 className="line-clamp-2 font-serif text-xl sm:text-3xl md:text-4xl font-black tracking-normal leading-tight text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+                <h2 className="font-serif text-xl sm:text-3xl md:text-4xl font-bold tracking-normal leading-tight text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {leadPost.title}
                 </h2>
                 {postExcerpt(leadPost) && (
@@ -240,7 +240,7 @@ export function KalbelaHomeSections({
             <AdSlot slot="home_mid_1" prefetchedAds={adBanners} />
 
             {twoColGridPosts.length > 0 && (
-              <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:gap-4 lg:grid-cols-3">
                 {twoColGridPosts.map((post) => (
                   <KalbelaTwoColCard key={post.id} post={post} />
                 ))}
@@ -251,7 +251,7 @@ export function KalbelaHomeSections({
               <div className="space-y-4 pt-1">
                 <Link
                   href={`/post/${midBannerPost.id}`}
-                  className="group -mx-3 sm:mx-0 block overflow-hidden bg-transparent transition"
+                  className="group -mx-2 sm:mx-0 block overflow-hidden bg-transparent transition"
                 >
                   <div className="aspect-[16/9] max-h-72 w-full overflow-hidden bg-slate-900/10">
                     <KalbelaPostImage
@@ -261,8 +261,8 @@ export function KalbelaHomeSections({
                       fit="cover"
                     />
                   </div>
-                  <div className="px-3 py-2.5 sm:px-0 sm:py-3.5">
-                    <h3 className="line-clamp-2 font-serif text-base sm:text-xl font-black tracking-normal leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
+                  <div className="px-2 py-2.5 sm:px-0 sm:py-3.5">
+                    <h3 className="font-serif text-base sm:text-xl font-bold tracking-normal leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
                       {midBannerPost.title}
                     </h3>
                   </div>
@@ -290,7 +290,7 @@ export function KalbelaHomeSections({
       {/* ৩. অনুষদ ও বিভাগ ফিল্টার */}
       {isSectionVisible(sections, "departments") && (
         <section className="border-b border-[var(--theme-card-border)] py-5 sm:py-7 bg-transparent" aria-labelledby="department-quick-filter-title">
-          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-7xl px-2 sm:px-6 lg:px-8">
             <div className="mb-3.5 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2.5">
               <div className="flex items-center gap-2">
                 <Building2 className="size-5 text-[var(--theme-brand)]" aria-hidden="true" />
@@ -321,7 +321,7 @@ export function KalbelaHomeSections({
       {/* ৫. অনলাইন জরিপ ও ভিডিও ক্যারোসেল */}
       {(isSectionVisible(sections, "polls") || isSectionVisible(sections, "reels")) && (
         <section className="border-b border-[var(--theme-card-border)] py-5 sm:py-7 bg-transparent">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-3 sm:px-6 lg:grid-cols-2 lg:px-8 items-start">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-2 sm:px-6 lg:grid-cols-2 lg:px-8 items-start">
             {isSectionVisible(sections, "polls") && (
               <div className="min-w-0 w-full">
                 <PollWidget kalbela />
