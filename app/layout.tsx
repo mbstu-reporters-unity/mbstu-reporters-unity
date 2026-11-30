@@ -1,26 +1,11 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Noto_Sans_Bengali, Noto_Serif_Bengali } from 'next/font/google'
 import './globals.css'
 import { LangProvider } from '@/lib/i18n'
 import { SiteSettingsProvider } from '@/components/portal/site-settings-context'
 import { WaveCurtainSplash } from '@/components/portal/wave-curtain-splash'
 import { OfflinePwaManager } from '@/components/portal/offline-pwa-manager'
 import { ScrollPositionRestoration } from '@/components/portal/scroll-position-restoration'
-
-const notoSans = Noto_Sans_Bengali({
-  subsets: ['bengali', 'latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-hind',
-  display: 'swap',
-})
-
-const notoSerif = Noto_Serif_Bengali({
-  subsets: ['bengali', 'latin'],
-  weight: ['600', '700', '800'],
-  variable: '--font-noto-serif',
-  display: 'swap',
-})
 
 const siteUrl = 'https://mbsturu.vercel.app'
 
@@ -122,10 +107,12 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="bn" suppressHydrationWarning className={`${notoSans.variable} ${notoSerif.variable}`}>
+    <html lang="bn" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://pdualebabnvkoaqaqcut.supabase.co" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://pdualebabnvkoaqaqcut.supabase.co" />
+        <link rel="preconnect" href="https://fonts.maateen.me" crossOrigin="anonymous" />
+        <link rel="stylesheet" href="https://fonts.maateen.me/solaiman-lipi/font.css" />
         <script
           id="theme-init"
           type={typeof window === 'undefined' ? 'text/javascript' : 'text/plain'}
