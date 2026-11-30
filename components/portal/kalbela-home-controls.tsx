@@ -169,7 +169,7 @@ export function DepartmentQuickFilter({
 
   const selectClass =
     "w-full rounded-none border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-2.5 text-xs sm:text-sm font-bold text-[var(--theme-input-text,var(--theme-text-title))] outline-none focus:border-[var(--theme-brand)]"
-  const optionClass = "bg-[var(--theme-bg-solid)] text-[var(--theme-text-title)] font-medium"
+  const optionClass = "bg-[var(--theme-bg-solid)] text-[var(--theme-text-title)] font-bold"
 
   return (
     <div className="space-y-3.5">
@@ -285,7 +285,7 @@ export function DepartmentQuickFilter({
                 )}
               </span>
               <span className="block pt-2 pb-1">
-                <span className="line-clamp-3 block font-sans text-[13.5px] sm:text-[15px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+                <span className="line-clamp-3 block font-sans text-[15.5px] sm:text-[17px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {post.title}
                 </span>
               </span>
