@@ -15,19 +15,21 @@ export function KalbelaPostImage({
   src: string | null
   alt: string
   className: string
-  fit?: "contain" | "cover"
+  fit?: "contain" | "cover" | "fill"
   zoomOnHover?: boolean
   caption?: string | null
   credit?: string | null
 }) {
   const [failed, setFailed] = useState(false)
+  const fitClass = fit === "cover" ? "object-cover" : fit === "fill" ? "object-fill" : "object-contain"
+
   const image = src && !failed ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
       alt={alt}
       loading="lazy"
-      className={`size-full ${fit === "cover" ? "object-cover" : "object-contain"} ${zoomOnHover ? "transition-transform duration-300 group-hover:scale-[1.01]" : ""}`}
+      className={`size-full ${fitClass} ${zoomOnHover ? "transition-transform duration-300 group-hover:scale-[1.01]" : ""}`}
       onError={() => setFailed(true)}
     />
   ) : (
