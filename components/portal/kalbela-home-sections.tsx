@@ -65,7 +65,7 @@ function KalbelaTwoColCard({ post }: { post: Post }) {
         />
       </div>
       <div className="pt-2 pb-1 flex-1">
-        <h3 className="line-clamp-3 font-sans text-[13.5px] sm:text-[15px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
+        <h3 className="line-clamp-3 font-sans text-[16px] sm:text-[17.5px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
           {post.title}
         </h3>
       </div>
@@ -88,10 +88,10 @@ function KalbelaHorizontalRow({ post }: { post: Post }) {
         />
       </div>
       <div className="min-w-0 flex-1">
-        <h4 className="line-clamp-3 font-sans text-[13.5px] sm:text-[15px] font-bold tracking-normal text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors leading-[1.45]">
+        <h4 className="line-clamp-3 font-sans text-[16px] sm:text-[17.5px] font-bold tracking-normal text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors leading-[1.45]">
           {post.title}
         </h4>
-        <span className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--theme-text-muted,var(--theme-text-body))] font-semibold leading-snug">
+        <span className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--theme-text-muted,var(--theme-text-body))] font-bold leading-snug">
           <Clock3 className="size-3.5 text-[var(--theme-brand)] shrink-0" />
           <span>{post.category || "সংবাদ"} · {formatBanglaDate(post.created_at)}</span>
         </span>
@@ -230,7 +230,7 @@ export function KalbelaHomeSections({
                   {leadPost.title}
                 </h2>
                 {postExcerpt(leadPost) && (
-                  <p className="mt-2 line-clamp-3 text-sm sm:text-base font-medium leading-relaxed text-[var(--theme-text-body)] opacity-95">
+                  <p className="mt-2 line-clamp-3 text-sm sm:text-base font-bold leading-relaxed text-[var(--theme-text-body)] opacity-95">
                     {postExcerpt(leadPost)}
                   </p>
                 )}
