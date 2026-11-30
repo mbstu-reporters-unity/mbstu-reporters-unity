@@ -262,12 +262,12 @@ export function DepartmentQuickFilter({
       </form>
 
       {searchablePosts.length > 0 && (
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4 lg:grid-cols-4">
           {searchablePosts.map((post) => (
             <Link
               key={post.id}
               href={`/post/${post.id}`}
-              className="glass-card group min-w-0 overflow-hidden rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] shadow-2xs transition hover:border-[var(--theme-brand)]"
+              className="group min-w-0 overflow-hidden bg-transparent transition"
             >
               <span className="block aspect-[16/10] overflow-hidden bg-slate-900/10">
                 {post.image_url ? (
@@ -284,8 +284,8 @@ export function DepartmentQuickFilter({
                   </span>
                 )}
               </span>
-              <span className="block px-2 py-2.5 sm:p-3">
-                <span className="line-clamp-3 block font-sans text-[15px] sm:text-base font-extrabold tracking-tight leading-[1.35] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+              <span className="block pt-2 pb-1">
+                <span className="line-clamp-3 block font-sans text-[13.5px] sm:text-[15px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {post.title}
                 </span>
               </span>
