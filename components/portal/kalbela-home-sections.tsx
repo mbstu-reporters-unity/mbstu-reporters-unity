@@ -65,7 +65,7 @@ function KalbelaTwoColCard({ post }: { post: Post }) {
         />
       </div>
       <div className="pt-2 pb-1 flex-1">
-        <h3 className="line-clamp-3 font-sans text-[15.5px] sm:text-[17px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
+        <h3 className="line-clamp-2 font-sans text-[17px] sm:text-[18.5px] font-extrabold tracking-normal leading-[1.4] text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
           {post.title}
         </h3>
       </div>
@@ -88,7 +88,7 @@ function KalbelaHorizontalRow({ post }: { post: Post }) {
         />
       </div>
       <div className="min-w-0 flex-1">
-        <h4 className="line-clamp-3 font-sans text-[15.5px] sm:text-[17px] font-bold tracking-normal text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors leading-[1.45]">
+        <h4 className="line-clamp-2 font-sans text-[17px] sm:text-[18.5px] font-extrabold tracking-normal text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors leading-[1.4]">
           {post.title}
         </h4>
         <span className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--theme-text-muted,var(--theme-text-body))] font-bold leading-snug">
@@ -222,11 +222,11 @@ export function KalbelaHomeSections({
               <div className="px-3 py-3 sm:px-0 sm:py-4">
                 <span
                   style={{ color: "var(--theme-brand-contrast, #ffffff)" }}
-                  className="inline-block rounded-none bg-[var(--theme-brand)] px-3 py-1 text-xs font-bold mb-2"
+                  className="inline-block rounded-none bg-[var(--theme-brand)] px-3 py-1 text-xs font-extrabold mb-2"
                 >
                   {leadPost.category || "প্রধান সংবাদ"}
                 </span>
-                <h2 className="font-serif text-xl sm:text-3xl md:text-4xl font-bold tracking-normal leading-tight text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+                <h2 className="line-clamp-2 font-serif text-xl sm:text-3xl md:text-4xl font-black tracking-normal leading-tight text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {leadPost.title}
                 </h2>
                 {postExcerpt(leadPost) && (
@@ -262,7 +262,7 @@ export function KalbelaHomeSections({
                     />
                   </div>
                   <div className="px-3 py-2.5 sm:px-0 sm:py-3.5">
-                    <h3 className="font-serif text-base sm:text-xl font-bold tracking-normal leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
+                    <h3 className="line-clamp-2 font-serif text-base sm:text-xl font-black tracking-normal leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
                       {midBannerPost.title}
                     </h3>
                   </div>
