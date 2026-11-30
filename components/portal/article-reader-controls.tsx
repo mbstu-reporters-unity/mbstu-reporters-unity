@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
-import { Check, MessageCircle, Phone, Share2 } from "lucide-react"
+import { Check, Copy, MessageCircle, Phone, Share2 } from "lucide-react"
 import { BookmarkButton } from "./bookmark-button"
 
 export function ArticleReaderControls({
@@ -58,17 +58,17 @@ export function ArticleReaderControls({
 
   return (
     <>
-      {/* কালবেলা স্টাইল স্লিম সোশ্যাল শেয়ার ও ফন্ট সাইজ বার (একই সারিতে পাশাপাশি) */}
+      {/* স্লিম সোশ্যাল শেয়ার ও ফন্ট সাইজ বার (Image 2 স্টাইল) */}
       <div className="border-y border-[var(--theme-card-border)] py-2.5 my-2.5 space-y-1.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             {/* Facebook */}
             <a
               href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Facebook-এ শেয়ার করুন"
-              className="inline-flex size-7.5 sm:size-8 shrink-0 items-center justify-center rounded-full bg-[#1877f2] text-white shadow-2xs transition hover:opacity-90 active:scale-95"
+              className="inline-flex size-8 sm:size-8.5 shrink-0 items-center justify-center rounded-full bg-[#1877f2] text-white shadow-2xs transition hover:opacity-90 active:scale-95"
             >
               <span className="font-sans text-sm font-black leading-none" aria-hidden="true">f</span>
             </a>
@@ -77,9 +77,9 @@ export function ArticleReaderControls({
               type="button"
               onClick={shareToMessenger}
               aria-label="মেসেঞ্জারে শেয়ার করুন"
-              className="inline-flex size-7.5 sm:size-8 shrink-0 items-center justify-center rounded-full bg-[#0084ff] text-white shadow-2xs transition hover:opacity-90 active:scale-95 cursor-pointer"
+              className="inline-flex size-8 sm:size-8.5 shrink-0 items-center justify-center rounded-full bg-[#0084ff] text-white shadow-2xs transition hover:opacity-90 active:scale-95 cursor-pointer"
             >
-              <MessageCircle className="size-3.5 sm:size-4" aria-hidden="true" />
+              <MessageCircle className="size-4" aria-hidden="true" />
             </button>
             {/* WhatsApp */}
             <a
@@ -87,9 +87,9 @@ export function ArticleReaderControls({
               target="_blank"
               rel="noopener noreferrer"
               aria-label="WhatsApp-এ শেয়ার করুন"
-              className="inline-flex size-7.5 sm:size-8 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-white shadow-2xs transition hover:opacity-90 active:scale-95"
+              className="inline-flex size-8 sm:size-8.5 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-white shadow-2xs transition hover:opacity-90 active:scale-95"
             >
-              <Phone className="size-3.5 sm:size-4" aria-hidden="true" />
+              <Phone className="size-4" aria-hidden="true" />
             </a>
             {/* X / Twitter */}
             <a
@@ -97,21 +97,31 @@ export function ArticleReaderControls({
               target="_blank"
               rel="noopener noreferrer"
               aria-label="X-এ শেয়ার করুন"
-              className="inline-flex size-7.5 sm:size-8 shrink-0 items-center justify-center rounded-full bg-black text-white shadow-2xs transition hover:opacity-90 active:scale-95"
+              className="inline-flex size-8 sm:size-8.5 shrink-0 items-center justify-center rounded-full bg-black text-white shadow-2xs transition hover:opacity-90 active:scale-95"
             >
               <span className="font-black text-xs sm:text-sm">X</span>
             </a>
-            {/* Copy Link */}
+            {/* LinkedIn */}
+            <a
+              href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="LinkedIn-এ শেয়ার করুন"
+              className="inline-flex size-8 sm:size-8.5 shrink-0 items-center justify-center rounded-full bg-[#0a66c2] text-white shadow-2xs transition hover:opacity-90 active:scale-95"
+            >
+              <span className="font-sans text-xs sm:text-sm font-black leading-none" aria-hidden="true">in</span>
+            </a>
+            {/* Copy Link (Image 2 এর সবুজ সার্কেল বাটন) */}
             <button
               type="button"
               onClick={() => copyLink()}
               aria-label="সংবাদের লিংক কপি করুন"
-              className="inline-flex size-7.5 sm:size-8 shrink-0 items-center justify-center rounded-full bg-slate-700 hover:bg-slate-800 text-white shadow-2xs transition active:scale-95 cursor-pointer"
+              className="inline-flex size-8 sm:size-8.5 shrink-0 items-center justify-center rounded-full bg-[#106b3a] hover:bg-[#0d562e] text-white shadow-2xs transition active:scale-95 cursor-pointer"
             >
               {copyStatus === "লিংক কপি হয়েছে" ? (
-                <Check className="size-3.5 sm:size-4" aria-hidden="true" />
+                <Check className="size-4" aria-hidden="true" />
               ) : (
-                <Share2 className="size-3.5 sm:size-4" aria-hidden="true" />
+                <Copy className="size-4" aria-hidden="true" />
               )}
             </button>
             <BookmarkButton
@@ -122,17 +132,17 @@ export function ArticleReaderControls({
               author={author}
               createdAt={createdAt}
               size="sm"
-              className="!size-7.5 sm:!size-8 !rounded-full shrink-0"
+              className="!size-8 sm:!size-8.5 !rounded-full shrink-0"
             />
           </div>
 
-          {/* কালবেলা স্টাইল অ- / অ+ বাটন (শেয়ার বাটনের পাশেই) */}
+          {/* অ- / অ+ বাটন */}
           <div className="flex shrink-0 items-center gap-1" aria-label="লেখার আকার">
             <button
               type="button"
               onClick={() => setFontSize((size) => Math.max(15, size - 1))}
               disabled={fontSize <= 15}
-              className="inline-flex h-7.5 sm:h-8 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2 sm:px-2.5 text-xs sm:text-sm font-black text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
+              className="inline-flex h-8 sm:h-8.5 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2 sm:px-2.5 text-xs sm:text-sm font-black text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
               aria-label="লেখা ছোট করুন"
             >
               অ-
@@ -141,7 +151,7 @@ export function ArticleReaderControls({
               type="button"
               onClick={() => setFontSize((size) => Math.min(24, size + 1))}
               disabled={fontSize >= 24}
-              className="inline-flex h-7.5 sm:h-8 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2 sm:px-2.5 text-xs sm:text-sm font-black text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
+              className="inline-flex h-8 sm:h-8.5 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2 sm:px-2.5 text-xs sm:text-sm font-black text-[var(--theme-text-title)] transition hover:bg-[var(--theme-brand-soft)] disabled:opacity-40 cursor-pointer"
               aria-label="লেখা বড় করুন"
             >
               অ+
