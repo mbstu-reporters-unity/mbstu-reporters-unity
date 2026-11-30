@@ -210,7 +210,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             boxShadow: 'var(--theme-card-shadow)',
           }}
         >
-          {/* ব্রেডক্রাম্ব: প্রচ্ছদ ধূসর ও ক্যাটাগরি হালকা নীল */}
+          {/* ব্রেডক্রাম্ব */}
           <nav aria-label="ব্রেডক্রাম্ব" className="flex items-center gap-1.5 text-xs sm:text-sm pb-0.5">
             <Link
               href="/"
@@ -233,18 +233,18 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {post.title}
             </h1>
             {subheading && (
-              <p className="font-sans not-italic text-base sm:text-lg font-medium leading-[1.8] text-[var(--theme-text-body)]">
+              <p className="font-sans not-italic text-base sm:text-lg font-bold leading-[1.8] text-[var(--theme-text-body)]">
                 {subheading}
               </p>
             )}
 
-            {/* মেটা সারি: হালকা ধূসর রঙে যাতে মূল কালো শিরোনামে নজর থাকে */}
+            {/* মেটা সারি */}
             <div className="space-y-1.5 border-t border-[var(--theme-card-border)] pt-2.5 text-xs sm:text-sm text-[var(--theme-text-muted)]">
-              <div className="flex items-center gap-1.5 font-semibold text-[var(--theme-text-muted)]">
+              <div className="flex items-center gap-1.5 font-bold text-[var(--theme-text-muted)]">
                 <User className="size-3.5 opacity-80" aria-hidden="true" />
                 <span>{author}</span>
               </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[var(--theme-text-muted)]">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-[var(--theme-text-muted)]">
                 <span>প্রকাশ : {formatBanglaDateTime(post.created_at)}</span>
                 {updatedAt && (
                   <>
@@ -253,7 +253,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                   </>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-xs font-medium text-[var(--theme-text-muted)]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--theme-text-muted)]">
                 <span className="inline-flex items-center gap-1">
                   <PenLine className="size-3 opacity-80" aria-hidden="true" />
                   অনলাইন সংস্করণ
@@ -264,7 +264,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             </div>
           </header>
 
-          {/* সোশ্যাল শেয়ার ও ফন্ট সাইজ কন্ট্রোল (একই লাইনে) */}
+          {/* সোশ্যাল শেয়ার ও ফন্ট সাইজ কন্ট্রোল */}
           <ArticleReaderControls
             postId={id}
             title={post.title}
@@ -275,7 +275,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             canonicalUrl={`${BASE}/post/${id}`}
           >
             <div className="space-y-4">
-              {/* ১. মূল ফিচার ছবি (মোবাইলে ১০০% ফুল-উইডথ এবং নিচে ক্যাপশনসহ) */}
+              {/* ১. মূল ফিচার ছবি */}
               {items.length === 1 && (
                 <div className="-mx-3.5 sm:mx-0">
                   <KalbelaPostImage
@@ -298,7 +298,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     postDate={post.created_at}
                     compact
                   />
-                  <figcaption className="border-b border-[var(--theme-card-border)] px-3 py-2 text-center text-xs sm:text-sm font-medium text-[var(--theme-text-muted)]">
+                  <figcaption className="border-b border-[var(--theme-card-border)] px-3 py-2 text-center text-xs sm:text-sm font-semibold text-[var(--theme-text-muted)]">
                     ছবি : {items[0].caption || 'মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
                     {items[0].credit ? ` · ${items[0].credit}` : ''}
                   </figcaption>
@@ -315,7 +315,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     <div key={`paragraph-${index}`}>
                       <FormattedText
                         text={paragraph}
-                        className="article-body-content font-medium text-[var(--theme-text-body)] leading-[1.9]"
+                        className="article-body-content font-bold text-[var(--theme-text-body)] leading-[1.95]"
                       />
 
                       {/* প্যারাগ্রাফের মাঝে 'আরও পড়ুন' এবং বিজ্ঞাপন */}
@@ -335,7 +335,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                               />
                               <span className="min-w-0">
                                 <span className="block text-xs font-black text-[#c8102e]">আরও পড়ুন</span>
-                                <span className="line-clamp-3 block font-sans text-[15.5px] sm:text-[17px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)]">
+                                <span className="line-clamp-2 block font-sans text-[17px] sm:text-[18.5px] font-black tracking-normal leading-[1.4] text-[var(--theme-text-title)]">
                                   {inlineRelated.title}
                                 </span>
                               </span>
@@ -354,7 +354,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                   href="https://whatsapp.com/channel/0029Va..."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-2 rounded-none bg-[#25d366] hover:bg-[#20ba59] text-white py-3 px-3 font-extrabold text-sm sm:text-base shadow-2xs transition active:scale-[0.99]"
+                  className="w-full flex items-center justify-center gap-2 rounded-none bg-[#25d366] hover:bg-[#20ba59] text-white py-3 px-3 font-black text-sm sm:text-base shadow-2xs transition active:scale-[0.99]"
                 >
                   <MessageCircle className="size-5 fill-current" />
                   <span>মাভাবিপ্রবি রিপোর্টার্স ইউনিটি হোয়াটসঅ্যাপ চ্যানেল ফলো করুন</span>
@@ -366,7 +366,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                   href={safeExternalLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] px-3.5 py-2 text-xs sm:text-sm font-extrabold text-[var(--theme-brand)] hover:bg-[var(--theme-brand)] hover:text-white transition"
+                  className="inline-flex items-center gap-1.5 rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] px-3.5 py-2 text-xs sm:text-sm font-black text-[var(--theme-brand)] hover:bg-[var(--theme-brand)] hover:text-white transition"
                 >
                   <ExternalLink className="size-4" aria-hidden="true" />
                   <span>সংযুক্ত মূল সূত্র / ওয়েবসাইট দেখুন</span>
@@ -413,7 +413,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               </h2>
               <Link
                 href={`/category/${encodeURIComponent(category)}`}
-                className="text-xs sm:text-sm font-extrabold text-[#c8102e] hover:underline"
+                className="text-xs sm:text-sm font-black text-[#c8102e] hover:underline"
               >
                 এই বিভাগের সব খবর →
               </Link>
@@ -432,7 +432,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     fit="cover"
                   />
                   <span className="block pt-2 pb-1">
-                    <span className="line-clamp-3 block font-sans text-[15.5px] sm:text-[17px] font-bold tracking-normal leading-[1.45] text-[var(--theme-text-title)] group-hover:text-[#c8102e]">
+                    <span className="line-clamp-2 block font-sans text-[16.5px] sm:text-[18px] font-black tracking-normal leading-[1.4] text-[var(--theme-text-title)] group-hover:text-[#c8102e]">
                       {related.title}
                     </span>
                   </span>
