@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import {
   ChevronRight,
-  Clock,
   ExternalLink,
   PenLine,
   Tag,
@@ -20,7 +19,6 @@ import RichGallery from '@/components/portal/rich-gallery'
 import { FormattedText } from '@/components/portal/formatted-text'
 import { ArticleReaderControls } from '@/components/portal/article-reader-controls'
 import { KalbelaPostImage } from '@/components/portal/kalbela-post-image'
-import { UniversalMediaEmbed } from '@/components/portal/universal-media-embed'
 import { TopBar } from '@/components/portal/top-bar'
 import { SiteHeader } from '@/components/portal/site-header'
 import { SiteFooter } from '@/components/portal/site-footer'
@@ -79,13 +77,6 @@ function splitBodyIntoParagraphs(body?: string | null): string[] {
 
 function plainText(value?: string | null): string {
   return (value || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
-function estimateReadMinutes(text?: string | null): number {
-  if (!text) return 1
-  const clean = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-  const words = clean ? clean.split(' ').length : 0
-  return Math.max(1, Math.ceil(words / 160))
 }
 
 export async function generateMetadata({
@@ -151,7 +142,6 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const pageInfo = post.page || null
   const category = post.category || 'ক্যাম্পাস সংবাদ'
   const author = post.author?.trim() || 'মাভাবিপ্রবি প্রতিনিধি'
-  const readMins = estimateReadMinutes(`${post.title || ''} ${post.heading || ''} ${post.body || ''}`)
   const updatedAt =
     post.updated_at &&
     new Date(post.updated_at).getTime() > new Date(post.created_at).getTime()
@@ -228,12 +218,12 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           </nav>
 
           {/* শিরোনাম ও উপশিরোনাম */}
-          <header className="space-y-2.5">
-            <h1 className="font-serif text-2xl sm:text-3xl md:text-4xl font-black leading-tight text-[var(--theme-text-title)]">
+          <header className="space-y-3">
+            <h1 className="font-serif text-[21px] sm:text-2xl md:text-3xl lg:text-4xl font-black leading-[1.32] text-[var(--theme-text-title)] tracking-tight break-words">
               {post.title}
             </h1>
             {subheading && (
-              <p className="font-sans not-italic text-base sm:text-lg font-bold leading-[1.8] text-[var(--theme-text-body)]">
+              <p className="font-sans not-italic text-[15px] sm:text-[17px] font-normal leading-[1.7] text-[var(--theme-text-body)] opacity-95 text-left break-words">
                 {subheading}
               </p>
             )}
@@ -244,7 +234,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 <User className="size-3.5 opacity-80" aria-hidden="true" />
                 <span>{author}</span>
               </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-[var(--theme-text-muted)]">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-[var(--theme-text-muted)]">
                 <span>প্রকাশ : {formatBanglaDateTime(post.created_at)}</span>
                 {updatedAt && (
                   <>
@@ -252,14 +242,11 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     <span>আপডেট : {formatBanglaDateTime(updatedAt)}</span>
                   </>
                 )}
-              </div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--theme-text-muted)]">
+                <span>|</span>
                 <span className="inline-flex items-center gap-1">
                   <PenLine className="size-3 opacity-80" aria-hidden="true" />
                   অনলাইন সংস্করণ
                 </span>
-                <span>·</span>
-                <span>{readMins.toLocaleString('bn-BD')} মিনিট পাঠ</span>
               </div>
             </div>
           </header>
@@ -315,7 +302,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     <div key={`paragraph-${index}`}>
                       <FormattedText
                         text={paragraph}
-                        className="article-body-content font-bold text-[var(--theme-text-body)] leading-[1.95]"
+                        className="article-body-content font-normal text-[var(--theme-text-body)] leading-[1.85]"
                       />
 
                       {/* প্যারাগ্রাফের মাঝে 'আরও পড়ুন' এবং বিজ্ঞাপন */}
@@ -335,7 +322,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                               />
                               <span className="min-w-0">
                                 <span className="block text-xs font-black text-[#c8102e]">আরও পড়ুন</span>
-                                <span className="line-clamp-2 block font-sans text-[17px] sm:text-[18.5px] font-black tracking-normal leading-[1.4] text-[var(--theme-text-title)]">
+                                <span className="line-clamp-2 block font-sans text-[16.5px] sm:text-[18px] font-black tracking-normal leading-[1.4] text-[var(--theme-text-title)]">
                                   {inlineRelated.title}
                                 </span>
                               </span>
