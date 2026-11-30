@@ -120,7 +120,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: themeScript }}
         />
       </head>
-      <body className="antialiased font-sans font-normal selection:bg-brand/20 selection:text-brand">
+      <body className="antialiased font-sans font-bold selection:bg-brand/20 selection:text-brand">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
