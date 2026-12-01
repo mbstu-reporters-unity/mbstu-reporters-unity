@@ -51,7 +51,7 @@ export default async function DepartmentDetailPage({
   ])
 
   const faculty = facs.find((f) => f.id === dept.faculty_id)
-  const siteUrl = 'https://mbsturu.vercel.app'
+  const siteUrl = 'https://mbsturu.me'
   const deptUrl = `${siteUrl}/department/${dept.id}`
 
   return (
