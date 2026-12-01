@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 async function SocialSiteCard({ site }: { site: SocialSite }) {
   const notices = await getSocialSiteNotices(site.id)
   const targetLink = site.fb_url || site.website_url || site.yt_url || null
-  const siteUrl = 'https://mbsturu.vercel.app'
+  const siteUrl = 'https://mbsturu.me'
   const sharePageUrl = `${siteUrl}/social-sites#site-${site.id}`
 
   return (
