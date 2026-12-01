@@ -7,7 +7,7 @@ import { WaveCurtainSplash } from '@/components/portal/wave-curtain-splash'
 import { OfflinePwaManager } from '@/components/portal/offline-pwa-manager'
 import { ScrollPositionRestoration } from '@/components/portal/scroll-position-restoration'
 
-const siteUrl = 'https://mbsturu.vercel.app'
+const siteUrl = 'https://mbsturu.me'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
