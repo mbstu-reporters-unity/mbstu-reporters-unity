@@ -25,7 +25,7 @@ import { PostViewTracker } from '@/components/portal/post-view-tracker'
 
 export const revalidate = 60
 
-const BASE = 'https://mbsturu.vercel.app'
+const BASE = 'https://mbsturu.me'
 const loadPost = cache(getPost)
 
 function formatBanglaDateTime(val?: string | null): string {
