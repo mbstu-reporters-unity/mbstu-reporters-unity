@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     canonical: siteUrl,
   },
   openGraph: {
-    siteName: "MBSTU Reporters' Unity (MBSTURU)",
+    siteName: 'MBSTURU',
     title: "MBSTU Reporters' Unity | মাভাবিপ্রবি রিপোর্টার্স ইউনিটি",
     description:
       "মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয় রিপোর্টার্স ইউনিটি (MBSTURU)-এর অফিসিয়াল ক্যাম্পাস সংবাদ, নোটিশ ও কমিউনিটি পোর্টাল।",
@@ -60,13 +60,13 @@ export const viewport: Viewport = {
 const websiteJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
-  name: "MBSTU Reporters' Unity (MBSTURU)",
+  name: 'MBSTURU',
   alternateName: [
-    'MBSTURU',
     "MBSTU Reporters' Unity",
     "Mawlana Bhashani Science and Technology University Reporters' Unity",
     'মাভাবিপ্রবি রিপোর্টার্স ইউনিটি',
     'মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয় রিপোর্টার্স ইউনিটি',
+    'mbsturu.me',
   ],
   url: `${siteUrl}/`,
   inLanguage: ['bn', 'en'],
