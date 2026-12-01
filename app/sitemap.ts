@@ -7,7 +7,7 @@ import { getVisibleCategoryNames } from '@/lib/categories'
 export const dynamic = 'force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = 'https://mbsturu.vercel.app'
+  const base = 'https://mbsturu.me'
   const now = new Date()
 
   const [posts, pages, depts, cats] = await Promise.all([
