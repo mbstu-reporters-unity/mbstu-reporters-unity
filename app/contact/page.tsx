@@ -416,7 +416,7 @@ export default function ContactAndFeedbackPage() {
                     </label>
                     <input
                       className={inp}
-                      placeholder="https://mbsturu.vercel.app/post/..."
+                      placeholder="https://mbsturu.me/post/..."
                       value={postUrl}
                       onChange={(e) => setPostUrl(e.target.value)}
                     />
