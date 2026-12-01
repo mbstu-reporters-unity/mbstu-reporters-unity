@@ -76,7 +76,7 @@ export default async function PublicCommunityPage({
     getLayoutsForMany('post', postIds),
   ])
 
-  const siteUrl = 'https://mbsturu.vercel.app'
+  const siteUrl = 'https://mbsturu.me'
   const pageUrl = `${siteUrl}/p/${page.slug}`
 
   const safeWebsiteUrl = safeHttpUrl(page.website_url)
