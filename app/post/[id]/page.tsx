@@ -110,7 +110,7 @@ export async function generateMetadata({
       url,
       title: post.title,
       description: description || undefined,
-      siteName: "MBSTU Reporters' Unity",
+      siteName: 'MBSTURU',
       publishedTime: post.created_at,
       modifiedTime,
       images: post.image_url ? [{ url: post.image_url }] : undefined,
