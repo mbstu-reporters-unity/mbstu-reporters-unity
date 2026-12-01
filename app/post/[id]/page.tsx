@@ -353,7 +353,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {/* হোয়াটসঅ্যাপ ফলো বাটন */}
               <div className="pt-1">
                 <a
-                  href="https://whatsapp.com/channel/0029Va..."
+                  href="https://whatsapp.com/channel/0029VbEwqTZ3wtbHH3hyaG2a"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full flex items-center justify-center gap-2 rounded-none bg-[#25d366] hover:bg-[#20ba59] text-white py-3 px-3 font-black text-sm sm:text-base shadow-2xs transition active:scale-[0.99]"
