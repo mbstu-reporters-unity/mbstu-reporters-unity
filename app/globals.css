@@ -973,3 +973,9 @@ html:is([data-theme='daylight-light'], :not([data-theme]))
   :is([class*="text-cyan-200"], [class*="text-cyan-300"], [class*="text-cyan-100"]):not(.hero-daylight-dark-surface *):not([class*="bg-gradient-"] *):not([class*="bg-slate-9"] *):not([class*="bg-black"] *) {
   color: #0f172a !important;
 }
+/* ভিডিও ও স্টোরি কার্ডের ওপর আঙুল রেখে হোমপেজ উপর-নিচে স্ক্রল সচল রাখা */
+#video-stories .touch-pan-x,
+#reels-hub .touch-pan-x,
+#stories .touch-pan-x {
+  touch-action: pan-x pan-y !important;
+}
