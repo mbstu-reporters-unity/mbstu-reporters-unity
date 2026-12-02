@@ -11,6 +11,7 @@ export interface CampusPoll {
   image_url?: string | null
   options: PollOption[]
   is_active: boolean
+  expires_at?: string | null
   created_at: string
 }
 
@@ -18,6 +19,12 @@ export interface PollVoteRow {
   poll_id: string
   option_id: string
   device_id: string
+}
+
+export interface PollStatsResult {
+  counts: Record<string, Record<string, number>>
+  totals: Record<string, number>
+  myVotes: Record<string, string>
 }
 
 export interface CampusPodcast {
@@ -69,18 +76,82 @@ export async function getCampusPolls(includeInactive = false): Promise<CampusPol
   }
 }
 
-export async function getPollVotes(pollIds: string[]): Promise<PollVoteRow[]> {
-  if (pollIds.length === 0) return []
+export async function getPollStats(
+  pollIds: string[],
+  deviceId?: string
+): Promise<PollStatsResult> {
+  const counts: Record<string, Record<string, number>> = {}
+  const totals: Record<string, number> = {}
+  const myVotes: Record<string, string> = {}
+
+  if (pollIds.length === 0) return { counts, totals, myVotes }
+
   try {
     const list = pollIds.map((id) => encodeURIComponent(id)).join(",")
-    const res = await fetch(
-      `${SB_URL}/rest/v1/campus_poll_votes?select=poll_id,option_id,device_id&poll_id=in.(${list})`,
-      { headers: hdr(), cache: "no-store" }
-    )
-    if (!res.ok) return []
-    return await res.json()
+    const pageSize = 1000
+    let offset = 0
+
+    while (true) {
+      const res = await fetch(
+        `${SB_URL}/rest/v1/campus_poll_votes?select=poll_id,option_id&poll_id=in.(${list})&limit=${pageSize}&offset=${offset}`,
+        { headers: hdr(), cache: "no-store" }
+      )
+      if (!res.ok) break
+      const rows: Array<{ poll_id: string; option_id: string }> = await res.json()
+      if (!Array.isArray(rows) || rows.length === 0) break
+
+      for (const r of rows) {
+        if (!counts[r.poll_id]) counts[r.poll_id] = {}
+        counts[r.poll_id][r.option_id] = (counts[r.poll_id][r.option_id] || 0) + 1
+        totals[r.poll_id] = (totals[r.poll_id] || 0) + 1
+      }
+
+      if (rows.length < pageSize) break
+      offset += rows.length
+    }
+
+    if (deviceId) {
+      const myRes = await fetch(
+        `${SB_URL}/rest/v1/campus_poll_votes?select=poll_id,option_id&poll_id=in.(${list})&device_id=eq.${encodeURIComponent(deviceId)}`,
+        { headers: hdr(), cache: "no-store" }
+      )
+      if (myRes.ok) {
+        const myRows: Array<{ poll_id: string; option_id: string }> = await myRes.json()
+        if (Array.isArray(myRows)) {
+          for (const r of myRows) {
+            myVotes[r.poll_id] = r.option_id
+          }
+        }
+      }
+    }
+  } catch {}
+
+  return { counts, totals, myVotes }
+}
+
+export async function getPollVotes(pollIds: string[]): Promise<PollVoteRow[]> {
+  if (pollIds.length === 0) return []
+  const allRows: PollVoteRow[] = []
+  try {
+    const list = pollIds.map((id) => encodeURIComponent(id)).join(",")
+    const pageSize = 1000
+    let offset = 0
+
+    while (true) {
+      const res = await fetch(
+        `${SB_URL}/rest/v1/campus_poll_votes?select=poll_id,option_id,device_id&poll_id=in.(${list})&limit=${pageSize}&offset=${offset}`,
+        { headers: hdr(), cache: "no-store" }
+      )
+      if (!res.ok) break
+      const rows: PollVoteRow[] = await res.json()
+      if (!Array.isArray(rows) || rows.length === 0) break
+      allRows.push(...rows)
+      if (rows.length < pageSize) break
+      offset += rows.length
+    }
+    return allRows
   } catch {
-    return []
+    return allRows
   }
 }
 
