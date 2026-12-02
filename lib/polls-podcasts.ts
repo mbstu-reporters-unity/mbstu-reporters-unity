@@ -155,7 +155,72 @@ export async function getPollVotes(pollIds: string[]): Promise<PollVoteRow[]> {
   }
 }
 
-export async function castPollVote(pollId: string, optionId: string, deviceId: string) {
+export async function castPollVote(
+  pollId: string,
+  optionId: string,
+  deviceId: string,
+  isChange = false
+) {
+  if (isChange) {
+    const patchRes = await fetch(
+      `${SB_URL}/rest/v1/campus_poll_votes?poll_id=eq.${encodeURIComponent(
+        pollId
+      )}&device_id=eq.${encodeURIComponent(deviceId)}&select=option_id`,
+      {
+        method: "PATCH",
+        headers: {
+          ...hdr(undefined, true),
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify({ option_id: optionId }),
+      }
+    )
+
+    if (patchRes.ok) {
+      const updatedRows: Array<{ option_id: string }> = await patchRes.json().catch(() => [])
+      if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+        return
+      }
+    } else {
+      let errMsg = `ত্রুটি (${patchRes.status})`
+      try {
+        const j = await patchRes.json()
+        errMsg = j.message || j.msg || j.error_description || errMsg
+      } catch {}
+      throw new Error(errMsg)
+    }
+
+    const checkRes = await fetch(
+      `${SB_URL}/rest/v1/campus_poll_votes?select=option_id&poll_id=eq.${encodeURIComponent(
+        pollId
+      )}&device_id=eq.${encodeURIComponent(deviceId)}&limit=1`,
+      { headers: hdr(), cache: "no-store" }
+    )
+    if (checkRes.ok) {
+      const existing: Array<{ option_id: string }> = await checkRes.json().catch(() => [])
+      if (Array.isArray(existing) && existing.length > 0) {
+        const delRes = await fetch(
+          `${SB_URL}/rest/v1/campus_poll_votes?poll_id=eq.${encodeURIComponent(
+            pollId
+          )}&device_id=eq.${encodeURIComponent(deviceId)}&select=option_id`,
+          {
+            method: "DELETE",
+            headers: {
+              ...hdr(),
+              Prefer: "return=representation",
+            },
+          }
+        )
+        const delRows: Array<{ option_id: string }> = delRes.ok
+          ? await delRes.json().catch(() => [])
+          : []
+        if (!Array.isArray(delRows) || delRows.length === 0) {
+          throw new Error("ভোট পরিবর্তনের জন্য Supabase SQL-এ UPDATE পলিসি রান করুন।")
+        }
+      }
+    }
+  }
+
   await ok(
     await fetch(`${SB_URL}/rest/v1/campus_poll_votes`, {
       method: "POST",
