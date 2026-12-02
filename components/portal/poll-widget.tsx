@@ -164,40 +164,49 @@ export function PollWidget({
     const pollId = poll.id
     if (!devId || busyPoll === pollId || isPollExpired(poll)) return
     const pollTotal = stats.totals[pollId] || 0
-    const already = stats.myVotes[pollId] || (pollTotal > 0 ? localVotes[pollId] : null)
-    if (already) return
+    const prevVote =
+      stats.myVotes[pollId] || (pollTotal > 0 ? localVotes[pollId] : null) || null
+    if (prevVote === optionId) return
 
     setBusyPoll(pollId)
     setVoteErrors((prev) => ({ ...prev, [pollId]: "" }))
 
     const prevStats = stats
-    setStats((prev) => ({
-      counts: {
-        ...prev.counts,
-        [pollId]: {
-          ...(prev.counts[pollId] || {}),
-          [optionId]: ((prev.counts[pollId] || {})[optionId] || 0) + 1,
+    setStats((prev) => {
+      const prevPollCounts = { ...(prev.counts[pollId] || {}) }
+      if (prevVote) {
+        prevPollCounts[prevVote] = Math.max(0, (prevPollCounts[prevVote] || 0) - 1)
+      }
+      prevPollCounts[optionId] = (prevPollCounts[optionId] || 0) + 1
+
+      return {
+        counts: {
+          ...prev.counts,
+          [pollId]: prevPollCounts,
         },
-      },
-      totals: {
-        ...prev.totals,
-        [pollId]: (prev.totals[pollId] || 0) + 1,
-      },
-      myVotes: {
-        ...prev.myVotes,
-        [pollId]: optionId,
-      },
-    }))
+        totals: {
+          ...prev.totals,
+          [pollId]: prevVote ? (prev.totals[pollId] || 1) : (prev.totals[pollId] || 0) + 1,
+        },
+        myVotes: {
+          ...prev.myVotes,
+          [pollId]: optionId,
+        },
+      }
+    })
 
     try {
-      await castPollVote(pollId, optionId, devId)
+      await castPollVote(pollId, optionId, devId, Boolean(prevVote))
       saveLocalVote(pollId, optionId)
       setLocalVotes((prev) => ({ ...prev, [pollId]: optionId }))
-    } catch {
+    } catch (e) {
       setStats(prevStats)
       setVoteErrors((prev) => ({
         ...prev,
-        [pollId]: "ভোটটি সংরক্ষণ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+        [pollId]:
+          e instanceof Error && e.message
+            ? e.message
+            : "ভোটটি সংরক্ষণ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
       }))
       const fresh = await getPollStats(polls.map((p) => p.id), devId)
       setStats(fresh)
@@ -227,7 +236,6 @@ export function PollWidget({
         const myVote =
           stats.myVotes[poll.id] || (totalVotes > 0 ? localVotes[poll.id] : null) || null
         const expired = isPollExpired(poll)
-        const showResults = Boolean(myVote) || expired
         const opts = Array.isArray(poll.options) ? poll.options : []
         const pollDate = new Intl.DateTimeFormat("bn-BD", {
           day: "numeric",
@@ -314,12 +322,10 @@ export function PollWidget({
               {poll.question}
             </p>
 
-            {showResults && (
-              <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--theme-text-title)] border-b border-[var(--theme-card-border)] pb-1">
-                <span>{expired ? "চূড়ান্ত ফলাফল" : "ফলাফল"}</span>
-                <span className="text-[var(--theme-brand)] shrink-0">মোট ভোট - {bn(totalVotes)}</span>
-              </div>
-            )}
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--theme-text-title)] border-b border-[var(--theme-card-border)] pb-1">
+              <span>{expired ? "চূড়ান্ত ফলাফল" : "ফলাফল"}</span>
+              <span className="text-[var(--theme-brand)] shrink-0">মোট ভোট - {bn(totalVotes)}</span>
+            </div>
 
             <div className="space-y-1.5 w-full min-w-0">
               {opts.map((opt) => {
@@ -327,27 +333,26 @@ export function PollWidget({
                 const pct = totalVotes > 0 ? (count / totalVotes) * 100 : 0
                 const pctFormatted = pct.toFixed(2)
                 const isMine = myVote === opt.id
+                const isDisabled = expired || busyPoll === poll.id || isMine
 
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    disabled={Boolean(myVote) || expired || busyPoll === poll.id}
+                    disabled={isDisabled}
                     onClick={() => handleVote(poll, opt.id)}
                     className={`relative w-full min-w-0 overflow-hidden rounded-lg border p-2 text-left transition ${
                       isMine
-                        ? "border-[#c8102e] bg-red-500/10 text-[var(--theme-text-title)] font-bold"
-                        : showResults
+                        ? "border-[#c8102e] bg-red-500/10 text-[var(--theme-text-title)] font-bold cursor-default"
+                        : expired
                           ? "border-[var(--theme-card-border)] bg-transparent text-[var(--theme-text-body)] cursor-default"
                           : "border-[var(--theme-card-border)] bg-transparent text-[var(--theme-text-title)] hover:border-[#c8102e] hover:bg-[var(--theme-brand-soft)] cursor-pointer active:scale-[0.99]"
                     }`}
                   >
-                    {showResults && (
-                      <div
-                        className="absolute inset-y-0 left-0 transition-all duration-500 bg-red-600/20"
-                        style={{ width: `${pct}%` }}
-                      />
-                    )}
+                    <div
+                      className="absolute inset-y-0 left-0 transition-all duration-500 bg-red-600/20"
+                      style={{ width: `${pct}%` }}
+                    />
 
                     <div className="relative z-10 flex items-center justify-between gap-2 text-xs min-w-0">
                       <span className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -361,11 +366,9 @@ export function PollWidget({
                         <span className="break-words text-left">{opt.label}</span>
                       </span>
 
-                      {showResults && (
-                        <span className="shrink-0 text-xs font-bold tabular-nums text-[var(--theme-text-title)]">
-                          {bn(pctFormatted)}%
-                        </span>
-                      )}
+                      <span className="shrink-0 text-xs font-bold tabular-nums text-[var(--theme-text-title)]">
+                        {bn(pctFormatted)}%
+                      </span>
                     </div>
                   </button>
                 )
@@ -378,9 +381,18 @@ export function PollWidget({
               </p>
             )}
 
-            <div className="text-center pt-0.5 text-xs text-[var(--theme-text-body)]">
+            <div className="text-center pt-0.5 text-xs text-[var(--theme-text-body)] space-y-0.5">
               {myVote ? (
-                <span>মোট ভোটারঃ <b className="text-[var(--theme-text-title)]">{bn(totalVotes)} জন</b></span>
+                <>
+                  <p>
+                    মোট ভোটারঃ <b className="text-[var(--theme-text-title)]">{bn(totalVotes)} জন</b>
+                  </p>
+                  {!expired && (
+                    <p className="text-[10px] opacity-75">
+                      ভোট পরিবর্তন করতে চাইলে অন্য অপশনে ক্লিক করুন
+                    </p>
+                  )}
+                </>
               ) : expired ? (
                 <span className="text-[11px] font-semibold opacity-80">ভোটগ্রহণের সময়সীমা শেষ হয়েছে</span>
               ) : (
