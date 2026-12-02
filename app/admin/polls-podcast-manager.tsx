@@ -23,6 +23,7 @@ import {
   updateCampusPodcast,
   deleteCampusPodcast,
   type CampusPoll,
+  type PollOption,
   type PollVoteRow,
   type CampusPodcast,
 } from "../../lib/polls-podcasts"
@@ -31,6 +32,12 @@ const inp =
   "w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600 transition"
 const btnPrimary =
   "w-full bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl py-2.5 font-bold text-xs sm:text-sm disabled:opacity-50 cursor-pointer shadow-sm transition"
+
+const DEFAULT_POLL_OPTIONS: PollOption[] = [
+  { id: "opt_1", label: "হ্যাঁ" },
+  { id: "opt_2", label: "না" },
+  { id: "opt_3", label: "মতামত নেই" },
+]
 
 export default function PollsPodcastManager({
   token,
@@ -46,8 +53,12 @@ export default function PollsPodcastManager({
   // পোল স্টেট
   const [polls, setPolls] = useState<CampusPoll[]>([])
   const [votes, setVotes] = useState<PollVoteRow[]>([])
+  const [pollEditId, setPollEditId] = useState<string | null>(null)
   const [question, setQuestion] = useState("")
-  const [optionsText, setOptionsText] = useState(["হ্যাঁ", "না", "মতামত নেই"])
+  const [pollOptions, setPollOptions] = useState<PollOption[]>(DEFAULT_POLL_OPTIONS)
+  const [pollImgUrl, setPollImgUrl] = useState<string | null>(null)
+  const [pollImgFile, setPollImgFile] = useState<File | null>(null)
+  const [pollExpiry, setPollExpiry] = useState("")
 
   // পডকাস্ট স্টেট
   const [podcasts, setPodcasts] = useState<CampusPodcast[]>([])
@@ -80,9 +91,40 @@ export default function PollsPodcastManager({
   }, [])
 
   /* ---------- পোল হ্যান্ডলার ---------- */
+  function resetPollForm() {
+    setPollEditId(null)
+    setQuestion("")
+    setPollOptions(DEFAULT_POLL_OPTIONS)
+    setPollImgUrl(null)
+    setPollImgFile(null)
+    setPollExpiry("")
+  }
+
+  function startEditPoll(poll: CampusPoll) {
+    setPollEditId(poll.id)
+    setQuestion(poll.question)
+    setPollOptions(
+      Array.isArray(poll.options) && poll.options.length > 0
+        ? poll.options.map((o) => ({ ...o }))
+        : DEFAULT_POLL_OPTIONS
+    )
+    setPollImgUrl(poll.image_url || null)
+    setPollImgFile(null)
+    setPollExpiry(
+      poll.expires_at
+        ? new Date(poll.expires_at).toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" })
+        : ""
+    )
+    setMsg("")
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
   async function handleSavePoll() {
-    const cleanOpts = optionsText
-      .map((t, i) => ({ id: `opt_${i + 1}`, label: t.trim() }))
+    const cleanOpts = pollOptions
+      .map((o, i) => ({
+        id: o.id || `opt_${i + 1}`,
+        label: o.label.trim(),
+      }))
       .filter((o) => o.label.length > 0)
 
     if (!question.trim() || cleanOpts.length < 2) {
@@ -92,17 +134,39 @@ export default function PollsPodcastManager({
     setBusy(true)
     setMsg("")
     try {
-      await createCampusPoll(token, {
-        question: question.trim(),
-        options: cleanOpts,
-        is_active: true,
-      })
-      setQuestion("")
-      setOptionsText(["হ্যাঁ", "না", "মতামত নেই"])
+      let finalPollImg = pollImgUrl
+      if (pollImgFile) {
+        setMsg("ছবি আপলোড হচ্ছে...")
+        finalPollImg = await uploadImage(token, await shrink(pollImgFile))
+      }
+
+      const finalExpiry = pollExpiry
+        ? new Date(pollExpiry + "T23:59:59+06:00").toISOString()
+        : null
+
+      if (pollEditId) {
+        await updateCampusPoll(token, pollEditId, {
+          question: question.trim(),
+          options: cleanOpts,
+          image_url: finalPollImg || null,
+          expires_at: finalExpiry,
+        })
+        setMsg("✅ জরিপের তথ্য সফলভাবে আপডেট হয়েছে")
+      } else {
+        await createCampusPoll(token, {
+          question: question.trim(),
+          options: cleanOpts,
+          image_url: finalPollImg || null,
+          expires_at: finalExpiry,
+          is_active: true,
+        })
+        setMsg("✅ নতুন জরিপ সফলভাবে হোমপেজে লাইভ হয়েছে")
+      }
+
+      resetPollForm()
       await loadAll()
-      setMsg("✅ নতুন জরিপ সফলভাবে হোমপেজে লাইভ হয়েছে")
     } catch (e: any) {
-      setMsg("❌ " + (e?.message || "তৈরি করা যায়নি"))
+      setMsg("❌ " + (e?.message || "সংরক্ষণ করা যায়নি"))
     }
     setBusy(false)
   }
@@ -228,9 +292,21 @@ export default function PollsPodcastManager({
       {subTab === "polls" && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
-            <h2 className="font-bold text-sm sm:text-base text-slate-900 border-b pb-2">
-              ➕ নতুন পাঠক জরিপ / পোল তৈরি করুন
-            </h2>
+            <div className="flex items-center justify-between border-b pb-2">
+              <h2 className="font-bold text-sm sm:text-base text-slate-900">
+                {pollEditId ? "✏️ জরিপ / পোল এডিট করুন" : "➕ নতুন পাঠক জরিপ / পোল তৈরি করুন"}
+              </h2>
+              {pollEditId && (
+                <button
+                  type="button"
+                  onClick={resetPollForm}
+                  className="text-xs text-rose-600 font-bold cursor-pointer"
+                >
+                  বাতিল
+                </button>
+              )}
+            </div>
+
             <input
               className={inp}
               placeholder="জরিপের প্রশ্ন লিখুন * (যেমন: কেন্দ্রীয় লাইব্রেরির সময়সীমা কেমন হওয়া উচিত?)"
@@ -241,10 +317,15 @@ export default function PollsPodcastManager({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-700">ভোটের অপশনসমূহ:</label>
-                {optionsText.length < 6 && (
+                {pollOptions.length < 6 && (
                   <button
                     type="button"
-                    onClick={() => setOptionsText([...optionsText, ""])}
+                    onClick={() =>
+                      setPollOptions([
+                        ...pollOptions,
+                        { id: `opt_${Date.now()}`, label: "" },
+                      ])
+                    }
                     className="text-xs text-cyan-700 font-bold flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="size-3.5" /> অপশন যোগ
@@ -252,22 +333,22 @@ export default function PollsPodcastManager({
                 )}
               </div>
 
-              {optionsText.map((opt, idx) => (
-                <div key={idx} className="flex items-center gap-2">
+              {pollOptions.map((opt, idx) => (
+                <div key={opt.id} className="flex items-center gap-2">
                   <input
                     className={inp}
                     placeholder={`অপশন ${idx + 1}`}
-                    value={opt}
+                    value={opt.label}
                     onChange={(e) => {
-                      const next = [...optionsText]
-                      next[idx] = e.target.value
-                      setOptionsText(next)
+                      const next = [...pollOptions]
+                      next[idx] = { ...next[idx], label: e.target.value }
+                      setPollOptions(next)
                     }}
                   />
-                  {optionsText.length > 2 && (
+                  {pollOptions.length > 2 && (
                     <button
                       type="button"
-                      onClick={() => setOptionsText(optionsText.filter((_, i) => i !== idx))}
+                      onClick={() => setPollOptions(pollOptions.filter((_, i) => i !== idx))}
                       className="text-rose-600 p-1.5 cursor-pointer"
                     >
                       <X className="size-4" />
@@ -277,14 +358,80 @@ export default function PollsPodcastManager({
               ))}
             </div>
 
+            <div className="rounded-xl border p-2.5 bg-slate-50 space-y-2">
+              <label className="text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer">
+                <Upload className="size-3.5 text-cyan-700" />
+                <span>জরিপের ছবি (ঐচ্ছিক):</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setPollImgFile(e.target.files?.[0] || null)}
+                  className="text-xs ml-1"
+                />
+              </label>
+              <input
+                className={inp}
+                placeholder="অথবা ছবির লিংক দিন (https://... ঐচ্ছিক)"
+                value={pollImgUrl || ""}
+                onChange={(e) => {
+                  setPollImgUrl(e.target.value || null)
+                  setPollImgFile(null)
+                }}
+              />
+              {(pollImgFile || pollImgUrl) && (
+                <div className="flex items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={pollImgFile ? URL.createObjectURL(pollImgFile) : pollImgUrl || ""}
+                    alt=""
+                    className="h-14 w-24 rounded-lg object-cover border bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPollImgFile(null)
+                      setPollImgUrl(null)
+                    }}
+                    className="text-xs text-rose-600 font-bold underline cursor-pointer"
+                  >
+                    ছবি সরান
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl border p-2.5 bg-slate-50 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700">
+                  ভোটের শেষ তারিখ (ঐচ্ছিক — ফাঁকা রাখলে সবসময় চলবে):
+                </label>
+                {pollExpiry && (
+                  <button
+                    type="button"
+                    onClick={() => setPollExpiry("")}
+                    className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    তারিখ সরান
+                  </button>
+                )}
+              </div>
+              <input
+                type="date"
+                className={inp}
+                value={pollExpiry}
+                onChange={(e) => setPollExpiry(e.target.value)}
+              />
+            </div>
+
             <button className={btnPrimary} onClick={handleSavePoll} disabled={busy}>
-              {busy ? "প্রকাশ হচ্ছে..." : "🚀 জরিপ প্রকাশ করুন"}
+              {busy ? "সংরক্ষণ হচ্ছে..." : pollEditId ? "জরিপ আপডেট করুন" : "🚀 জরিপ প্রকাশ করুন"}
             </button>
           </div>
 
           <div className="space-y-2">
             {polls.map((poll) => {
               const pVotes = votes.filter((v) => v.poll_id === poll.id)
+              const expired = Boolean(poll.expires_at && Date.now() > Date.parse(poll.expires_at))
               return (
                 <div
                   key={poll.id}
@@ -298,11 +445,29 @@ export default function PollsPodcastManager({
                         <b className={poll.is_active ? "text-emerald-700" : "text-amber-700"}>
                           {poll.is_active ? "সক্রিয়" : "বন্ধ"}
                         </b>
+                        {poll.expires_at && (
+                          <>
+                            {" "}· মেয়াদ:{" "}
+                            <b className={expired ? "text-rose-600" : "text-slate-700"}>
+                              {new Date(poll.expires_at).toLocaleDateString("bn-BD", {
+                                timeZone: "Asia/Dhaka",
+                              })}
+                              {expired ? " (শেষ)" : ""}
+                            </b>
+                          </>
+                        )}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3 border-t border-slate-100 pt-2 font-bold">
+                    <button
+                      type="button"
+                      onClick={() => startEditPoll(poll)}
+                      className="inline-flex items-center gap-1 text-emerald-700 hover:underline cursor-pointer"
+                    >
+                      <Edit3 className="size-3" /> এডিট
+                    </button>
                     <button
                       type="button"
                       onClick={async () => {
@@ -318,6 +483,7 @@ export default function PollsPodcastManager({
                       onClick={async () => {
                         if (!confirm("জরিপটি মুছে ফেলবেন?")) return
                         await deleteCampusPoll(token, poll.id)
+                        if (pollEditId === poll.id) resetPollForm()
                         await loadAll()
                       }}
                       className="ml-auto text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
