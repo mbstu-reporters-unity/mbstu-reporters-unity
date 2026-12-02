@@ -150,6 +150,16 @@ export interface FeedRotationConfig {
   maxItemsPerRotation?: number
 }
 
+export interface SignaturesConfig {
+  presidentSignatureUrl?: string
+  gsSignatureUrl?: string
+  sealUrl?: string
+  presidentNameBn?: string
+  presidentNameEn?: string
+  gsNameBn?: string
+  gsNameEn?: string
+}
+
 export interface SiteSettings {
   branding: {
     orgLogoUrl: string
@@ -202,6 +212,7 @@ export interface SiteSettings {
     quickLinks: QuickLinkConfig[]
     socialLinks: SocialLinkConfig[]
   }
+  signatures: SignaturesConfig
   behaviorAndPages: {
     photoClickMode: "lightbox" | "album"
     defaultAuthorName: string
@@ -526,6 +537,15 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       { slug: "instagram", name: "Instagram", href: "https://instagram.com", visible: true },
     ],
   },
+  signatures: {
+    presidentSignatureUrl: "",
+    gsSignatureUrl: "",
+    sealUrl: "",
+    presidentNameBn: "মো. আলিফ হোসেন",
+    presidentNameEn: "Md. Alif Hossain",
+    gsNameBn: "",
+    gsNameEn: "",
+  },
   behaviorAndPages: {
     photoClickMode: "lightbox",
     defaultAuthorName: "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি",
@@ -669,7 +689,7 @@ function mergeSiteSettings(
       ...DEFAULT_SITE_SETTINGS.topBar,
       ...(parsed.topBar || {}),
     },
-moderatorPanel: {
+    moderatorPanel: {
       ...DEFAULT_SITE_SETTINGS.moderatorPanel,
       ...(parsed.moderatorPanel || {}),
     },
@@ -703,6 +723,10 @@ moderatorPanel: {
       ...(parsed.footer || {}),
       quickLinks,
       socialLinks: parsed.footer?.socialLinks || DEFAULT_SITE_SETTINGS.footer.socialLinks,
+    },
+    signatures: {
+      ...DEFAULT_SITE_SETTINGS.signatures,
+      ...(parsed.signatures || {}),
     },
     behaviorAndPages: {
       ...DEFAULT_SITE_SETTINGS.behaviorAndPages,
