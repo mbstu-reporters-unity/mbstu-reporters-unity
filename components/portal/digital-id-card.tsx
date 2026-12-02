@@ -99,24 +99,39 @@ function resolveRoleLabels(member: DigitalMemberInfo): { bn: string; en: string 
   return { bn: 'সাধারণ সদস্য', en: 'General Member' }
 }
 
-async function loadCanvasImage(src: string): Promise<HTMLImageElement | null> {
-  if (!src) return null
-  if (src.startsWith('data:')) {
-    return new Promise((resolve) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = () => resolve(null)
-      img.src = src
-    })
-  }
+function withCacheBust(url: string): string {
+  const sep = url.includes('?') ? '&' : '?'
+  return `${url}${sep}_cb=${Date.now()}`
+}
+
+function imageViaElement(src: string, useCors: boolean): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    let done = false
+    const finish = (val: HTMLImageElement | null) => {
+      if (done) return
+      done = true
+      resolve(val)
+    }
+    const timer = setTimeout(() => finish(null), 4000)
+    const img = new Image()
+    if (useCors) img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      clearTimeout(timer)
+      finish(img)
+    }
+    img.onerror = () => {
+      clearTimeout(timer)
+      finish(null)
+    }
+    img.src = src
+  })
+}
+
+async function imageViaFetch(src: string, mode: RequestMode): Promise<HTMLImageElement | null> {
   try {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 4500)
-    const res = await fetch(src, {
-      mode: src.startsWith('/') ? 'same-origin' : 'cors',
-      cache: 'no-store',
-      signal: controller.signal,
-    })
+    const res = await fetch(src, { mode, cache: 'no-store', signal: controller.signal })
     clearTimeout(timer)
     if (!res.ok) return null
     const blob = await res.blob()
@@ -127,15 +142,33 @@ async function loadCanvasImage(src: string): Promise<HTMLImageElement | null> {
       reader.readAsDataURL(blob)
     })
     if (!dataUrl) return null
-    return await new Promise((resolve) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = () => resolve(null)
-      img.src = dataUrl
-    })
+    return await imageViaElement(dataUrl, false)
   } catch {
     return null
   }
+}
+
+async function loadCanvasImage(src: string): Promise<HTMLImageElement | null> {
+  if (!src) return null
+  if (src.startsWith('data:')) {
+    return imageViaElement(src, false)
+  }
+  if (src.startsWith('/')) {
+    const viaEl = await imageViaElement(withCacheBust(src), false)
+    if (viaEl) return viaEl
+    return imageViaFetch(withCacheBust(src), 'same-origin')
+  }
+  const direct = await imageViaFetch(withCacheBust(src), 'cors')
+  if (direct) return direct
+
+  if (/^https:\/\//i.test(src)) {
+    const proxied = await imageViaFetch(
+      `/api/card-image?url=${encodeURIComponent(src)}`,
+      'same-origin'
+    )
+    if (proxied) return proxied
+  }
+  return null
 }
 
 function drawRoundedRect(
@@ -261,7 +294,6 @@ export function DigitalIdCard({
     setPrintActive(true)
     document.body.classList.add('printing-id-card')
 
-    // প্রিন্ট পোর্টালের সব ছবি ও QR কোড ডিকোড শেষ হওয়ার পর প্রিন্ট ডায়ালগ খোলা
     setTimeout(async () => {
       const portal = document.getElementById('mbstu-print-portal')
       if (portal) {
@@ -305,7 +337,7 @@ export function DigitalIdCard({
         member.avatar_url ? loadCanvasImage(member.avatar_url) : Promise.resolve(null),
       ])
 
-      const drawCard = () => {
+      const drawCard = (includeImages: boolean) => {
         const canvas = document.createElement('canvas')
         const ctx = canvas.getContext('2d')!
 
@@ -359,7 +391,7 @@ export function DigitalIdCard({
           ctx.beginPath()
           ctx.arc(76, 75, 40, 0, Math.PI * 2)
           ctx.fill()
-          if (logoImg) {
+          if (includeImages && logoImg) {
             ctx.save()
             ctx.beginPath()
             ctx.arc(76, 75, 36, 0, Math.PI * 2)
@@ -391,7 +423,7 @@ export function DigitalIdCard({
           ctx.save()
           drawRoundedRect(ctx, 293, 198, 174, 174, 25)
           ctx.clip()
-          if (avatarImg) {
+          if (includeImages && avatarImg) {
             const scale = Math.max(174 / avatarImg.width, 174 / avatarImg.height)
             const dw = avatarImg.width * scale
             const dh = avatarImg.height * scale
@@ -494,7 +526,6 @@ export function DigitalIdCard({
           ctx.font = 'bold 16px sans-serif'
           ctx.fillText('● Active & Verified', 292, qrBoxY + 173)
 
-          // অনুমোদনকারী স্ট্রিপ
           ctx.textAlign = 'left'
           ctx.fillStyle = '#cbd5e1'
           ctx.font = '16px sans-serif'
@@ -541,7 +572,7 @@ export function DigitalIdCard({
           ctx.beginPath()
           ctx.arc(600, 110, 44, 0, Math.PI * 2)
           ctx.fill()
-          if (logoImg) {
+          if (includeImages && logoImg) {
             ctx.save()
             ctx.beginPath()
             ctx.arc(600, 110, 40, 0, Math.PI * 2)
@@ -609,7 +640,6 @@ export function DigitalIdCard({
             736
           )
 
-          // ইস্যুকারীর ইটালিক স্বাক্ষর ও সিল
           ctx.textAlign = 'center'
           ctx.fillStyle = '#fde68a'
           ctx.font = 'italic 22px serif'
@@ -644,7 +674,13 @@ export function DigitalIdCard({
         return canvas.toDataURL('image/png')
       }
 
-      const dataUrl = drawCard()
+      let dataUrl = ''
+      try {
+        dataUrl = drawCard(true)
+      } catch {
+        dataUrl = drawCard(false)
+      }
+
       const a = document.createElement('a')
       a.href = dataUrl
       a.download = `${serialCode}-${viewMode === 'id_card' ? 'press-card' : 'certificate'}.png`
@@ -891,7 +927,7 @@ export function DigitalIdCard({
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/15 pt-4 text-xs">
-            <div className="text-center sm:text-left space-y-1">
+            <div className="text-center sm:text-left space-y-1 min-w-0">
               <p className="font-mono text-cyan-300 font-bold">
                 {pick('সনদ নং:', 'Cert ID:')} {serialCode}
               </p>
@@ -906,8 +942,8 @@ export function DigitalIdCard({
               </p>
             </div>
 
-            <div className="text-center space-y-1 px-2">
-              <div className="w-40 border-b border-amber-300/60 pb-1 font-serif italic text-amber-200 text-xs">
+            <div className="text-center space-y-1 px-2 shrink-0">
+              <div className="w-36 border-b border-amber-300/60 pb-1 font-serif italic text-amber-200 text-xs">
                 {orgNameEn}
               </div>
               <p className="text-[10px] font-bold text-amber-300">
@@ -918,13 +954,13 @@ export function DigitalIdCard({
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5 bg-white rounded-xl p-2 text-slate-900 shadow">
+            <div className="flex items-center gap-2 bg-white rounded-xl p-2 text-slate-900 shadow shrink-0 max-w-full">
               <QrCodeImage
                 value={verifyFullUrl}
                 alt={pick('সদস্য সনদ যাচাইয়ের QR কোড', 'Certificate verification QR code')}
-                className="size-20 object-contain"
+                className="size-16 sm:size-20 shrink-0 object-contain"
               />
-              <div className="text-left text-[10px] leading-tight pr-1">
+              <div className="text-left text-[10px] leading-tight pr-1.5 w-20">
                 <p className="font-bold text-slate-900">{pick('QR যাচাই', 'QR Verify')}</p>
                 <p className="text-slate-600">{pick('স্ক্যান করে সনদের', 'Scan to verify')}</p>
                 <p className="text-slate-600">{pick('সত্যতা দেখুন', 'authenticity')}</p>
