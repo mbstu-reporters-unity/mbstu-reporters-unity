@@ -6,6 +6,7 @@ import {
   ArrowUp,
   BarChart3,
   BookOpen,
+  CheckCircle2,
   FileText,
   Globe,
   Info,
@@ -39,10 +40,11 @@ const smallInp =
 const saveBtn =
   "w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl py-3 font-bold text-sm transition disabled:opacity-50 shadow-md cursor-pointer flex items-center justify-center gap-2 active:scale-98"
 
-type SubTab = "branding" | "menu" | "sections" | "stats" | "footer" | "pages"
+type SubTab = "branding" | "signatures" | "menu" | "sections" | "stats" | "footer" | "pages"
 
 const SUB_TABS: Array<{ key: SubTab; label: string; icon: typeof Palette }> = [
   { key: "branding", label: "ব্র্যান্ডিং ও টপ-বার", icon: Palette },
+  { key: "signatures", label: "স্বাক্ষর ও সিল", icon: ShieldCheck },
   { key: "menu", label: "মেনুবার", icon: Menu },
   { key: "sections", label: "হোম সেকশন", icon: LayoutGrid },
   { key: "stats", label: "পরিসংখ্যান", icon: BarChart3 },
@@ -66,6 +68,11 @@ export default function SiteSettingsManager({
   const [orgLogoFile, setOrgLogoFile] = useState<File | null>(null)
   const [univLogoFile, setUnivLogoFile] = useState<File | null>(null)
   const [constitutionFile, setConstitutionFile] = useState<File | null>(null)
+
+  // স্বাক্ষর ও সিল আপলোড ফাইল স্টেট
+  const [presSigFile, setPresSigFile] = useState<File | null>(null)
+  const [gsSigFile, setGsSigFile] = useState<File | null>(null)
+  const [sealFile, setSealFile] = useState<File | null>(null)
 
   useEffect(() => {
     getSiteSettings()
@@ -103,10 +110,31 @@ export default function SiteSettingsManager({
         setConstitutionFile(null)
       }
 
+      if (presSigFile) {
+        setMsg("সভাপতির স্বাক্ষর আপলোড হচ্ছে...")
+        const url = await uploadImage(token, await shrink(presSigFile))
+        nextCfg.signatures.presidentSignatureUrl = url
+        setPresSigFile(null)
+      }
+
+      if (gsSigFile) {
+        setMsg("সাধারণ সম্পাদকের স্বাক্ষর আপলোড হচ্ছে...")
+        const url = await uploadImage(token, await shrink(gsSigFile))
+        nextCfg.signatures.gsSignatureUrl = url
+        setGsSigFile(null)
+      }
+
+      if (sealFile) {
+        setMsg("অফিশিয়াল সিল আপলোড হচ্ছে...")
+        const url = await uploadImage(token, await shrink(sealFile))
+        nextCfg.signatures.sealUrl = url
+        setSealFile(null)
+      }
+
       setMsg("সেটিংস সংরক্ষণ হচ্ছে...")
       await saveSiteSettings(token, nextCfg)
       setCfg(nextCfg)
-      setMsg("✅ সাইট সেটিংস সফলভাবে সেভ ও লাইভ হয়েছে!")
+      setMsg("✅ সাইট সেটিংস ও ডিজিটাল স্বাক্ষর সফলভাবে সংরক্ষিত হয়েছে!")
     } catch (e: any) {
       setMsg("❌ " + (e?.message || "সেভ করতে সমস্যা হয়েছে"))
     }
@@ -119,6 +147,9 @@ export default function SiteSettingsManager({
     setOrgLogoFile(null)
     setUnivLogoFile(null)
     setConstitutionFile(null)
+    setPresSigFile(null)
+    setGsSigFile(null)
+    setSealFile(null)
     setMsg("⚠️ ডিফল্ট সেটিংস লোড হয়েছে — স্থায়ী করতে নিচে 'সেভ করুন' চাপুন।")
   }
 
@@ -162,10 +193,13 @@ export default function SiteSettingsManager({
 
   const orgLogoPreview = orgLogoFile ? URL.createObjectURL(orgLogoFile) : cfg.branding.orgLogoUrl
   const univLogoPreview = univLogoFile ? URL.createObjectURL(univLogoFile) : cfg.branding.univLogoUrl
+  const presSigPreview = presSigFile ? URL.createObjectURL(presSigFile) : cfg.signatures?.presidentSignatureUrl || ""
+  const gsSigPreview = gsSigFile ? URL.createObjectURL(gsSigFile) : cfg.signatures?.gsSignatureUrl || ""
+  const sealPreview = sealFile ? URL.createObjectURL(sealFile) : cfg.signatures?.sealUrl || ""
 
   return (
     <div className="space-y-4 text-slate-800">
-      {/* হেডার ও ৬টি সাব-ট্যাব */}
+      {/* হেডার ও সাব-ট্যাবসমূহ */}
       <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
           <div>
@@ -174,7 +208,7 @@ export default function SiteSettingsManager({
               <span>সাইট সেটিংস (Site Settings)</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              ওয়েবসাইটের লোগো, নাম, টপ-বার, মেনুবার, হোমপেজ সেকশন, পরিসংখ্যান ও ফুটার—সবকিছু এখান থেকে নিয়ন্ত্রণ করুন।
+              ওয়েবসাইটের লোগো, নাম, ডিজিটাল স্বাক্ষর, টপ-বার, মেনুবার, হোমপেজ সেকশন ও ফুটার—সবকিছু এখান থেকে নিয়ন্ত্রণ করুন।
             </p>
           </div>
           <button
@@ -461,7 +495,271 @@ export default function SiteSettingsManager({
         </div>
       )}
 
-      {/* ==================== ২. মেনুবার কন্ট্রোল ==================== */}
+      {/* ==================== ২. ডিজিটাল স্বাক্ষর ও সিল (নতুন) ==================== */}
+      {subTab === "signatures" && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
+            <div className="border-b pb-2 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                  <ShieldCheck className="size-4 text-cyan-700" />
+                  <span>ডিজিটাল প্রেস কার্ড ও সনদপত্রের স্বাক্ষর নিয়ন্ত্রণ</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  এখানে সভাপতি ও সাধারণ সম্পাদকের স্বচ্ছ ব্যাকগ্রাউন্ডের (Transparent PNG) স্বাক্ষর যুক্ত করুন। কার্ড ও সনদে স্বয়ংক্রিয়ভাবে এই স্বাক্ষর বসে যাবে।
+                </p>
+              </div>
+            </div>
+
+            {/* ১. সভাপতির স্বাক্ষর ও নাম */}
+            <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <CheckCircle2 className="size-4 text-emerald-600" />
+                <span>১. সভাপতির স্বাক্ষর (President's Signature):</span>
+              </span>
+
+              <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-xl border border-slate-200">
+                {presSigPreview ? (
+                  <div className="h-14 w-36 rounded-lg bg-slate-900 border border-slate-700 p-1 flex items-center justify-center shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={presSigPreview}
+                      alt="President Signature"
+                      className="max-h-full max-w-full object-contain filter invert contrast-200"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-14 w-36 rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400 font-bold shrink-0">
+                    স্বাক্ষর যুক্ত নেই
+                  </div>
+                )}
+
+                <div className="flex-1 min-w-0 space-y-1">
+                  <label className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer transition">
+                    <Upload className="size-3.5" />
+                    <span>{presSigPreview ? "স্বাক্ষর পরিবর্তন করুন" : "স্বাক্ষর আপলোড (PNG)"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => setPresSigFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                  {presSigFile && (
+                    <p className="text-[11px] text-emerald-700 font-bold truncate">
+                      ✓ নির্বাচিত: {presSigFile.name}
+                    </p>
+                  )}
+                  {presSigPreview && !presSigFile && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCfg({
+                          ...cfg,
+                          signatures: { ...cfg.signatures, presidentSignatureUrl: "" },
+                        })
+                      }
+                      className="block text-[11px] text-rose-600 hover:underline font-semibold"
+                    >
+                      স্বাক্ষর সরান
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                    সভাপতির পূর্ণ নাম (বাংলা):
+                  </label>
+                  <input
+                    className={inp}
+                    placeholder="যেমন: মো. আলিফ হোসেন"
+                    value={cfg.signatures?.presidentNameBn || ""}
+                    onChange={(e) =>
+                      setCfg({
+                        ...cfg,
+                        signatures: { ...cfg.signatures, presidentNameBn: e.target.value },
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                    President's Name (English):
+                  </label>
+                  <input
+                    className={inp}
+                    placeholder="e.g. Md. Alif Hossain"
+                    value={cfg.signatures?.presidentNameEn || ""}
+                    onChange={(e) =>
+                      setCfg({
+                        ...cfg,
+                        signatures: { ...cfg.signatures, presidentNameEn: e.target.value },
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* ২. সাধারণ সম্পাদকের স্বাক্ষর ও নাম */}
+            <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <CheckCircle2 className="size-4 text-emerald-600" />
+                <span>২. সাধারণ সম্পাদকের স্বাক্ষর (General Secretary's Signature):</span>
+              </span>
+
+              <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-xl border border-slate-200">
+                {gsSigPreview ? (
+                  <div className="h-14 w-36 rounded-lg bg-slate-900 border border-slate-700 p-1 flex items-center justify-center shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={gsSigPreview}
+                      alt="General Secretary Signature"
+                      className="max-h-full max-w-full object-contain filter invert contrast-200"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-14 w-36 rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400 font-bold shrink-0">
+                    স্বাক্ষর যুক্ত নেই
+                  </div>
+                )}
+
+                <div className="flex-1 min-w-0 space-y-1">
+                  <label className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer transition">
+                    <Upload className="size-3.5" />
+                    <span>{gsSigPreview ? "স্বাক্ষর পরিবর্তন করুন" : "স্বাক্ষর আপলোড (PNG)"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => setGsSigFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                  {gsSigFile && (
+                    <p className="text-[11px] text-emerald-700 font-bold truncate">
+                      ✓ নির্বাচিত: {gsSigFile.name}
+                    </p>
+                  )}
+                  {gsSigPreview && !gsSigFile && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCfg({
+                          ...cfg,
+                          signatures: { ...cfg.signatures, gsSignatureUrl: "" },
+                        })
+                      }
+                      className="block text-[11px] text-rose-600 hover:underline font-semibold"
+                    >
+                      স্বাক্ষর সরান
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                    সাধারণ সম্পাদকের নাম (বাংলা):
+                  </label>
+                  <input
+                    className={inp}
+                    placeholder="সাধারণ সম্পাদকের নাম"
+                    value={cfg.signatures?.gsNameBn || ""}
+                    onChange={(e) =>
+                      setCfg({
+                        ...cfg,
+                        signatures: { ...cfg.signatures, gsNameBn: e.target.value },
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                    General Secretary's Name (English):
+                  </label>
+                  <input
+                    className={inp}
+                    placeholder="General Secretary's Name"
+                    value={cfg.signatures?.gsNameEn || ""}
+                    onChange={(e) =>
+                      setCfg({
+                        ...cfg,
+                        signatures: { ...cfg.signatures, gsNameEn: e.target.value },
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* ৩. অফিশিয়াল সিলমোহর (Official Seal / Stamp) */}
+            <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <CheckCircle2 className="size-4 text-emerald-600" />
+                <span>৩. অফিশিয়াল সিলমোহর (Official Seal / Rubber Stamp — ঐচ্ছিক):</span>
+              </span>
+
+              <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-xl border border-slate-200">
+                {sealPreview ? (
+                  <div className="size-16 rounded-full bg-slate-900 border border-slate-700 p-1 flex items-center justify-center shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={sealPreview}
+                      alt="Official Seal"
+                      className="size-full object-contain filter drop-shadow"
+                    />
+                  </div>
+                ) : (
+                  <div className="size-16 rounded-full bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400 font-bold shrink-0 text-center px-1">
+                    সিল নেই
+                  </div>
+                )}
+
+                <div className="flex-1 min-w-0 space-y-1">
+                  <label className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer transition">
+                    <Upload className="size-3.5" />
+                    <span>{sealPreview ? "সিল পরিবর্তন করুন" : "সিল আপলোড (PNG)"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => setSealFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                  {sealFile && (
+                    <p className="text-[11px] text-emerald-700 font-bold truncate">
+                      ✓ নির্বাচিত: {sealFile.name}
+                    </p>
+                  )}
+                  {sealPreview && !sealFile && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCfg({
+                          ...cfg,
+                          signatures: { ...cfg.signatures, sealUrl: "" },
+                        })
+                      }
+                      className="block text-[11px] text-rose-600 hover:underline font-semibold"
+                    >
+                      সিল সরান
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-500 leading-relaxed bg-blue-50/70 border border-blue-200 rounded-xl p-3">
+              💡 <b>টিপস:</b> সাদা কাগজে কলম দিয়ে স্পষ্ট করে সই করে মোবাইলে ছবি তুলুন। এরপর <b>remove.bg</b> বা অনুরূপ কোনো ফ্রি সাইট দিয়ে ব্যাকগ্রাউন্ড স্বচ্ছ (Transparent PNG) করে এখানে আপলোড করলে কার্ডের গাঢ় রঙের সাথে সই নিখুঁতভাবে ফুটে উঠবে।
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== ৩. মেনুবার কন্ট্রোল ==================== */}
       {subTab === "menu" && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
@@ -649,7 +947,7 @@ export default function SiteSettingsManager({
         </div>
       )}
 
-      {/* ==================== ৩. হোমপেজ সেকশন ==================== */}
+      {/* ==================== ৪. হোমপেজ সেকশন ==================== */}
       {subTab === "sections" && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-2">
@@ -781,7 +1079,7 @@ export default function SiteSettingsManager({
         </div>
       )}
 
-      {/* ==================== ৪. পরিসংখ্যান (Stats) ==================== */}
+      {/* ==================== ৫. পরিসংখ্যান (Stats) ==================== */}
       {subTab === "stats" && (
         <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
@@ -914,7 +1212,7 @@ export default function SiteSettingsManager({
         </div>
       )}
 
-      {/* ==================== ৫. ফুটার ও যোগাযোগ ==================== */}
+      {/* ==================== ৬. ফুটার ও যোগাযোগ ==================== */}
       {subTab === "footer" && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
@@ -1145,7 +1443,7 @@ export default function SiteSettingsManager({
         </div>
       )}
 
-      {/* ==================== ৬. সাব-পেজ ও অন্যান্য ==================== */}
+      {/* ==================== ৭. সাব-পেজ ও অন্যান্য ==================== */}
       {subTab === "pages" && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
@@ -1516,7 +1814,7 @@ export default function SiteSettingsManager({
                         behaviorAndPages: {
                           ...cfg.behaviorAndPages,
                           aboutPage: {
-                            ...cfg.behaviorAndPages.aboutPage,
+                            ...cfg.behaviorAndPages,
                             visionBn: e.target.value,
                           },
                         },
@@ -1540,7 +1838,7 @@ export default function SiteSettingsManager({
                         behaviorAndPages: {
                           ...cfg.behaviorAndPages,
                           aboutPage: {
-                            ...cfg.behaviorAndPages.aboutPage,
+                            ...cfg.behaviorAndPages,
                             missionBn: e.target.value,
                           },
                         },
@@ -1580,7 +1878,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         constitutionPage: {
-                          ...cfg.behaviorAndPages.constitutionPage,
+                          ...cfg.behaviorAndPages,
                           preambleBn: e.target.value,
                         },
                       },
@@ -1604,7 +1902,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         constitutionPage: {
-                          ...cfg.behaviorAndPages.constitutionPage,
+                          ...cfg.behaviorAndPages,
                           extraRulesBn: e.target.value,
                         },
                       },
@@ -1643,7 +1941,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         policiesPage: {
-                          ...cfg.behaviorAndPages.policiesPage,
+                          ...cfg.behaviorAndPages,
                           correctionsBn: e.target.value,
                         },
                       },
@@ -1667,7 +1965,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         policiesPage: {
-                          ...cfg.behaviorAndPages.policiesPage,
+                          ...cfg.behaviorAndPages,
                           copyrightBn: e.target.value,
                         },
                       },
@@ -1691,7 +1989,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         policiesPage: {
-                          ...cfg.behaviorAndPages.policiesPage,
+                          ...cfg.behaviorAndPages,
                           recognitionBn: e.target.value,
                         },
                       },
@@ -1715,7 +2013,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         policiesPage: {
-                          ...cfg.behaviorAndPages.policiesPage,
+                          ...cfg.behaviorAndPages,
                           safetyBn: e.target.value,
                         },
                       },
@@ -1738,4 +2036,3 @@ export default function SiteSettingsManager({
     </div>
   )
 }
-
