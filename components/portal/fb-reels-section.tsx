@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useRef } from "react"
+import { createPortal } from "react-dom"
 import Link from "next/link"
 import { Play, Film, Share2, ExternalLink, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Eye } from "lucide-react"
 import { getLiveReels, type ReelItem } from "@/lib/reels"
@@ -37,10 +38,16 @@ export function FbReelsSection({
   const [reels, setReels] = useState<ReelItem[]>(prefetchedReels || [])
   const [loaded, setLoaded] = useState(Boolean(prefetchedReels))
   const [currentIndex, setCurrentIndex] = useState<number | null>(null)
+  const [mounted, setMounted] = useState(false)
 
   const containerRef = useRef<HTMLDivElement>(null)
   const reelTrayRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<(HTMLDivElement | null)[]>([])
+  const savedScrollYRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   useEffect(() => {
     if (prefetchedReels) {
@@ -55,15 +62,41 @@ export function FbReelsSection({
     })
   }, [prefetchedReels])
 
+  const restoreHomeScroll = () => {
+    const y = savedScrollYRef.current
+    if (y === null || typeof window === "undefined") return
+    savedScrollYRef.current = null
+    const apply = () => {
+      window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior })
+    }
+    requestAnimationFrame(() => {
+      apply()
+      setTimeout(apply, 60)
+    })
+  }
+
   useEffect(() => {
     const handlePopState = () => {
       setCurrentIndex(null)
+      restoreHomeScroll()
     }
     window.addEventListener("popstate", handlePopState)
     return () => window.removeEventListener("popstate", handlePopState)
   }, [])
 
+  useEffect(() => {
+    if (currentIndex === null) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [currentIndex !== null])
+
   const openReelAt = (index: number) => {
+    if (currentIndex === null && typeof window !== "undefined") {
+      savedScrollYRef.current = window.scrollY
+    }
     setCurrentIndex(index)
     window.history.pushState({ reelOpen: true }, "")
   }
@@ -72,13 +105,19 @@ export function FbReelsSection({
     setCurrentIndex(null)
     if (window.history.state?.reelOpen) {
       window.history.back()
+    } else {
+      restoreHomeScroll()
     }
   }
 
   useEffect(() => {
-    if (currentIndex !== null && itemRefs.current[currentIndex]) {
+    if (currentIndex !== null && containerRef.current && itemRefs.current[currentIndex]) {
+      const box = containerRef.current
+      const target = itemRefs.current[currentIndex]
       setTimeout(() => {
-        itemRefs.current[currentIndex]?.scrollIntoView({ behavior: "instant", block: "start" })
+        if (target) {
+          box.scrollTo({ top: target.offsetTop, behavior: "instant" as ScrollBehavior })
+        }
       }, 50)
     }
   }, [currentIndex === null])
@@ -112,7 +151,11 @@ export function FbReelsSection({
 
   const scrollToIndex = (idx: number) => {
     if (idx >= 0 && idx < reels.length) {
-      itemRefs.current[idx]?.scrollIntoView({ behavior: "smooth", block: "start" })
+      const box = containerRef.current
+      const target = itemRefs.current[idx]
+      if (box && target) {
+        box.scrollTo({ top: target.offsetTop, behavior: "smooth" })
+      }
       setCurrentIndex(idx)
     }
   }
@@ -423,7 +466,7 @@ export function FbReelsSection({
         </>
       )}
 
-      {currentIndex !== null && (
+      {currentIndex !== null && mounted && createPortal(
         <div className="hero-daylight-dark-surface fixed inset-0 z-[999999] bg-black text-white select-none">
           <div className="fixed top-0 inset-x-0 z-50 flex items-center justify-between p-4 bg-gradient-to-b from-black/85 via-black/40 to-transparent pointer-events-none">
             <button
@@ -570,7 +613,8 @@ export function FbReelsSection({
               )
             })}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )
