@@ -17,6 +17,7 @@ import {
   Newspaper,
   Download,
   Droplet,
+  Lock,
 } from 'lucide-react'
 import { POSITIONS } from '@/lib/sb'
 import { getMemberSerialCode } from '@/lib/member-skills'
@@ -41,6 +42,20 @@ export interface DigitalMemberInfo {
 }
 
 const CANONICAL_BASE = 'https://mbsturu.me'
+
+function getLoggedInUserId(): string | null {
+  try {
+    const t = localStorage.getItem('mbstu_admin_token')
+    if (!t) return null
+    const parts = t.split('.')
+    if (parts.length !== 3) return null
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
+    if (payload.exp && Date.now() >= payload.exp * 1000) return null
+    return typeof payload.sub === 'string' ? payload.sub : null
+  } catch {
+    return null
+  }
+}
 
 function formatMonthYear(iso: string | undefined, lang: 'bn' | 'en', addYears = 0): string {
   const base = iso ? new Date(iso) : new Date('2026-01-01T00:00:00Z')
@@ -84,30 +99,43 @@ function resolveRoleLabels(member: DigitalMemberInfo): { bn: string; en: string 
   return { bn: 'সাধারণ সদস্য', en: 'General Member' }
 }
 
-function loadCanvasImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    if (!src) return resolve(null)
-    let done = false
-    const finish = (val: HTMLImageElement | null) => {
-      if (done) return
-      done = true
-      resolve(val)
-    }
-    const timer = setTimeout(() => finish(null), 3000)
-    const img = new Image()
-    if (/^https?:\/\//i.test(src) || src.startsWith('/')) {
-      img.crossOrigin = 'anonymous'
-    }
-    img.onload = () => {
-      clearTimeout(timer)
-      finish(img)
-    }
-    img.onerror = () => {
-      clearTimeout(timer)
-      finish(null)
-    }
-    img.src = src
-  })
+async function loadCanvasImage(src: string): Promise<HTMLImageElement | null> {
+  if (!src) return null
+  if (src.startsWith('data:')) {
+    return new Promise((resolve) => {
+      const img = new Image()
+      img.onload = () => resolve(img)
+      img.onerror = () => resolve(null)
+      img.src = src
+    })
+  }
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 4500)
+    const res = await fetch(src, {
+      mode: src.startsWith('/') ? 'same-origin' : 'cors',
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+    clearTimeout(timer)
+    if (!res.ok) return null
+    const blob = await res.blob()
+    const dataUrl = await new Promise<string>((resolve) => {
+      const reader = new FileReader()
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+      reader.onerror = () => resolve('')
+      reader.readAsDataURL(blob)
+    })
+    if (!dataUrl) return null
+    return await new Promise((resolve) => {
+      const img = new Image()
+      img.onload = () => resolve(img)
+      img.onerror = () => resolve(null)
+      img.src = dataUrl
+    })
+  } catch {
+    return null
+  }
 }
 
 function drawRoundedRect(
@@ -171,12 +199,14 @@ export function DigitalIdCard({
   orgNameEn = "MBSTU Reporters' Unity",
   orgLogoUrl = '/logo.png',
   hideVerifyLink = false,
+  allowDownload,
 }: {
   member: DigitalMemberInfo
   orgNameBn?: string
   orgNameEn?: string
   orgLogoUrl?: string
   hideVerifyLink?: boolean
+  allowDownload?: boolean
 }) {
   const { lang, pick } = useLang()
   const [viewMode, setViewMode] = useState<'id_card' | 'certificate'>('id_card')
@@ -185,13 +215,16 @@ export function DigitalIdCard({
   const [mounted, setMounted] = useState(false)
   const [printActive, setPrintActive] = useState(false)
   const [downloadingPng, setDownloadingPng] = useState(false)
+  const [isOwnerLoggedIn, setIsOwnerLoggedIn] = useState(false)
 
   useEffect(() => {
     setMounted(true)
     if (typeof window !== 'undefined' && window.location.origin) {
       setOrigin(window.location.origin)
     }
-  }, [])
+    const uid = getLoggedInUserId()
+    setIsOwnerLoggedIn(Boolean(uid && uid === member.id))
+  }, [member.id])
 
   useEffect(() => {
     const cleanupPrint = () => {
@@ -205,6 +238,7 @@ export function DigitalIdCard({
     }
   }, [])
 
+  const canDownloadOrPrint = allowDownload ?? isOwnerLoggedIn
   const serialCode = getMemberSerialCode(member.id, member.press_id)
   const verifyPath = `/verify-member/${encodeURIComponent(member.id)}`
   const verifyFullUrl = `${origin || CANONICAL_BASE}${verifyPath}`
@@ -223,18 +257,39 @@ export function DigitalIdCard({
   }
 
   function handlePrintCard() {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined' || !canDownloadOrPrint) return
     setPrintActive(true)
     document.body.classList.add('printing-id-card')
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        window.print()
-      })
-    })
+
+    // প্রিন্ট পোর্টালের সব ছবি ও QR কোড ডিকোড শেষ হওয়ার পর প্রিন্ট ডায়ালগ খোলা
+    setTimeout(async () => {
+      const portal = document.getElementById('mbstu-print-portal')
+      if (portal) {
+        const imgs = Array.from(portal.querySelectorAll('img'))
+        await Promise.all(
+          imgs.map(
+            (img) =>
+              new Promise<void>((resolve) => {
+                if (img.complete && img.naturalWidth > 0) {
+                  img.decode().catch(() => {}).finally(resolve)
+                  return
+                }
+                const done = () => {
+                  img.decode().catch(() => {}).finally(resolve)
+                }
+                img.addEventListener('load', done, { once: true })
+                img.addEventListener('error', () => resolve(), { once: true })
+                setTimeout(resolve, 2500)
+              })
+          )
+        )
+      }
+      window.print()
+    }, 80)
   }
 
   async function handleDownloadPng() {
-    if (downloadingPng) return
+    if (downloadingPng || !canDownloadOrPrint) return
     setDownloadingPng(true)
     try {
       const qrDataUrl = await QRCode.toDataURL(verifyFullUrl, {
@@ -250,12 +305,11 @@ export function DigitalIdCard({
         member.avatar_url ? loadCanvasImage(member.avatar_url) : Promise.resolve(null),
       ])
 
-      const drawCard = (includeExternalImages: boolean) => {
+      const drawCard = () => {
         const canvas = document.createElement('canvas')
         const ctx = canvas.getContext('2d')!
 
         if (viewMode === 'id_card') {
-          // প্রথমে লেখার উচ্চতা মেপে ক্যানভাসের সাইজ ঠিক করা যাতে কোনো লেখা ওভারল্যাপ না করে
           ctx.font = 'bold 34px sans-serif'
           const nameLines = measureLines(ctx, member.full_name, 660)
           const afterNameY = 428 + nameLines.length * 40
@@ -276,7 +330,8 @@ export function DigitalIdCard({
           if (member.blood_group) contentRowsH += 30
           const boxH = Math.max(185, contentRowsH + 54)
           const qrBoxY = boxY + boxH + 22
-          const totalH = qrBoxY + 210 + 72
+          const authY = qrBoxY + 210 + 38
+          const totalH = authY + 62
 
           canvas.width = 760
           canvas.height = totalH
@@ -289,7 +344,6 @@ export function DigitalIdCard({
           drawRoundedRect(ctx, 0, 0, 760, totalH, 36)
           ctx.fill()
 
-          // হেডার ব্যান্ড
           const hdr = ctx.createLinearGradient(0, 0, 760, 145)
           hdr.addColorStop(0, '#06b6d4')
           hdr.addColorStop(0.5, '#2563eb')
@@ -301,12 +355,11 @@ export function DigitalIdCard({
           ctx.fillRect(0, 0, 760, 150)
           ctx.restore()
 
-          // লোগো
           ctx.fillStyle = '#ffffff'
           ctx.beginPath()
           ctx.arc(76, 75, 40, 0, Math.PI * 2)
           ctx.fill()
-          if (includeExternalImages && logoImg) {
+          if (logoImg) {
             ctx.save()
             ctx.beginPath()
             ctx.arc(76, 75, 36, 0, Math.PI * 2)
@@ -315,7 +368,6 @@ export function DigitalIdCard({
             ctx.restore()
           }
 
-          // সংগঠনের পূর্ণ নাম
           ctx.fillStyle = '#ffffff'
           ctx.textAlign = 'left'
           ctx.font = 'bold 24px sans-serif'
@@ -324,7 +376,6 @@ export function DigitalIdCard({
           ctx.font = 'bold 16px sans-serif'
           ctx.fillText(`${orgNameEn.toUpperCase()} • PRESS ID`, 132, 98)
 
-          // PRESS ব্যাজ
           ctx.fillStyle = '#ffffff'
           drawRoundedRect(ctx, 616, 52, 112, 44, 22)
           ctx.fill()
@@ -333,7 +384,6 @@ export function DigitalIdCard({
           ctx.font = 'bold 18px sans-serif'
           ctx.fillText('PRESS', 672, 81)
 
-          // ছবি
           ctx.strokeStyle = '#22d3ee'
           ctx.lineWidth = 6
           drawRoundedRect(ctx, 290, 195, 180, 180, 28)
@@ -341,8 +391,11 @@ export function DigitalIdCard({
           ctx.save()
           drawRoundedRect(ctx, 293, 198, 174, 174, 25)
           ctx.clip()
-          if (includeExternalImages && avatarImg) {
-            ctx.drawImage(avatarImg, 293, 198, 174, 174)
+          if (avatarImg) {
+            const scale = Math.max(174 / avatarImg.width, 174 / avatarImg.height)
+            const dw = avatarImg.width * scale
+            const dh = avatarImg.height * scale
+            ctx.drawImage(avatarImg, 293 + (174 - dw) / 2, 198, dw, dh)
           } else {
             ctx.fillStyle = '#0284c7'
             ctx.fillRect(293, 198, 174, 174)
@@ -353,7 +406,6 @@ export function DigitalIdCard({
           }
           ctx.restore()
 
-          // নাম ও পদবি
           ctx.fillStyle = '#ffffff'
           ctx.font = 'bold 34px sans-serif'
           wrapCanvasText(ctx, member.full_name, 380, 428, 660, 40, 'center')
@@ -366,7 +418,6 @@ export function DigitalIdCard({
           ctx.textAlign = 'center'
           ctx.fillText(roleLabel, 380, afterNameY + 32)
 
-          // তথ্য বক্স
           ctx.fillStyle = 'rgba(255, 255, 255, 0.09)'
           drawRoundedRect(ctx, 48, boxY, 664, boxH, 24)
           ctx.fill()
@@ -412,7 +463,6 @@ export function DigitalIdCard({
             bottomLineY
           )
 
-          // QR বক্স
           ctx.fillStyle = '#ffffff'
           drawRoundedRect(ctx, 48, qrBoxY, 664, 210, 24)
           ctx.fill()
@@ -444,20 +494,32 @@ export function DigitalIdCard({
           ctx.font = 'bold 16px sans-serif'
           ctx.fillText('● Active & Verified', 292, qrBoxY + 173)
 
-          // ফুটার
+          // অনুমোদনকারী স্ট্রিপ
+          ctx.textAlign = 'left'
+          ctx.fillStyle = '#cbd5e1'
+          ctx.font = '16px sans-serif'
+          ctx.fillText(pick('কর্তৃপক্ষের অনুমোদন:', 'Authorised By:'), 52, authY)
+          ctx.textAlign = 'right'
+          ctx.fillStyle = '#a5f3fc'
+          ctx.font = 'bold 16px sans-serif'
+          ctx.fillText(
+            pick('কার্যনির্বাহী পরিষদ, MBSTURU', 'Executive Council, MBSTURU'),
+            708,
+            authY
+          )
+
           ctx.fillStyle = '#94a3b8'
           ctx.textAlign = 'center'
-          ctx.font = '16px sans-serif'
+          ctx.font = '15px sans-serif'
           ctx.fillText(
             pick(
-              'মাভাবিপ্রবি, সন্তোষ, টাঙ্গাইল-১৯০২ · অনুমোদিত প্রেস কার্ড',
+              'মাভাবিপ্রবি, সন্তোষ, টাঙ্গাইল-১৯০২ · অফিশিয়াল ডিজিটাল প্রেস কার্ড',
               'MBSTU, Santosh, Tangail-1902 · Official Digital Press Card'
             ),
             380,
-            totalH - 28
+            totalH - 22
           )
         } else {
-          // সনদপত্র PNG (ল্যান্ডস্কেপ)
           canvas.width = 1200
           canvas.height = 860
 
@@ -475,12 +537,11 @@ export function DigitalIdCard({
           ctx.lineWidth = 2
           ctx.strokeRect(42, 42, 1116, 776)
 
-          // লোগো
           ctx.fillStyle = '#ffffff'
           ctx.beginPath()
           ctx.arc(600, 110, 44, 0, Math.PI * 2)
           ctx.fill()
-          if (includeExternalImages && logoImg) {
+          if (logoImg) {
             ctx.save()
             ctx.beginPath()
             ctx.arc(600, 110, 40, 0, Math.PI * 2)
@@ -529,7 +590,6 @@ export function DigitalIdCard({
           const bodyLine = pick(certificateTextBn, certificateTextEn)
           wrapCanvasText(ctx, bodyLine, 600, 464, 960, 32, 'center')
 
-          // নিচের তথ্য + স্বাক্ষর + QR
           ctx.textAlign = 'left'
           ctx.fillStyle = '#67e8f9'
           ctx.font = 'bold 18px monospace'
@@ -549,15 +609,18 @@ export function DigitalIdCard({
             736
           )
 
-          // স্বাক্ষর লাইন
-          ctx.strokeStyle = 'rgba(255,255,255,0.45)'
-          ctx.lineWidth = 2
-          ctx.beginPath()
-          ctx.moveTo(475, 705)
-          ctx.lineTo(735, 705)
-          ctx.stroke()
+          // ইস্যুকারীর ইটালিক স্বাক্ষর ও সিল
           ctx.textAlign = 'center'
           ctx.fillStyle = '#fde68a'
+          ctx.font = 'italic 22px serif'
+          ctx.fillText(orgNameEn, 605, 692)
+          ctx.strokeStyle = 'rgba(252,211,77,0.55)'
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.moveTo(475, 706)
+          ctx.lineTo(735, 706)
+          ctx.stroke()
+          ctx.fillStyle = '#fcd34d'
           ctx.font = 'bold 17px sans-serif'
           ctx.fillText(
             pick('অনুমোদিত স্বাক্ষর ও সিল', 'Authorised Signatory'),
@@ -572,7 +635,6 @@ export function DigitalIdCard({
             760
           )
 
-          // QR বক্স
           ctx.fillStyle = '#ffffff'
           drawRoundedRect(ctx, 940, 610, 165, 165, 16)
           ctx.fill()
@@ -582,13 +644,7 @@ export function DigitalIdCard({
         return canvas.toDataURL('image/png')
       }
 
-      let dataUrl = ''
-      try {
-        dataUrl = drawCard(true)
-      } catch {
-        dataUrl = drawCard(false)
-      }
-
+      const dataUrl = drawCard()
       const a = document.createElement('a')
       a.href = dataUrl
       a.download = `${serialCode}-${viewMode === 'id_card' ? 'press-card' : 'certificate'}.png`
@@ -633,18 +689,18 @@ export function DigitalIdCard({
 
   const renderCardOrCertificate = (isPrint = false) =>
     viewMode === 'id_card' ? (
-      /* ==================== ১. ডিজিটাল প্রেস আইডি কার্ড ==================== */
       <div
         className={`hero-daylight-dark-surface w-full max-w-sm rounded-3xl overflow-hidden border-2 border-cyan-400/60 bg-gradient-to-br from-[#07143a] via-[#0b2559] to-[#083344] text-white shadow-2xl ${
           isPrint ? 'mx-auto shadow-none' : ''
         }`}
       >
-        {/* হেডার — সংগঠনের পূর্ণ নাম */}
         <div className="bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-700 px-4 py-3.5 flex items-center gap-3 border-b border-white/20">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={orgLogoUrl || '/logo.png'}
             alt={orgNameEn}
+            loading="eager"
+            decoding="sync"
             className="size-11 rounded-full object-cover bg-white p-0.5 ring-2 ring-white/85 shrink-0"
           />
           <div className="min-w-0 flex-1 space-y-0.5">
@@ -660,7 +716,6 @@ export function DigitalIdCard({
           </span>
         </div>
 
-        {/* সদস্যের ছবি ও তথ্য */}
         <div className="p-5 space-y-4">
           <div className="flex flex-col items-center text-center space-y-2">
             <div className="relative">
@@ -669,6 +724,8 @@ export function DigitalIdCard({
                 <img
                   src={member.avatar_url}
                   alt={member.full_name}
+                  loading="eager"
+                  decoding="sync"
                   className="size-24 rounded-2xl object-cover object-top ring-4 ring-cyan-400/70 shadow-xl bg-slate-900"
                 />
               ) : (
@@ -697,7 +754,6 @@ export function DigitalIdCard({
             </div>
           </div>
 
-          {/* একাডেমিক, গণমাধ্যম, রক্তের গ্রুপ ও মেয়াদ */}
           <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 space-y-2 text-xs">
             {member.department && (
               <p className="flex items-start gap-2 text-slate-100 leading-snug">
@@ -736,7 +792,6 @@ export function DigitalIdCard({
             </div>
           </div>
 
-          {/* QR কোড ভেরিফিকেশন বক্স */}
           <div className="flex items-center gap-3 rounded-2xl bg-white p-3 text-slate-900 shadow-inner">
             <div className="size-24 sm:size-28 shrink-0 rounded-xl overflow-hidden border border-slate-200 bg-white flex items-center justify-center">
               <QrCodeImage
@@ -768,7 +823,6 @@ export function DigitalIdCard({
             </div>
           </div>
 
-          {/* স্বাক্ষর স্ট্রিপ */}
           <div className="flex items-center justify-between px-1 pt-1 text-[10px] text-slate-300">
             <span>{pick('কর্তৃপক্ষের অনুমোদন:', 'Authorised By:')}</span>
             <span className="font-semibold text-cyan-200 border-t border-cyan-300/40 pt-0.5">
@@ -777,7 +831,6 @@ export function DigitalIdCard({
           </div>
         </div>
 
-        {/* ফুটার */}
         <div className="bg-slate-950/85 px-4 py-2.5 text-center border-t border-white/10 flex items-center justify-between gap-2 text-[10px] text-slate-300">
           <span>{pick('মাভাবিপ্রবি, সন্তোষ, টাঙ্গাইল-১৯০২', 'MBSTU, Santosh, Tangail-1902')}</span>
           {!hideVerifyLink && !isPrint && (
@@ -792,7 +845,6 @@ export function DigitalIdCard({
         </div>
       </div>
     ) : (
-      /* ==================== ২. অফিশিয়াল সদস্য সনদপত্র ==================== */
       <div
         className={`hero-daylight-dark-surface w-full min-w-0 max-w-2xl rounded-3xl border-4 border-amber-400/75 bg-gradient-to-br from-[#081235] via-[#0c1e4a] to-[#0f172a] p-3 sm:p-8 text-white shadow-2xl relative overflow-hidden ${
           isPrint ? 'mx-auto shadow-none' : ''
@@ -804,6 +856,8 @@ export function DigitalIdCard({
             <img
               src={orgLogoUrl || '/logo.png'}
               alt={orgNameEn}
+              loading="eager"
+              decoding="sync"
               className="size-14 rounded-full object-cover bg-white p-0.5 ring-2 ring-amber-400 shadow-lg"
             />
             <p className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
@@ -887,9 +941,14 @@ export function DigitalIdCard({
         @media print {
           @page {
             size: auto;
-            margin: 10mm;
+            margin: 6mm;
           }
+          html:has(body.printing-id-card),
           body.printing-id-card {
+            height: auto !important;
+            min-height: 0 !important;
+            max-height: none !important;
+            overflow: visible !important;
             background: #ffffff !important;
             margin: 0 !important;
             padding: 0 !important;
@@ -902,8 +961,17 @@ export function DigitalIdCard({
             justify-content: center !important;
             align-items: flex-start !important;
             width: 100% !important;
-            padding: 8mm 0 !important;
+            height: auto !important;
+            padding: 0 !important;
+            margin: 0 !important;
             background: #ffffff !important;
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+          body.printing-id-card #mbstu-print-portal > * {
+            max-height: 252mm !important;
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
           }
           body.printing-id-card #mbstu-print-portal * {
             -webkit-print-color-adjust: exact !important;
@@ -965,24 +1033,39 @@ export function DigitalIdCard({
             )}
           </button>
 
-          <button
-            type="button"
-            disabled={downloadingPng}
-            onClick={handleDownloadPng}
-            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white px-3.5 py-2 shadow cursor-pointer transition disabled:opacity-50"
-          >
-            <Download className="size-3.5" />
-            <span>{downloadingPng ? '...' : pick('ছবি সেভ (PNG)', 'Save PNG')}</span>
-          </button>
+          {/* ডাউনলোড ও প্রিন্ট শুধুমাত্র লগইন থাকা কার্ডের মালিকের জন্য */}
+          {canDownloadOrPrint ? (
+            <>
+              <button
+                type="button"
+                disabled={downloadingPng}
+                onClick={handleDownloadPng}
+                className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white px-3.5 py-2 shadow cursor-pointer transition disabled:opacity-50"
+              >
+                <Download className="size-3.5" />
+                <span>{downloadingPng ? '...' : pick('ছবি সেভ (PNG)', 'Save PNG')}</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={handlePrintCard}
-            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 shadow cursor-pointer transition"
-          >
-            <Printer className="size-3.5" />
-            <span>{pick('প্রিন্ট / PDF', 'Print / PDF')}</span>
-          </button>
+              <button
+                type="button"
+                onClick={handlePrintCard}
+                className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 shadow cursor-pointer transition"
+              >
+                <Printer className="size-3.5" />
+                <span>{pick('প্রিন্ট / PDF', 'Print / PDF')}</span>
+              </button>
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800/80 border border-slate-600 text-slate-200 px-3 py-2 text-[11px] font-semibold">
+              <Lock className="size-3.5 text-amber-300 shrink-0" />
+              <span>
+                {pick(
+                  'ডাউনলোড/প্রিন্ট শুধু কার্ডের মালিকের জন্য',
+                  'Download restricted to card holder'
+                )}
+              </span>
+            </span>
+          )}
         </div>
       </div>
 
@@ -992,6 +1075,7 @@ export function DigitalIdCard({
       {/* প্রিন্টের জন্য আইসোলেটেড পোর্টাল */}
       {mounted &&
         printActive &&
+        canDownloadOrPrint &&
         createPortal(
           <div id="mbstu-print-portal" className="hidden">
             {renderCardOrCertificate(true)}
