@@ -7,6 +7,8 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  CreditCard,
+  Droplet,
   ExternalLink,
   GraduationCap,
   Hash,
@@ -14,6 +16,7 @@ import {
   Newspaper,
   Phone,
   RefreshCw,
+  Save,
   Search,
   Shield,
   ShieldCheck,
@@ -23,6 +26,8 @@ import {
   XCircle,
 } from "lucide-react"
 import {
+  SB_URL,
+  SB_KEY,
   getAllProfilesAdmin,
   removeReporter,
   setProfileApproved,
@@ -31,6 +36,11 @@ import {
   type Profile,
   type UserType,
 } from "../../lib/sb"
+import {
+  parseBioMetadata,
+  encodeBioMetadata,
+  getMemberSerialCode,
+} from "../../lib/member-skills"
 
 const SECTION_META: Array<{
   key: UserType
@@ -94,6 +104,7 @@ export default function UsersManager({
 }) {
   const [section, setSection] = useState<UserType>(initialSection)
   const [allUsers, setAllUsers] = useState<Profile[]>([])
+  const [pressIdDrafts, setPressIdDrafts] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
@@ -109,6 +120,11 @@ export default function UsersManager({
     try {
       const rows = await getAllProfilesAdmin(token)
       setAllUsers(rows)
+      const drafts: Record<string, string> = {}
+      rows.forEach((r) => {
+        drafts[r.id] = parseBioMetadata(r.bio).pressId || ""
+      })
+      setPressIdDrafts(drafts)
     } catch (e) {
       setMsg("❌ " + (e instanceof Error ? e.message : "তালিকা লোড করা যায়নি"))
     }
@@ -142,6 +158,8 @@ export default function UsersManager({
       if (statusFilter === "approved" && !u.approved) return false
       if (statusFilter === "pending" && u.approved) return false
       if (!q) return true
+      const meta = parseBioMetadata(u.bio)
+      const serialCode = getMemberSerialCode(u.id, meta.pressId)
       return [
         u.full_name,
         u.email,
@@ -153,6 +171,8 @@ export default function UsersManager({
         u.designation,
         u.office_section,
         u.newspaper_name,
+        serialCode,
+        meta.bloodGroup,
       ]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q))
@@ -223,6 +243,42 @@ export default function UsersManager({
       await onChanged?.()
     } catch (e) {
       setMsg("❌ " + (e instanceof Error ? e.message : "অনুমতি পরিবর্তন করা যায়নি"))
+    }
+    setBusyId(null)
+  }
+
+  async function handleSavePressId(u: Profile) {
+    setBusyId(u.id)
+    setMsg("")
+    try {
+      const meta = parseBioMetadata(u.bio)
+      const nextPressId = (pressIdDrafts[u.id] || "").trim().toUpperCase() || null
+      const nextBio = encodeBioMetadata(meta.bioText, meta.skills, meta.bloodGroup, nextPressId)
+
+      const res = await fetch(`${SB_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(u.id)}`, {
+        method: "PATCH",
+        headers: {
+          apikey: SB_KEY,
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal",
+        },
+        body: JSON.stringify({ bio: nextBio }),
+      })
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}))
+        throw new Error(j.message || `ত্রুটি (${res.status})`)
+      }
+
+      setAllUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, bio: nextBio } : x)))
+      setMsg(
+        nextPressId
+          ? `✅ ${u.full_name}-এর স্থায়ী প্রেস আইডি "${nextPressId}" সংরক্ষিত হয়েছে`
+          : `✅ ${u.full_name}-এর কাস্টম প্রেস আইডি সরিয়ে ডিফল্ট করা হয়েছে`
+      )
+      await onChanged?.()
+    } catch (e) {
+      setMsg("❌ " + (e instanceof Error ? e.message : "প্রেস আইডি সংরক্ষণ করা যায়নি"))
     }
     setBusyId(null)
   }
@@ -319,7 +375,7 @@ export default function UsersManager({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
             <input
               className="w-full rounded-xl border border-slate-300 bg-slate-50 pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-cyan-600"
-              placeholder={`${activeMeta.label}-এর নাম, ফোন, ইমেইল, বিভাগ বা আইডি দিয়ে খুঁজুন...`}
+              placeholder={`${activeMeta.label}-এর নাম, ফোন, ইমেইল, প্রেস আইডি বা বিভাগ দিয়ে খুঁজুন...`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -375,6 +431,8 @@ export default function UsersManager({
             const isSelfOrAdmin = u.id === currentAdminId || u.role === "admin"
             const isMod = u.role === "moderator"
             const uType = resolveUserType(u)
+            const meta = parseBioMetadata(u.bio)
+            const serialCode = getMemberSerialCode(u.id, meta.pressId)
 
             return (
               <div
@@ -434,7 +492,8 @@ export default function UsersManager({
                       </div>
 
                       <p className="text-[11px] text-slate-500">
-                        নিবন্ধন: {new Date(u.created_at).toLocaleDateString("bn-BD")}
+                        নিবন্ধন: {new Date(u.created_at).toLocaleDateString("bn-BD")} ·{" "}
+                        <span className="font-mono font-bold text-cyan-800">{serialCode}</span>
                       </p>
                     </div>
                   </div>
@@ -506,12 +565,42 @@ export default function UsersManager({
                       <span>পত্রিকা/মিডিয়া: <b className="text-slate-900">{u.newspaper_name}</b></span>
                     </p>
                   )}
-                  {u.bio && (
+                  {meta.bloodGroup && (
+                    <p className="flex items-center gap-1.5">
+                      <Droplet className="size-3.5 text-rose-600 shrink-0" />
+                      <span>রক্তের গ্রুপ: <b className="text-slate-900">{meta.bloodGroup}</b></span>
+                    </p>
+                  )}
+                  {meta.bioText && (
                     <p className="sm:col-span-2 text-slate-600 border-t border-slate-200 pt-1.5 mt-0.5">
-                      পরিচিতি: {u.bio}
+                      পরিচিতি: {meta.bioText}
                     </p>
                   )}
                 </div>
+
+                {/* স্থায়ী প্রেস আইডি নির্ধারণ (অ্যাডমিন কন্ট্রোল) */}
+                {u.approved && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50/50 p-2.5">
+                    <CreditCard className="size-3.5 text-cyan-700 shrink-0" />
+                    <input
+                      className="flex-1 min-w-[160px] rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-mono text-slate-900 focus:border-cyan-600 focus:outline-none"
+                      placeholder={`স্থায়ী প্রেস আইডি (যেমন: MBSTURU-2026-001)`}
+                      value={pressIdDrafts[u.id] ?? ""}
+                      onChange={(e) =>
+                        setPressIdDrafts((prev) => ({ ...prev, [u.id]: e.target.value }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      disabled={busyId === u.id}
+                      onClick={() => handleSavePressId(u)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white px-3 py-1.5 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      <Save className="size-3" />
+                      <span>প্রেস আইডি সেভ</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* অ্যাকশন বাটনসমূহ */}
                 {!isSelfOrAdmin && (
