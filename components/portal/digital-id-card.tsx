@@ -22,6 +22,7 @@ import {
 import { POSITIONS } from '@/lib/sb'
 import { getMemberSerialCode } from '@/lib/member-skills'
 import { useLang } from '@/lib/i18n'
+import { useSiteSettings } from './site-settings-context'
 import { QrCodeImage } from './qr-code-image'
 
 export interface DigitalMemberInfo {
@@ -106,6 +107,7 @@ function withCacheBust(url: string): string {
 
 function imageViaElement(src: string, useCors: boolean): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
+    if (!src) return resolve(null)
     let done = false
     const finish = (val: HTMLImageElement | null) => {
       if (done) return
@@ -242,6 +244,9 @@ export function DigitalIdCard({
   allowDownload?: boolean
 }) {
   const { lang, pick } = useLang()
+  const settings = useSiteSettings()
+  const sigs = settings.signatures || {}
+
   const [viewMode, setViewMode] = useState<'id_card' | 'certificate'>('id_card')
   const [origin, setOrigin] = useState(CANONICAL_BASE)
   const [copied, setCopied] = useState(false)
@@ -280,6 +285,11 @@ export function DigitalIdCard({
   const roleLabel = pick(roles.bn, roles.en)
   const issueText = formatMonthYear(member.created_at, lang, 0)
   const validThruText = formatMonthYear(member.created_at, lang, 1)
+
+  const presidentDisplayName = pick(
+    sigs.presidentNameBn || 'মো. আলিফ হোসেন',
+    sigs.presidentNameEn || 'Md. Alif Hossain'
+  )
 
   async function copyVerifyLink() {
     try {
@@ -331,10 +341,12 @@ export function DigitalIdCard({
         color: { dark: '#000000', light: '#FFFFFF' },
       })
 
-      const [qrImg, logoImg, avatarImg] = await Promise.all([
+      const [qrImg, logoImg, avatarImg, presSigImg, sealImg] = await Promise.all([
         loadCanvasImage(qrDataUrl),
         loadCanvasImage(orgLogoUrl || '/logo.png'),
         member.avatar_url ? loadCanvasImage(member.avatar_url) : Promise.resolve(null),
+        sigs.presidentSignatureUrl ? loadCanvasImage(sigs.presidentSignatureUrl) : Promise.resolve(null),
+        sigs.sealUrl ? loadCanvasImage(sigs.sealUrl) : Promise.resolve(null),
       ])
 
       const drawCard = (includeImages: boolean) => {
@@ -640,29 +652,37 @@ export function DigitalIdCard({
             736
           )
 
+          // স্বাক্ষর বা সিল ক্যানভাসে আঁকা
+          if (includeImages && presSigImg) {
+            ctx.drawImage(presSigImg, 480, 620, 160, 70)
+          }
+          if (includeImages && sealImg) {
+            ctx.drawImage(sealImg, 670, 600, 90, 90)
+          }
+
           ctx.textAlign = 'center'
           ctx.fillStyle = '#fde68a'
-          ctx.font = 'italic 22px serif'
-          ctx.fillText(orgNameEn, 605, 692)
+          ctx.font = 'bold 17px sans-serif'
+          ctx.fillText(presidentDisplayName, 605, 714)
           ctx.strokeStyle = 'rgba(252,211,77,0.55)'
           ctx.lineWidth = 2
           ctx.beginPath()
-          ctx.moveTo(475, 706)
-          ctx.lineTo(735, 706)
+          ctx.moveTo(475, 724)
+          ctx.lineTo(735, 724)
           ctx.stroke()
           ctx.fillStyle = '#fcd34d'
           ctx.font = 'bold 17px sans-serif'
           ctx.fillText(
             pick('অনুমোদিত স্বাক্ষর ও সিল', 'Authorised Signatory'),
             605,
-            734
+            752
           )
           ctx.fillStyle = '#cbd5e1'
           ctx.font = '15px sans-serif'
           ctx.fillText(
             pick('কার্যনির্বাহী পরিষদ, মাভাবিপ্রবি রিপোর্টার্স ইউনিটি', `Executive Council, ${orgNameEn}`),
             605,
-            760
+            778
           )
 
           ctx.fillStyle = '#ffffff'
@@ -942,15 +962,28 @@ export function DigitalIdCard({
               </p>
             </div>
 
+            {/* সনদের নিচে ডিজিটাল স্বাক্ষর ও সিল */}
             <div className="text-center space-y-1 px-2 shrink-0">
-              <div className="w-36 border-b border-amber-300/60 pb-1 font-serif italic text-amber-200 text-xs">
-                {orgNameEn}
+              <div className="h-12 w-36 mx-auto flex items-center justify-center">
+                {sigs.presidentSignatureUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={sigs.presidentSignatureUrl}
+                    alt="President Signature"
+                    className="max-h-full max-w-full object-contain filter invert contrast-200"
+                  />
+                ) : (
+                  <span className="font-serif italic text-amber-200 text-xs">
+                    {orgNameEn}
+                  </span>
+                )}
               </div>
+              <div className="w-36 border-b border-amber-300/60 pb-0.5" />
               <p className="text-[10px] font-bold text-amber-300">
-                {pick('অনুমোদিত স্বাক্ষর ও সিল', 'Authorised Signatory')}
+                {presidentDisplayName}
               </p>
-              <p className="text-[10px] text-slate-300">
-                {pick('কার্যনির্বাহী পরিষদ', 'Executive Council')}
+              <p className="text-[9.5px] text-slate-300">
+                {pick('সভাপতি, কার্যনির্বাহী পরিষদ', 'President, Executive Council')}
               </p>
             </div>
 
