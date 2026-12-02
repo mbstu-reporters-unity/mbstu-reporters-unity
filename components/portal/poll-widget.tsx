@@ -1,14 +1,17 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { BarChart3, Copy, Share2 } from "lucide-react"
+import Link from "next/link"
+import { BarChart3, ChevronLeft, ChevronRight, Copy, Share2 } from "lucide-react"
 import {
   getCampusPolls,
-  getPollVotes,
+  getPollStats,
   castPollVote,
   type CampusPoll,
-  type PollVoteRow,
+  type PollStatsResult,
 } from "@/lib/polls-podcasts"
+
+const LOCAL_VOTES_KEY = "mbstu_poll_votes_v1"
 
 function getDeviceId(): string {
   try {
@@ -23,6 +26,42 @@ function getDeviceId(): string {
   }
 }
 
+function readLocalVotes(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(LOCAL_VOTES_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === "object" ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveLocalVote(pollId: string, optionId: string) {
+  try {
+    const cur = readLocalVotes()
+    cur[pollId] = optionId
+    localStorage.setItem(LOCAL_VOTES_KEY, JSON.stringify(cur))
+  } catch {}
+}
+
+function isPollExpired(poll: CampusPoll): boolean {
+  if (!poll.expires_at) return false
+  const ms = Date.parse(poll.expires_at)
+  return Number.isFinite(ms) && Date.now() > ms
+}
+
+function fmtDeadline(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ""
+  return new Intl.DateTimeFormat("bn-BD", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Dhaka",
+  }).format(d)
+}
+
 const bn = (n: number | string) => String(n).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)])
 
 export function PollWidget({
@@ -35,30 +74,58 @@ export function PollWidget({
   kalbela?: boolean
 }) {
   const [polls, setPolls] = useState<CampusPoll[]>([])
-  const [votes, setVotes] = useState<PollVoteRow[]>([])
+  const [stats, setStats] = useState<PollStatsResult>({ counts: {}, totals: {}, myVotes: {} })
+  const [localVotes, setLocalVotes] = useState<Record<string, string>>({})
   const [devId, setDevId] = useState("")
+  const [activeSlide, setActiveSlide] = useState(0)
   const [busyPoll, setBusyPoll] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [shareStatus, setShareStatus] = useState<Record<string, string>>({})
+  const [voteErrors, setVoteErrors] = useState<Record<string, string>>({})
 
-  async function copyPollLink(poll: CampusPoll) {
+  function showShareMessage(pollId: string, text: string) {
+    setShareStatus((prev) => ({ ...prev, [pollId]: text }))
+    setTimeout(() => setShareStatus((prev) => ({ ...prev, [pollId]: "" })), 2500)
+  }
+
+  async function copyPollLink(poll: CampusPoll, message = "জরিপের লিংক কপি হয়েছে!") {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/polls#${encodeURIComponent(poll.id)}`)
-      setShareStatus((prev) => ({ ...prev, [poll.id]: "জরিপের লিংক কপি হয়েছে!" }))
-      setTimeout(() => setShareStatus((prev) => ({ ...prev, [poll.id]: "" })), 2500)
+      showShareMessage(poll.id, message)
     } catch {
-      setShareStatus((prev) => ({ ...prev, [poll.id]: "লিংক কপি করা যায়নি।" }))
+      showShareMessage(poll.id, "লিংক কপি করা যায়নি।")
+    }
+  }
+
+  async function shareNativeOrCopy(poll: CampusPoll, fallbackMsg?: string) {
+    const url = `${window.location.origin}/polls#${encodeURIComponent(poll.id)}`
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "অনলাইন জরিপ",
+          text: poll.question,
+          url,
+        })
+        return
+      }
+      await copyPollLink(poll, fallbackMsg)
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return
+      await copyPollLink(poll, fallbackMsg)
     }
   }
 
   function openSocialShare(service: "facebook" | "whatsapp" | "x" | "messenger", poll: CampusPoll) {
+    if (service === "messenger") {
+      void shareNativeOrCopy(poll, "লিংক কপি হয়েছে—মেসেঞ্জারে পেস্ট করে শেয়ার করুন!")
+      return
+    }
     const url = encodeURIComponent(`${window.location.origin}/polls#${encodeURIComponent(poll.id)}`)
     const text = encodeURIComponent(poll.question)
     const targets = {
       facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
       whatsapp: `https://api.whatsapp.com/send?text=${text}%20${url}`,
       x: `https://twitter.com/intent/tweet?text=${text}&url=${url}`,
-      messenger: `fb-messenger://share/?link=${url}`,
     }
     window.open(targets[service], "_blank", "noopener,noreferrer")
   }
@@ -66,32 +133,74 @@ export function PollWidget({
   useEffect(() => {
     const id = getDeviceId()
     setDevId(id)
+    setLocalVotes(readLocalVotes())
 
     getCampusPolls(false)
       .then(async (rows) => {
         setPolls(rows)
         if (rows.length > 0) {
-          const v = await getPollVotes(rows.map((r) => r.id))
-          setVotes(v)
+          const s = await getPollStats(rows.map((r) => r.id), id)
+          setStats(s)
         }
         setLoaded(true)
       })
       .catch(() => setLoaded(true))
   }, [])
 
-  async function handleVote(pollId: string, optionId: string) {
-    if (!devId || busyPoll === pollId) return
-    const already = votes.some((v) => v.poll_id === pollId && v.device_id === devId)
+  useEffect(() => {
+    if (!loaded || !standalone || typeof window === "undefined") return
+    const rawHash = window.location.hash.replace(/^#/, "")
+    if (!rawHash) return
+    try {
+      const targetId = decodeURIComponent(rawHash)
+      const el = document.getElementById(targetId)
+      if (el) {
+        setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 80)
+      }
+    } catch {}
+  }, [loaded, standalone, polls.length])
+
+  async function handleVote(poll: CampusPoll, optionId: string) {
+    const pollId = poll.id
+    if (!devId || busyPoll === pollId || isPollExpired(poll)) return
+    const pollTotal = stats.totals[pollId] || 0
+    const already = stats.myVotes[pollId] || (pollTotal > 0 ? localVotes[pollId] : null)
     if (already) return
 
     setBusyPoll(pollId)
-    setVotes((prev) => [...prev, { poll_id: pollId, option_id: optionId, device_id: devId }])
+    setVoteErrors((prev) => ({ ...prev, [pollId]: "" }))
+
+    const prevStats = stats
+    setStats((prev) => ({
+      counts: {
+        ...prev.counts,
+        [pollId]: {
+          ...(prev.counts[pollId] || {}),
+          [optionId]: ((prev.counts[pollId] || {})[optionId] || 0) + 1,
+        },
+      },
+      totals: {
+        ...prev.totals,
+        [pollId]: (prev.totals[pollId] || 0) + 1,
+      },
+      myVotes: {
+        ...prev.myVotes,
+        [pollId]: optionId,
+      },
+    }))
 
     try {
       await castPollVote(pollId, optionId, devId)
+      saveLocalVote(pollId, optionId)
+      setLocalVotes((prev) => ({ ...prev, [pollId]: optionId }))
     } catch {
-      const fresh = await getPollVotes(polls.map((p) => p.id))
-      setVotes(fresh)
+      setStats(prevStats)
+      setVoteErrors((prev) => ({
+        ...prev,
+        [pollId]: "ভোটটি সংরক্ষণ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+      }))
+      const fresh = await getPollStats(polls.map((p) => p.id), devId)
+      setStats(fresh)
     }
     setBusyPoll(null)
   }
@@ -105,12 +214,20 @@ export function PollWidget({
     )
   }
 
+  const ongoingPolls = polls.filter((p) => !isPollExpired(p))
+  const homePool = ongoingPolls.length > 0 ? ongoingPolls : polls
+  const safeSlide = Math.min(activeSlide, homePool.length - 1)
+  const visiblePolls = standalone ? polls : [homePool[safeSlide]]
+
   return (
     <div className="w-full min-w-0 space-y-4">
-      {polls.map((poll) => {
-        const pollVotes = votes.filter((v) => v.poll_id === poll.id)
-        const totalVotes = pollVotes.length
-        const myVote = pollVotes.find((v) => v.device_id === devId)?.option_id || null
+      {visiblePolls.map((poll) => {
+        const pollCounts = stats.counts[poll.id] || {}
+        const totalVotes = stats.totals[poll.id] || 0
+        const myVote =
+          stats.myVotes[poll.id] || (totalVotes > 0 ? localVotes[poll.id] : null) || null
+        const expired = isPollExpired(poll)
+        const showResults = Boolean(myVote) || expired
         const opts = Array.isArray(poll.options) ? poll.options : []
         const pollDate = new Intl.DateTimeFormat("bn-BD", {
           day: "numeric",
@@ -122,7 +239,8 @@ export function PollWidget({
         return (
           <div
             key={poll.id}
-            className="w-full min-w-0 overflow-hidden rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-4 shadow-2xs text-[var(--theme-text-body)] space-y-3"
+            id={poll.id}
+            className="scroll-mt-24 w-full min-w-0 overflow-hidden rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-4 shadow-2xs text-[var(--theme-text-body)] space-y-3"
           >
             <div className="flex items-center justify-between gap-2 border-b border-[var(--theme-card-border)] pb-2 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
@@ -133,23 +251,52 @@ export function PollWidget({
                   <BarChart3 className="size-3.5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-xs sm:text-sm font-bold text-[#c8102e] truncate">
+                  <h3 className="text-xs sm:text-sm font-bold text-[var(--theme-brand)] truncate">
                     অনলাইন জরিপ
                   </h3>
                   <time className="text-[10px] text-[var(--theme-text-body)] opacity-75 block truncate">
                     {pollDate}
+                    {poll.expires_at
+                      ? ` · ${expired ? "সময় শেষ" : `শেষ: ${fmtDeadline(poll.expires_at)}`}`
+                      : ""}
                   </time>
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => copyPollLink(poll)}
-                aria-label="জরিপ শেয়ার করুন"
-                className="flex size-7 shrink-0 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] transition hover:border-[var(--theme-brand)] cursor-pointer"
-              >
-                <Share2 className="size-3.5" aria-hidden="true" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!standalone && homePool.length > 1 && (
+                  <div className="flex items-center gap-1 mr-1">
+                    <button
+                      type="button"
+                      onClick={() => setActiveSlide((i) => (i - 1 + homePool.length) % homePool.length)}
+                      aria-label="আগের জরিপ"
+                      className="flex size-7 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer"
+                    >
+                      <ChevronLeft className="size-3.5" />
+                    </button>
+                    <span className="text-[11px] font-bold tabular-nums text-[var(--theme-text-title)] px-1">
+                      {bn(safeSlide + 1)}/{bn(homePool.length)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveSlide((i) => (i + 1) % homePool.length)}
+                      aria-label="পরের জরিপ"
+                      className="flex size-7 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer"
+                    >
+                      <ChevronRight className="size-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void shareNativeOrCopy(poll)}
+                  aria-label="জরিপ শেয়ার করুন"
+                  className="flex size-7 shrink-0 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] transition hover:border-[var(--theme-brand)] cursor-pointer"
+                >
+                  <Share2 className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             {poll.image_url && (
@@ -167,16 +314,16 @@ export function PollWidget({
               {poll.question}
             </p>
 
-            {myVote && (
+            {showResults && (
               <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--theme-text-title)] border-b border-[var(--theme-card-border)] pb-1">
-                <span>ফলাফল</span>
-                <span className="text-[#c8102e] shrink-0">মোট ভোট - {bn(totalVotes)}</span>
+                <span>{expired ? "চূড়ান্ত ফলাফল" : "ফলাফল"}</span>
+                <span className="text-[var(--theme-brand)] shrink-0">মোট ভোট - {bn(totalVotes)}</span>
               </div>
             )}
 
             <div className="space-y-1.5 w-full min-w-0">
               {opts.map((opt) => {
-                const count = pollVotes.filter((v) => v.option_id === opt.id).length
+                const count = pollCounts[opt.id] || 0
                 const pct = totalVotes > 0 ? (count / totalVotes) * 100 : 0
                 const pctFormatted = pct.toFixed(2)
                 const isMine = myVote === opt.id
@@ -185,17 +332,17 @@ export function PollWidget({
                   <button
                     key={opt.id}
                     type="button"
-                    disabled={Boolean(myVote) || busyPoll === poll.id}
-                    onClick={() => handleVote(poll.id, opt.id)}
+                    disabled={Boolean(myVote) || expired || busyPoll === poll.id}
+                    onClick={() => handleVote(poll, opt.id)}
                     className={`relative w-full min-w-0 overflow-hidden rounded-lg border p-2 text-left transition ${
                       isMine
                         ? "border-[#c8102e] bg-red-500/10 text-[var(--theme-text-title)] font-bold"
-                        : myVote
+                        : showResults
                           ? "border-[var(--theme-card-border)] bg-transparent text-[var(--theme-text-body)] cursor-default"
                           : "border-[var(--theme-card-border)] bg-transparent text-[var(--theme-text-title)] hover:border-[#c8102e] hover:bg-[var(--theme-brand-soft)] cursor-pointer active:scale-[0.99]"
                     }`}
                   >
-                    {myVote && (
+                    {showResults && (
                       <div
                         className="absolute inset-y-0 left-0 transition-all duration-500 bg-red-600/20"
                         style={{ width: `${pct}%` }}
@@ -214,7 +361,7 @@ export function PollWidget({
                         <span className="break-words text-left">{opt.label}</span>
                       </span>
 
-                      {myVote && (
+                      {showResults && (
                         <span className="shrink-0 text-xs font-bold tabular-nums text-[var(--theme-text-title)]">
                           {bn(pctFormatted)}%
                         </span>
@@ -225,9 +372,17 @@ export function PollWidget({
               })}
             </div>
 
+            {voteErrors[poll.id] && (
+              <p role="alert" className="text-center text-xs font-bold text-rose-500">
+                {voteErrors[poll.id]}
+              </p>
+            )}
+
             <div className="text-center pt-0.5 text-xs text-[var(--theme-text-body)]">
               {myVote ? (
                 <span>মোট ভোটারঃ <b className="text-[var(--theme-text-title)]">{bn(totalVotes)} জন</b></span>
+              ) : expired ? (
+                <span className="text-[11px] font-semibold opacity-80">ভোটগ্রহণের সময়সীমা শেষ হয়েছে</span>
               ) : (
                 <span className="text-[11px] opacity-75">যেকোনো একটি বিকল্পে ক্লিক করে ভোট দিন</span>
               )}
@@ -272,7 +427,7 @@ export function PollWidget({
               </button>
               <button
                 type="button"
-                onClick={() => copyPollLink(poll)}
+                onClick={() => void copyPollLink(poll)}
                 aria-label="লিংক কপি"
                 className="flex size-7 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] transition cursor-pointer"
               >
@@ -281,7 +436,18 @@ export function PollWidget({
             </div>
 
             {shareStatus[poll.id] && (
-              <p className="text-center text-[10px] font-bold text-[#c8102e]">{shareStatus[poll.id]}</p>
+              <p className="text-center text-[10px] font-bold text-[var(--theme-brand)]">{shareStatus[poll.id]}</p>
+            )}
+
+            {!standalone && (
+              <div className="pt-1 border-t border-[var(--theme-card-border)] text-center">
+                <Link
+                  href="/polls"
+                  className="text-xs font-bold text-[var(--theme-brand)] hover:underline"
+                >
+                  সকল জরিপ দেখুন ({bn(polls.length)}) →
+                </Link>
+              </div>
             )}
           </div>
         )
