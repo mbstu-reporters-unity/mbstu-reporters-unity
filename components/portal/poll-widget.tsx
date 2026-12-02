@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { BarChart3, ChevronLeft, ChevronRight, Copy, Share2 } from "lucide-react"
 import {
@@ -77,11 +77,13 @@ export function PollWidget({
   const [stats, setStats] = useState<PollStatsResult>({ counts: {}, totals: {}, myVotes: {} })
   const [localVotes, setLocalVotes] = useState<Record<string, string>>({})
   const [devId, setDevId] = useState("")
-  const [activeSlide, setActiveSlide] = useState(0)
   const [busyPoll, setBusyPoll] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [shareStatus, setShareStatus] = useState<Record<string, string>>({})
   const [voteErrors, setVoteErrors] = useState<Record<string, string>>({})
+
+  const sliderRef = useRef<HTMLDivElement>(null)
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([])
 
   function showShareMessage(pollId: string, text: string) {
     setShareStatus((prev) => ({ ...prev, [pollId]: text }))
@@ -225,12 +227,34 @@ export function PollWidget({
 
   const ongoingPolls = polls.filter((p) => !isPollExpired(p))
   const homePool = ongoingPolls.length > 0 ? ongoingPolls : polls
-  const safeSlide = Math.min(activeSlide, homePool.length - 1)
-  const visiblePolls = standalone ? polls : [homePool[safeSlide]]
+  const visiblePolls = standalone ? polls : homePool
+
+  function goToSlide(idx: number) {
+    const box = sliderRef.current
+    if (!box || homePool.length === 0) return
+    const wrapped = (idx + homePool.length) % homePool.length
+    const target = cardRefs.current[wrapped]
+    box.scrollTo({
+      left: target ? target.offsetLeft : wrapped * box.clientWidth,
+      behavior: "smooth",
+    })
+  }
 
   return (
-    <div className="w-full min-w-0 space-y-4">
-      {visiblePolls.map((poll) => {
+    <div
+      ref={sliderRef}
+      className={
+        standalone
+          ? "w-full min-w-0 space-y-4"
+          : "flex w-full min-w-0 overflow-x-auto snap-x snap-mandatory scrollbar-none"
+      }
+      style={
+        standalone
+          ? undefined
+          : { touchAction: "pan-x pan-y", WebkitOverflowScrolling: "touch" }
+      }
+    >
+      {visiblePolls.map((poll, idx) => {
         const pollCounts = stats.counts[poll.id] || {}
         const totalVotes = stats.totals[poll.id] || 0
         const myVote =
@@ -248,7 +272,12 @@ export function PollWidget({
           <div
             key={poll.id}
             id={poll.id}
-            className="scroll-mt-24 w-full min-w-0 overflow-hidden rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-4 shadow-2xs text-[var(--theme-text-body)] space-y-3"
+            ref={(el) => {
+              cardRefs.current[idx] = el
+            }}
+            className={`scroll-mt-24 w-full min-w-0 overflow-hidden rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-4 shadow-2xs text-[var(--theme-text-body)] space-y-3 ${
+              standalone ? "" : "shrink-0 snap-start"
+            }`}
           >
             <div className="flex items-center justify-between gap-2 border-b border-[var(--theme-card-border)] pb-2 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
@@ -276,18 +305,18 @@ export function PollWidget({
                   <div className="flex items-center gap-1 mr-1">
                     <button
                       type="button"
-                      onClick={() => setActiveSlide((i) => (i - 1 + homePool.length) % homePool.length)}
+                      onClick={() => goToSlide(idx - 1)}
                       aria-label="আগের জরিপ"
                       className="flex size-7 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer"
                     >
                       <ChevronLeft className="size-3.5" />
                     </button>
                     <span className="text-[11px] font-bold tabular-nums text-[var(--theme-text-title)] px-1">
-                      {bn(safeSlide + 1)}/{bn(homePool.length)}
+                      {bn(idx + 1)}/{bn(homePool.length)}
                     </span>
                     <button
                       type="button"
-                      onClick={() => setActiveSlide((i) => (i + 1) % homePool.length)}
+                      onClick={() => goToSlide(idx + 1)}
                       aria-label="পরের জরিপ"
                       className="flex size-7 items-center justify-center rounded border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer"
                     >
