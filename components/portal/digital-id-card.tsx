@@ -16,8 +16,10 @@ import {
   GraduationCap,
   Newspaper,
   Download,
+  Droplet,
 } from 'lucide-react'
 import { POSITIONS } from '@/lib/sb'
+import { getMemberSerialCode } from '@/lib/member-skills'
 import { useLang } from '@/lib/i18n'
 import { QrCodeImage } from './qr-code-image'
 
@@ -32,6 +34,8 @@ export interface DigitalMemberInfo {
   user_type?: string | null
   designation?: string | null
   executive_position_bn?: string | null
+  blood_group?: string | null
+  press_id?: string | null
   approved: boolean
   created_at?: string
 }
@@ -127,19 +131,10 @@ function drawRoundedRect(
   ctx.closePath()
 }
 
-function wrapCanvasText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  lineHeight: number,
-  align: CanvasTextAlign = 'center'
-): number {
+function measureLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.split(/\s+/).filter(Boolean)
   const lines: string[] = []
   let line = ''
-
   for (const word of words) {
     const test = line ? `${line} ${word}` : word
     if (ctx.measureText(test).width > maxWidth && line) {
@@ -150,7 +145,19 @@ function wrapCanvasText(
     }
   }
   if (line) lines.push(line)
+  return lines
+}
 
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number,
+  align: CanvasTextAlign = 'center'
+): number {
+  const lines = measureLines(ctx, text, maxWidth)
   ctx.textAlign = align
   lines.forEach((l, idx) => {
     ctx.fillText(l, x, y + idx * lineHeight)
@@ -198,9 +205,9 @@ export function DigitalIdCard({
     }
   }, [])
 
+  const serialCode = getMemberSerialCode(member.id, member.press_id)
   const verifyPath = `/verify-member/${encodeURIComponent(member.id)}`
   const verifyFullUrl = `${origin || CANONICAL_BASE}${verifyPath}`
-  const serialCode = `MBSTURU-${member.id.replace(/-/g, '').slice(0, 6).toUpperCase()}`
 
   const roles = resolveRoleLabels(member)
   const roleLabel = pick(roles.bn, roles.en)
@@ -248,15 +255,38 @@ export function DigitalIdCard({
         const ctx = canvas.getContext('2d')!
 
         if (viewMode === 'id_card') {
-          canvas.width = 760
-          canvas.height = 1180
+          // প্রথমে লেখার উচ্চতা মেপে ক্যানভাসের সাইজ ঠিক করা যাতে কোনো লেখা ওভারল্যাপ না করে
+          ctx.font = 'bold 34px sans-serif'
+          const nameLines = measureLines(ctx, member.full_name, 660)
+          const afterNameY = 428 + nameLines.length * 40
+          const boxY = afterNameY + 66
 
-          const bg = ctx.createLinearGradient(0, 0, 760, 1180)
+          ctx.font = 'bold 20px sans-serif'
+          const deptStr = member.department
+            ? `${member.department}${member.batch ? ` (${member.batch})` : ''}`
+            : ''
+          const deptLines = deptStr ? measureLines(ctx, deptStr, 608) : []
+          const paperLines = member.newspaper_name
+            ? measureLines(ctx, member.newspaper_name, 608)
+            : []
+
+          let contentRowsH = 26
+          if (deptLines.length > 0) contentRowsH += deptLines.length * 26 + 10
+          if (paperLines.length > 0) contentRowsH += paperLines.length * 26 + 10
+          if (member.blood_group) contentRowsH += 30
+          const boxH = Math.max(185, contentRowsH + 54)
+          const qrBoxY = boxY + boxH + 22
+          const totalH = qrBoxY + 210 + 72
+
+          canvas.width = 760
+          canvas.height = totalH
+
+          const bg = ctx.createLinearGradient(0, 0, 760, totalH)
           bg.addColorStop(0, '#07143a')
           bg.addColorStop(0.55, '#0b2559')
           bg.addColorStop(1, '#083344')
           ctx.fillStyle = bg
-          drawRoundedRect(ctx, 0, 0, 760, 1180, 36)
+          drawRoundedRect(ctx, 0, 0, 760, totalH, 36)
           ctx.fill()
 
           // হেডার ব্যান্ড
@@ -285,7 +315,7 @@ export function DigitalIdCard({
             ctx.restore()
           }
 
-          // সংগঠনের নাম (সম্পূর্ণ লেখা)
+          // সংগঠনের পূর্ণ নাম
           ctx.fillStyle = '#ffffff'
           ctx.textAlign = 'left'
           ctx.font = 'bold 24px sans-serif'
@@ -326,27 +356,26 @@ export function DigitalIdCard({
           // নাম ও পদবি
           ctx.fillStyle = '#ffffff'
           ctx.font = 'bold 34px sans-serif'
-          const afterNameY = wrapCanvasText(ctx, member.full_name, 380, 428, 660, 40, 'center')
+          wrapCanvasText(ctx, member.full_name, 380, 428, 660, 40, 'center')
 
           ctx.fillStyle = 'rgba(34, 211, 238, 0.22)'
           drawRoundedRect(ctx, 180, afterNameY + 4, 400, 42, 21)
           ctx.fill()
           ctx.fillStyle = '#a5f3fc'
           ctx.font = 'bold 20px sans-serif'
+          ctx.textAlign = 'center'
           ctx.fillText(roleLabel, 380, afterNameY + 32)
 
           // তথ্য বক্স
-          const boxY = afterNameY + 68
           ctx.fillStyle = 'rgba(255, 255, 255, 0.09)'
-          drawRoundedRect(ctx, 48, boxY, 664, 210, 24)
+          drawRoundedRect(ctx, 48, boxY, 664, boxH, 24)
           ctx.fill()
 
           ctx.textAlign = 'left'
           let infoY = boxY + 42
-          if (member.department) {
+          if (deptStr) {
             ctx.fillStyle = '#f1f5f9'
             ctx.font = 'bold 20px sans-serif'
-            const deptStr = `${member.department}${member.batch ? ` (${member.batch})` : ''}`
             infoY = wrapCanvasText(ctx, deptStr, 76, infoY, 608, 26, 'left') + 10
           }
           if (member.newspaper_name) {
@@ -354,20 +383,36 @@ export function DigitalIdCard({
             ctx.font = 'bold 20px sans-serif'
             infoY = wrapCanvasText(ctx, member.newspaper_name, 76, infoY, 608, 26, 'left') + 10
           }
+          if (member.blood_group) {
+            ctx.fillStyle = '#fda4af'
+            ctx.font = 'bold 19px sans-serif'
+            ctx.fillText(
+              `${pick('রক্তের গ্রুপ:', 'Blood Group:')} ${member.blood_group}`,
+              76,
+              infoY
+            )
+          }
+
+          const bottomLineY = boxY + boxH - 22
+          ctx.strokeStyle = 'rgba(255,255,255,0.16)'
+          ctx.lineWidth = 1.5
+          ctx.beginPath()
+          ctx.moveTo(76, bottomLineY - 26)
+          ctx.lineTo(684, bottomLineY - 26)
+          ctx.stroke()
 
           ctx.fillStyle = '#67e8f9'
-          ctx.font = 'bold 18px monospace'
-          ctx.fillText(`ID: ${serialCode}`, 76, boxY + 178)
+          ctx.font = 'bold 17px monospace'
+          ctx.fillText(`ID: ${serialCode}`, 76, bottomLineY)
           ctx.textAlign = 'right'
-          ctx.font = 'bold 17px sans-serif'
+          ctx.font = 'bold 16px sans-serif'
           ctx.fillText(
             `${pick('ইস্যু:', 'Issued:')} ${issueText}  |  ${pick('মেয়াদ:', 'Valid:')} ${validThruText}`,
             684,
-            boxY + 178
+            bottomLineY
           )
 
           // QR বক্স
-          const qrBoxY = boxY + 235
           ctx.fillStyle = '#ffffff'
           drawRoundedRect(ctx, 48, qrBoxY, 664, 210, 24)
           ctx.fill()
@@ -409,7 +454,7 @@ export function DigitalIdCard({
               'MBSTU, Santosh, Tangail-1902 · Official Digital Press Card'
             ),
             380,
-            1140
+            totalH - 28
           )
         } else {
           // সনদপত্র PNG (ল্যান্ডস্কেপ)
@@ -555,7 +600,6 @@ export function DigitalIdCard({
     }
   }
 
-  // হিউম্যানাইজড ও প্রাঞ্জল বাংলা-ইংরেজি সনদের বিবরণ
   const certificateTextBn = (() => {
     const identityPart =
       member.user_type === 'teacher'
@@ -595,7 +639,7 @@ export function DigitalIdCard({
           isPrint ? 'mx-auto shadow-none' : ''
         }`}
       >
-        {/* কার্ডের উপরের হেডার — সংগঠনের পুরো নাম দৃশ্যমান */}
+        {/* হেডার — সংগঠনের পূর্ণ নাম */}
         <div className="bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-700 px-4 py-3.5 flex items-center gap-3 border-b border-white/20">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -653,7 +697,7 @@ export function DigitalIdCard({
             </div>
           </div>
 
-          {/* একাডেমিক, গণমাধ্যম ও মেয়াদ তথ্য (কোনো লেখা কাটা যাবে না) */}
+          {/* একাডেমিক, গণমাধ্যম, রক্তের গ্রুপ ও মেয়াদ */}
           <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 space-y-2 text-xs">
             {member.department && (
               <p className="flex items-start gap-2 text-slate-100 leading-snug">
@@ -669,6 +713,15 @@ export function DigitalIdCard({
               <p className="flex items-start gap-2 text-amber-200 font-semibold leading-snug">
                 <Newspaper className="size-3.5 text-amber-300 shrink-0 mt-0.5" />
                 <span className="break-words">{member.newspaper_name}</span>
+              </p>
+            )}
+
+            {member.blood_group && (
+              <p className="flex items-center gap-2 text-rose-200 font-semibold leading-snug">
+                <Droplet className="size-3.5 text-rose-300 shrink-0" />
+                <span>
+                  {pick('রক্তের গ্রুপ:', 'Blood Group:')} {member.blood_group}
+                </span>
               </p>
             )}
 
@@ -936,7 +989,7 @@ export function DigitalIdCard({
       {/* স্ক্রিনে প্রিভিউ */}
       <div className="flex justify-center">{renderCardOrCertificate(false)}</div>
 
-      {/* প্রিন্টের জন্য আইসোলেটেড পোর্টাল — সবসময় ঠিক ১ পেজে প্রিন্ট হবে */}
+      {/* প্রিন্টের জন্য আইসোলেটেড পোর্টাল */}
       {mounted &&
         printActive &&
         createPortal(
