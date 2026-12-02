@@ -8,13 +8,21 @@ import {
   getCategoryNames, getCategories, updatePost, deletePost, uploadImage, uploadVideo,
   getPendingComments, approveComment, deleteComment,
   getReporters, updateMyProfile, createPostReturningId, removeAllImages,
+  getLeaders, POSITIONS,
   isTokenExpired, refreshSession,
 } from "../../lib/sb"
 import type { Post, PendingComment, Profile, CategoryRow, UserType } from "../../lib/sb"
 import { getCampusClubs, type ClubItem } from "../../lib/clubs"
 import { getCommunityPages, type CommunityPage } from "../../lib/pages"
 import { getAdminSubmissions } from "../../lib/submissions"
-import { MEMBER_SKILLS, parseBioAndSkills, encodeBioAndSkills } from "../../lib/member-skills"
+import {
+  MEMBER_SKILLS,
+  BLOOD_GROUPS,
+  parseBioMetadata,
+  encodeBioMetadata,
+  isPressCardEligible,
+} from "../../lib/member-skills"
+import { getSiteSettings, DEFAULT_SITE_SETTINGS, type SiteSettings } from "../../lib/site-settings"
 import LeadershipManager from "./leadership-manager"
 import NoticeManager from "./notice-manager"
 import HeroManager from "./hero-manager"
@@ -68,6 +76,7 @@ const inp = "w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-
 const smallInp = "w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-900 focus:outline-none focus:border-cyan-600"
 const btn = "w-full bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl py-3 font-bold text-sm disabled:opacity-50 cursor-pointer shadow-md transition active:scale-98"
 const lbl = "text-[11px] font-semibold text-cyan-200/90 block mb-1"
+const profileLbl = "text-xs font-bold text-slate-700 block mb-1"
 
 type Tab =
   | "posts" | "stories" | "comments" | "profile" | "leaders" | "notices"
@@ -161,6 +170,8 @@ export default function AdminPage() {
   const [appInboxCount, setAppInboxCount] = useState(0)
   const [availableClubs, setAvailableClubs] = useState<ClubItem[]>([])
   const [communityPages, setCommunityPages] = useState<CommunityPage[]>([])
+  const [myExecPositionBn, setMyExecPositionBn] = useState<string | null>(null)
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS)
 
   const [editId, setEditId] = useState<string | null>(null)
   const [editHidden, setEditHidden] = useState(false)
@@ -202,6 +213,8 @@ export default function AdminPage() {
   const [pOfficeSection, setPOfficeSection] = useState("")
   const [pBio, setPBio] = useState("")
   const [pSkills, setPSkills] = useState<string[]>([])
+  const [pBloodGroup, setPBloodGroup] = useState("")
+  const [pPressId, setPPressId] = useState("")
   const [pFile, setPFile] = useState<File | null>(null)
 
   const pFilePreview = useMemo(() => (pFile ? URL.createObjectURL(pFile) : null), [pFile])
@@ -249,9 +262,11 @@ export default function AdminPage() {
       setPDesignation(me.designation || "")
       setPOfficeSection(me.office_section || "")
 
-      const parsedBio = parseBioAndSkills(me.bio)
+      const parsedBio = parseBioMetadata(me.bio)
       setPBio(parsedBio.bioText)
       setPSkills(parsedBio.skills)
+      setPBloodGroup(parsedBio.bloodGroup || "")
+      setPPressId(parsedBio.pressId || "")
 
       const hasMain = (me.role === "admin" || me.role === "moderator") && me.approved
       if (hasMain) {
@@ -318,6 +333,7 @@ export default function AdminPage() {
     setAuthorAvatar(null)
     pickAuthorAvatarFile(null)
     setShowAuthorAvatar(true)
+    setMyExecPositionBn(null)
     setToken("")
     setMe(null)
     setMsg("")
@@ -400,6 +416,15 @@ export default function AdminPage() {
           authorAvatarInitRef.current = true
           setAuthorAvatar(p.avatar_url || null)
         }
+        const [leadersList, loadedSettings] = await Promise.all([
+          getLeaders(activeTok).catch(() => []),
+          getSiteSettings().catch(() => DEFAULT_SITE_SETTINGS),
+        ])
+        const myLeader = leadersList.find((l) => l.is_visible && l.profile_id === p.id)
+        setMyExecPositionBn(
+          myLeader ? POSITIONS.find((pos) => pos.key === myLeader.position)?.bn || myLeader.position : null
+        )
+        setSiteSettings(loadedSettings)
         await refresh(activeTok, p)
       }
     } catch (e) { await fail(e) }
@@ -501,6 +526,9 @@ export default function AdminPage() {
     try {
       let avatar = me.avatar_url || null
       if (pFile) avatar = await uploadImage(token, await shrink(pFile))
+      const preservedPressId = isAdmin
+        ? pPressId.trim().toUpperCase() || null
+        : parseBioMetadata(me.bio).pressId
       await updateMyProfile(token, me.id, {
         full_name: pName.trim(),
         newspaper_name: pPaper.trim() || null,
@@ -509,12 +537,12 @@ export default function AdminPage() {
         phone: pPhone.trim(),
         designation: pDesignation.trim() || null,
         office_section: pOfficeSection.trim() || null,
-        bio: encodeBioAndSkills(pBio, pSkills),
+        bio: encodeBioMetadata(pBio, pSkills, pBloodGroup || null, preservedPressId),
         avatar_url: avatar,
       })
       setPFile(null)
       if (!editId) setAuthorAvatar(avatar)
-      setMsg("✅ প্রোফাইল ও দক্ষতা সফলভাবে আপডেট হয়েছে")
+      setMsg("✅ প্রোফাইল, রক্তের গ্রুপ ও দক্ষতা সফলভাবে আপডেট হয়েছে")
       await loadMe(token)
     } catch (e) { await fail(e) }
     setBusy(false)
@@ -933,6 +961,15 @@ export default function AdminPage() {
   const waitingReportersCount = waiting.filter(
     (r) => (r.user_type || (r.newspaper_name ? "reporter" : "student")) === "reporter"
   ).length
+
+  const myBioMeta = parseBioMetadata(me.bio)
+  const myCardMember = {
+    ...me,
+    executive_position_bn: myExecPositionBn,
+    blood_group: myBioMeta.bloodGroup,
+    press_id: myBioMeta.pressId,
+  }
+  const canShowPressCard = isPressCardEligible(myCardMember)
 
   const navigationGroups: { groupTitle: string; items: NavItem[] }[] = [
     {
@@ -1572,40 +1609,103 @@ export default function AdminPage() {
                 </Link>
               </div>
 
-              {(pFilePreview || me.avatar_url) && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={pFilePreview || me.avatar_url || ""} alt="" className="size-24 rounded-full object-cover mx-auto ring-2 ring-emerald-500 shadow" />
-              )}
-              <input type="file" accept="image/*" onChange={(e) => setPFile(e.target.files?.[0] || null)} className="text-xs block mx-auto" />
+              <div className="flex flex-col items-center gap-2.5">
+                {(pFilePreview || me.avatar_url) && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={pFilePreview || me.avatar_url || ""} alt="" className="size-24 rounded-full object-cover object-top mx-auto ring-2 ring-emerald-500 shadow" />
+                )}
+                <label className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 text-xs font-bold cursor-pointer shadow-xs transition">
+                  <Camera className="size-3.5 text-cyan-300" />
+                  <span>{pFile ? `নির্বাচিত: ${pFile.name}` : (me.avatar_url ? "প্রোফাইল ছবি পরিবর্তন করুন" : "প্রোফাইল ছবি যোগ করুন")}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setPFile(e.target.files?.[0] || null)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input className={inp} placeholder="পূর্ণ নাম" value={pName} onChange={(e) => setPName(e.target.value)} />
-                <input className={inp} type="tel" placeholder="মোবাইল নম্বর" value={pPhone} onChange={(e) => setPPhone(e.target.value)} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={profileLbl}>পূর্ণ নাম *</label>
+                  <input className={inp} placeholder="পূর্ণ নাম" value={pName} onChange={(e) => setPName(e.target.value)} />
+                </div>
+                <div>
+                  <label className={profileLbl}>মোবাইল নম্বর *</label>
+                  <input className={inp} type="tel" placeholder="মোবাইল নম্বর" value={pPhone} onChange={(e) => setPPhone(e.target.value)} />
+                </div>
               </div>
 
               {(me.user_type === "student" || me.user_type === "teacher" || me.user_type === "reporter") && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input className={inp} placeholder="বিভাগ (Department)" value={pDept} onChange={(e) => setPDept(e.target.value)} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className={profileLbl}>বিভাগ (Department)</label>
+                    <input className={inp} placeholder="বিভাগ (Department)" value={pDept} onChange={(e) => setPDept(e.target.value)} />
+                  </div>
                   {me.user_type !== "teacher" && (
-                    <input className={inp} placeholder="ব্যাচ / সেশন" value={pBatch} onChange={(e) => setPBatch(e.target.value)} />
+                    <div>
+                      <label className={profileLbl}>ব্যাচ / সেশন</label>
+                      <input className={inp} placeholder="ব্যাচ / সেশন" value={pBatch} onChange={(e) => setPBatch(e.target.value)} />
+                    </div>
                   )}
                 </div>
               )}
 
               {(me.user_type === "teacher" || me.user_type === "staff") && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input className={inp} placeholder="পদবি (Designation)" value={pDesignation} onChange={(e) => setPDesignation(e.target.value)} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className={profileLbl}>পদবি (Designation)</label>
+                    <input className={inp} placeholder="পদবি (Designation)" value={pDesignation} onChange={(e) => setPDesignation(e.target.value)} />
+                  </div>
                   {me.user_type === "staff" && (
-                    <input className={inp} placeholder="দপ্তর / শাখা" value={pOfficeSection} onChange={(e) => setPOfficeSection(e.target.value)} />
+                    <div>
+                      <label className={profileLbl}>দপ্তর / শাখা</label>
+                      <input className={inp} placeholder="দপ্তর / শাখা" value={pOfficeSection} onChange={(e) => setPOfficeSection(e.target.value)} />
+                    </div>
                   )}
                 </div>
               )}
 
-              {me.user_type === "reporter" && (
-                <input className={inp} placeholder="পত্রিকার নাম" value={pPaper} onChange={(e) => setPPaper(e.target.value)} />
-              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {me.user_type === "reporter" && (
+                  <div>
+                    <label className={profileLbl}>পত্রিকা / গণমাধ্যমের নাম</label>
+                    <input className={inp} placeholder="পত্রিকার নাম" value={pPaper} onChange={(e) => setPPaper(e.target.value)} />
+                  </div>
+                )}
 
-              <textarea className={inp} rows={3} placeholder="সংক্ষিপ্ত পরিচিতি বা বায়ো (Bio)" value={pBio} onChange={(e) => setPBio(e.target.value)} />
+                <div>
+                  <label className={profileLbl}>রক্তের গ্রুপ (Blood Group)</label>
+                  <select
+                    className={inp}
+                    value={pBloodGroup}
+                    onChange={(e) => setPBloodGroup(e.target.value)}
+                  >
+                    <option value="">— নির্বাচন করুন (ঐচ্ছিক) —</option>
+                    {BLOOD_GROUPS.map((bg) => (
+                      <option key={bg} value={bg}>{bg}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {isAdmin && (
+                  <div>
+                    <label className={profileLbl}>স্থায়ী প্রেস আইডি নম্বর (শুধু অ্যাডমিন)</label>
+                    <input
+                      className={`${inp} font-mono`}
+                      placeholder="যেমন: MBSTURU-2026-001 (ফাঁকা রাখলে ডিফল্ট)"
+                      value={pPressId}
+                      onChange={(e) => setPPressId(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className={profileLbl}>সংক্ষিপ্ত পরিচিতি বা বায়ো (Bio)</label>
+                <textarea className={inp} rows={3} placeholder="সংক্ষিপ্ত পরিচিতি বা বায়ো (Bio)" value={pBio} onChange={(e) => setPBio(e.target.value)} />
+              </div>
 
               <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
                 <p className="text-xs font-bold text-slate-700">
@@ -1640,17 +1740,22 @@ export default function AdminPage() {
               <button className={btn} onClick={saveProfile} disabled={busy}>{busy ? "অপেক্ষা করুন..." : "প্রোফাইল সেভ করুন"}</button>
             </div>
 
-            {me.approved && (
+            {canShowPressCard && (
               <div className="bg-white rounded-2xl shadow p-5 space-y-3 border">
                 <h3 className="font-bold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
                   <CreditCard className="size-4 text-cyan-700" />
                   <span>আমার অফিশিয়াল ডিজিটাল প্রেস আইডি কার্ড ও সনদ</span>
                 </h3>
                 <p className="text-xs text-slate-500">
-                  নিচের কার্ডটি আপনার অফিশিয়াল ভেরিফাইড প্রেস কার্ড। প্রয়োজনমতো প্রিন্ট বা PDF হিসেবে সেভ করতে পারবেন।
+                  নিচের কার্ডটি আপনার অফিশিয়াল ভেরিফাইড প্রেস কার্ড। প্রয়োজনমতো PNG ছবি সেভ অথবা ১ পেজে প্রিন্ট/PDF করতে পারবেন।
                 </p>
                 <div className="pt-2">
-                  <DigitalIdCard member={me} />
+                  <DigitalIdCard
+                    member={myCardMember}
+                    orgNameBn={siteSettings.branding.orgNameBn}
+                    orgNameEn={siteSettings.branding.orgNameEn}
+                    orgLogoUrl={siteSettings.branding.orgLogoUrl}
+                  />
                 </div>
               </div>
             )}
