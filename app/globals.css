@@ -945,3 +945,31 @@ button, a, [role="button"] {
     animation: trFade 0.4s ease reverse forwards;
   }
 }
+/* সাদা থিমে (daylight-light) লাল লেখাগুলো কালো করা (বাকি সবকিছু অপরিবর্তিত) */
+html:is([data-theme='daylight-light'], :not([data-theme]))
+  :is(
+    .text-\[var\(--theme-brand\)\],
+    .text-\[var\(--theme-brand-dark\)\],
+    .text-\[\#c8102e\],
+    .text-brand,
+    .hover\:text-\[var\(--theme-brand\)\]:hover,
+    .hover\:text-\[var\(--theme-brand-dark\)\]:hover,
+    .hover\:text-\[\#c8102e\]:hover,
+    .hover\:text-brand:hover,
+    .group:hover .group-hover\:text-\[var\(--theme-brand\)\],
+    .group:hover .group-hover\:text-\[var\(--theme-brand-dark\)\],
+    .group:hover .group-hover\:text-\[\#c8102e\]
+  ):not(.hero-daylight-dark-surface):not(.hero-daylight-dark-surface *):not([class*="bg-[var(--theme-brand)]"]):not([class*="bg-[var(--theme-brand)]"] *):not([class*="bg-red-"]):not([class*="bg-red-"] *):not([class*="bg-rose-"]):not([class*="bg-rose-"] *):not([class*="bg-[#c8102e]"]):not([class*="bg-[#c8102e]"] *):not([class*="bg-gradient-"]):not([class*="bg-gradient-"] *):not([class*="bg-slate-9"]):not([class*="bg-slate-9"] *):not([class*="bg-black"]):not([class*="bg-black"] *) {
+  color: #0f172a !important;
+}
+
+html:is([data-theme='daylight-light'], :not([data-theme])) .site-header .home-category-nav-link:hover,
+html:is([data-theme='daylight-light'], :not([data-theme])) .site-header .home-category-nav-link[aria-current='page'] {
+  color: #0f172a !important;
+}
+
+html:is([data-theme='daylight-light'], :not([data-theme]))
+  main:not(.admin-shell)
+  :is([class*="text-cyan-200"], [class*="text-cyan-300"], [class*="text-cyan-100"]):not(.hero-daylight-dark-surface *):not([class*="bg-gradient-"] *):not([class*="bg-slate-9"] *):not([class*="bg-black"] *) {
+  color: #0f172a !important;
+}
