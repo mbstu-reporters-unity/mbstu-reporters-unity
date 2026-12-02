@@ -1182,7 +1182,7 @@ export default function AdminPage() {
         <div onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden" />
       )}
 
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-5xl mx-auto w-full space-y-4">
+      <main className="admin-shell flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-5xl mx-auto w-full space-y-4">
         <BackNavigation items={[{ label: "ড্যাশবোর্ড" }]} />
         {msg && (
           <div className="p-3 bg-emerald-50 text-emerald-900 border border-emerald-300 rounded-2xl text-xs sm:text-sm font-bold text-center shadow-xs">
@@ -1694,7 +1694,7 @@ export default function AdminPage() {
                     <label className={profileLbl}>স্থায়ী প্রেস আইডি নম্বর (শুধু অ্যাডমিন)</label>
                     <input
                       className={`${inp} font-mono`}
-                      placeholder="যেমন: MBSTURU-2026-001 (ফাঁকা রাখলে ডিফল্ট)"
+                      placeholder="যেমন: MBSTURU-2026-001"
                       value={pPressId}
                       onChange={(e) => setPPressId(e.target.value)}
                     />
@@ -1755,6 +1755,7 @@ export default function AdminPage() {
                     orgNameBn={siteSettings.branding.orgNameBn}
                     orgNameEn={siteSettings.branding.orgNameEn}
                     orgLogoUrl={siteSettings.branding.orgLogoUrl}
+                    allowDownload
                   />
                 </div>
               </div>
