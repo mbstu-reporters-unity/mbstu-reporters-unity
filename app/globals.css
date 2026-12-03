@@ -826,13 +826,14 @@ button, a, [role="button"] {
   font-weight: 400 !important;
   text-shadow: none !important;
   line-height: 1.85 !important;
-  text-align: left !important;
+  text-align: justify !important;
+  text-align-last: left !important;
   word-spacing: normal !important;
   letter-spacing: normal !important;
   word-break: normal !important;
   overflow-wrap: break-word !important;
+  hyphens: auto;
   transition: font-size 200ms ease;
-  text-wrap: pretty;
 }
 
 .article-body-content > p {
