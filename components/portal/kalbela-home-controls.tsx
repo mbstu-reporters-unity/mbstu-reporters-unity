@@ -315,7 +315,7 @@ export function DepartmentQuickFilter({
               href={`/post/${post.id}`}
               className="group min-w-0 overflow-hidden bg-transparent transition"
             >
-              <span className="block aspect-[5/3] w-full overflow-hidden rounded-[3px] bg-slate-900/10">
+              <span className="block aspect-[40/21] w-full overflow-hidden rounded-[3px] bg-slate-900/10">
                 {post.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
