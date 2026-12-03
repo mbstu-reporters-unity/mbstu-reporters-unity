@@ -31,6 +31,7 @@ import {
   Mail,
   Menu,
   Newspaper,
+  Phone,
   Play,
   Scale,
   Search,
@@ -53,6 +54,12 @@ import { getFacultiesWithDepartments, type FacultyWithDepartments } from '@/lib/
 import { getCommunityPages, type CommunityPage } from '@/lib/pages'
 import { getUniversityAssociations, type UniversityAssociation } from '@/lib/associations'
 import { getSocialSites, type SocialSite } from '@/lib/social-sites'
+import {
+  DEFAULT_EMERGENCY_SERVICES,
+  getEmergencyServices,
+  normalizeImageInputUrl,
+  type EmergencyServiceItem,
+} from '@/lib/emergency'
 import { ADMIN_CATEGORIES, DEFAULT_OFFICES } from '@/lib/administration'
 import {
   SB_URL,
@@ -71,7 +78,7 @@ import { BookmarksDialog } from './bookmarks-dialog'
 import { TipSubmissionDialog } from './tip-submission-dialog'
 import { useBookmarks } from '@/lib/bookmarks'
 
-const HEADER_CACHE_KEY = 'mbstu_header_cache_v2'
+const HEADER_CACHE_KEY = 'mbstu_header_cache_v3'
 const HEADER_CACHE_TTL = 3 * 60 * 1000
 const ME_CACHE_TTL = 60 * 1000
 
@@ -86,6 +93,7 @@ type HeaderCachePayload = {
   communityPagesList: CommunityPage[]
   associationsList: UniversityAssociation[]
   socialSitesList: SocialSite[]
+  emergencyList: EmergencyServiceItem[]
 }
 
 let memHeaderCache: HeaderCachePayload | null = null
@@ -100,7 +108,7 @@ async function fetchHeaderData(): Promise<HeaderCachePayload> {
     let univLink = 'https://mbstu.ac.bd'
     let univText = ''
 
-    const [cfgRows, clubs, categories, faculties, pages, associations, socialSites] =
+    const [cfgRows, clubs, categories, faculties, pages, associations, socialSites, emergencyServices] =
       await Promise.all([
         fetch(
           `${SB_URL}/rest/v1/app_config?select=key,value&key=in.(univ_logo_url,univ_link_url,univ_text)`,
@@ -114,6 +122,7 @@ async function fetchHeaderData(): Promise<HeaderCachePayload> {
         getCommunityPages().catch(() => []),
         getUniversityAssociations().catch(() => []),
         getSocialSites().catch(() => []),
+        getEmergencyServices().catch(() => DEFAULT_EMERGENCY_SERVICES),
       ])
 
     if (Array.isArray(cfgRows)) {
@@ -135,6 +144,9 @@ async function fetchHeaderData(): Promise<HeaderCachePayload> {
       communityPagesList: (pages || []).filter((p) => p.is_active !== false),
       associationsList: (associations || []).filter((a) => a.is_active !== false),
       socialSitesList: (socialSites || []).filter((s) => s.is_active !== false),
+      emergencyList: (emergencyServices || [])
+        .filter((e) => e.is_active !== false)
+        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)),
     }
 
     memHeaderCache = payload
@@ -164,6 +176,7 @@ export function SiteHeader() {
   const [communityPagesList, setCommunityPagesList] = useState<CommunityPage[]>([])
   const [associationsList, setAssociationsList] = useState<UniversityAssociation[]>([])
   const [socialSitesList, setSocialSitesList] = useState<SocialSite[]>([])
+  const [emergencyList, setEmergencyList] = useState<EmergencyServiceItem[]>(DEFAULT_EMERGENCY_SERVICES)
 
   const { pick } = useLang()
 
@@ -187,6 +200,9 @@ export function SiteHeader() {
       setCommunityPagesList(d.communityPagesList)
       setAssociationsList(d.associationsList)
       setSocialSitesList(d.socialSitesList)
+      if (Array.isArray(d.emergencyList)) {
+        setEmergencyList(d.emergencyList)
+      }
     }
 
     let isFreshCache = false
@@ -215,6 +231,25 @@ export function SiteHeader() {
       fetchHeaderData().then(applyHeaderData).catch(() => {})
     }
 
+    const onEmergencyUpdated = () => {
+      getEmergencyServices()
+        .then((rows) => {
+          if (!alive) return
+          const active = rows
+            .filter((e) => e.is_active !== false)
+            .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+          setEmergencyList(active)
+          if (memHeaderCache) {
+            memHeaderCache = { ...memHeaderCache, emergencyList: active }
+            try {
+              localStorage.setItem(HEADER_CACHE_KEY, JSON.stringify(memHeaderCache))
+            } catch {}
+          }
+        })
+        .catch(() => {})
+    }
+    window.addEventListener('mbstu-emergency-updated', onEmergencyUpdated)
+
     ;(async () => {
       try {
         let t = localStorage.getItem('mbstu_admin_token') || ''
@@ -236,6 +271,7 @@ export function SiteHeader() {
 
     return () => {
       alive = false
+      window.removeEventListener('mbstu-emergency-updated', onEmergencyUpdated)
     }
   }, [])
 
@@ -420,6 +456,27 @@ export function SiteHeader() {
           external: Boolean(extLink && /^https?:\/\//i.test(extLink)),
         }
       }),
+    ]
+
+    const emergencyChildren: MenuItem[] = [
+      {
+        id: 'emergency-all',
+        label: pick('সব জরুরি সেবা দেখুন', 'View All Emergency Services'),
+        sublabel: pick('কল, ইমেইল ও বিস্তারিত তথ্য', 'Call, email & details'),
+        icon: ShieldAlert,
+        iconClass: 'bg-rose-600 text-white',
+        href: '/emergency',
+      },
+      ...emergencyList.map((em) => ({
+        id: `em-${em.id}`,
+        label: pick(em.titleBn, em.titleEn || em.titleBn),
+        sublabel: em.phone || em.category || undefined,
+        icon: Phone,
+        iconClass: 'bg-white/10 text-rose-500',
+        imageUrl: em.photo_url ? normalizeImageInputUrl(em.photo_url) : null,
+        emoji: !em.photo_url ? em.icon_or_emoji || '🏥' : null,
+        href: `/emergency#service-${em.id}`,
+      })),
     ]
 
     const univChildren: MenuItem[] = [
@@ -939,6 +996,19 @@ export function SiteHeader() {
           ]
         : []),
       ...customByPlacement('root'),
+      ...(isVisible('emergency-services')
+        ? [
+            {
+              id: 'emergency-services',
+              label: getLabel('emergency-services', 'জরুরি সেবা', 'Emergency Services'),
+              sublabel: pick('অ্যাম্বুলেন্স, মেডিকেল, ICT Cell ও ফায়ার সার্ভিস', 'Ambulance, Medical, ICT Cell & Fire'),
+              badge: emergencyList.length ? `${emergencyList.length}` : undefined,
+              icon: ShieldAlert,
+              iconClass: 'bg-rose-600 text-white',
+              children: emergencyChildren,
+            },
+          ]
+        : []),
       ...authItems,
     ]
   }, [
@@ -951,6 +1021,7 @@ export function SiteHeader() {
     clubsList,
     communityPagesList,
     associationsList,
+    emergencyList,
     openClubWindow,
     handleLogout,
   ])
@@ -1076,7 +1147,7 @@ export function SiteHeader() {
         </nav>
       </header>
 
-      {/* নিচের ফিক্সড বটম নেভিগেশন বার (হোম, ক্যাটাগরি, ভিডিও, নোটিশ, ই-পেপার, বুকমার্ক, আরও) */}
+      {/* নিচের ফিক্সড বটম নেভিগেশন বার */}
       <nav
         aria-label={pick('নিচের নেভিগেশন বার', 'Bottom navigation')}
         className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))]/95 text-[var(--theme-text-body)] shadow-[0_-4px_20px_rgba(0,0,0,0.12)] backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
