@@ -40,11 +40,11 @@ export function KalbelaPostImage({
 
   if (caption || credit) {
     return (
-      <figure className="w-full overflow-hidden bg-[var(--theme-card-bg)]">
+      <figure className="w-full overflow-hidden bg-transparent mb-4 sm:mb-5">
         <span className={`relative block overflow-hidden ${className}`}>
           {image}
         </span>
-        <figcaption className="border-b border-[var(--theme-card-border)] px-3 py-2 text-center text-xs sm:text-sm font-medium text-[var(--theme-text-muted)]">
+        <figcaption className="pt-2.5 pb-1 text-center text-xs sm:text-sm font-normal text-[var(--theme-text-muted)] opacity-85">
           {caption || alt || "ছবি : সংগৃহীত"}
           {credit ? ` · ${credit}` : ""}
         </figcaption>
