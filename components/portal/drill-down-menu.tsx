@@ -25,6 +25,8 @@ export interface MenuItem {
   sublabel?: string
   icon: LucideIcon
   iconClass?: string
+  emoji?: string | null
+  imageUrl?: string | null
   href?: string
   external?: boolean
   badge?: string
@@ -529,7 +531,7 @@ export function DrillDownMenu({
           )}
         </div>
 
-        {/* সেটিংস ও থিম কন্ট্রোল (আলোকিত দর্পণের মতো) */}
+        {/* সেটিংস ও থিম কন্ট্রোল */}
         {safeActiveDepth === 0 && (
           <div
             data-no-swipe="true"
@@ -667,7 +669,6 @@ export function DrillDownMenu({
                     const targetHref = item.href
                     const active = !hasChildren && isHrefActive(item.href)
 
-                    // হালকা থিমে সাব-মেনু আইকনগুলো যেন পরিষ্কার দেখা যায়
                     const isTranslucent = !item.iconClass || item.iconClass.includes('bg-white/10')
                     const resolvedIconCls = isTranslucent
                       ? 'bg-[var(--theme-brand-soft)] text-[var(--theme-brand)] border border-[var(--theme-card-border)]'
@@ -682,9 +683,22 @@ export function DrillDownMenu({
                     const content = (
                       <>
                         <span
-                          className={`flex size-9 shrink-0 items-center justify-center rounded-xl shadow-2xs ${resolvedIconCls}`}
+                          className={`flex size-9 shrink-0 items-center justify-center rounded-xl shadow-2xs overflow-hidden ${resolvedIconCls}`}
                         >
-                          <Icon className="size-4.5" aria-hidden="true" />
+                          {item.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={item.imageUrl}
+                              alt=""
+                              className="size-full rounded-xl object-cover bg-white"
+                            />
+                          ) : item.emoji ? (
+                            <span className="text-lg leading-none" aria-hidden="true">
+                              {item.emoji}
+                            </span>
+                          ) : (
+                            <Icon className="size-4.5" aria-hidden="true" />
+                          )}
                         </span>
 
                         <span className="min-w-0 flex-1">
