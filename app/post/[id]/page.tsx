@@ -85,7 +85,7 @@ function splitBodyIntoParagraphs(body?: string | null): string[] {
     .map((l) => l.trim())
     .filter(Boolean)
 
-  // ৩. যদি কোনো অনুচ্ছেদে ৪ বা ততোধিক বাক্য একসাথে থাকে, তবে কালবেলার মতো প্রতি ২-৩ বাক্যে সুন্দর প্যারাগ্রাফে রূপান্তর
+  // ৩. প্রতি ২-৩ বাক্যে সুন্দর সংবাদপত্র প্যারাগ্রাফে রূপান্তর
   const finalParagraphs: string[] = []
 
   for (const line of rawLines) {
@@ -238,9 +238,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           dangerouslySetInnerHTML={{ __html: jsonLd }}
         />
 
-        {/* কন্টেইনার */}
+        {/* কন্টেইনার — খোলামেলা ও পূর্ণাঙ্গ পড়ার ক্যানভাস */}
         <article
-          className="mx-auto max-w-4xl space-y-4 rounded-none px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-6 md:border"
+          className="mx-auto max-w-4xl space-y-4 rounded-none px-4 py-3.5 sm:space-y-6 sm:px-6 sm:py-6 md:border"
           style={{
             backgroundColor: 'var(--theme-card-bg)',
             borderColor: 'var(--theme-card-border)',
@@ -270,12 +270,12 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {post.title}
             </h1>
             {subheading && (
-              <p className="font-sans not-italic text-[15px] sm:text-[17px] font-bold leading-[1.75] text-[var(--theme-text-body)] opacity-95 text-justify break-words">
+              <p className="font-sans not-italic text-[15px] sm:text-[17px] font-bold leading-[1.75] text-[var(--theme-text-body)] opacity-95 text-left break-words">
                 {subheading}
               </p>
             )}
 
-            {/* মেটা সারি */}
+            {/* ৪ নং মেটা সারি — ১০০% পূর্বের মতো রাখা হয়েছে */}
             <div
               className="space-y-2 border-t border-[var(--theme-card-border)] pt-3 text-[13.5px] sm:text-sm font-normal text-[var(--theme-text-body)]"
               style={{ fontWeight: 400, textShadow: 'none' }}
@@ -310,7 +310,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             </div>
           </header>
 
-          {/* সোশ্যাল শেয়ার ও ফন্ট সাইজ কন্ট্রোল */}
+          {/* ৪ নং সোশ্যাল শেয়ার ও ফন্ট সাইজ কন্ট্রোল — ১০০% পূর্বের মতো রাখা হয়েছে */}
           <ArticleReaderControls
             postId={id}
             title={post.title}
@@ -321,9 +321,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             canonicalUrl={`${BASE}/post/${id}`}
           >
             <div className="space-y-4">
-              {/* ১. মূল ফিচার ছবি */}
+              {/* ৫ নং সমাধান: মূল ফিচার ছবি ও ক্যাপশনের পর আরামদায়ক স্পেস */}
               {items.length === 1 && (
-                <div className="-mx-3.5 sm:mx-0">
+                <div className="-mx-4 sm:mx-0">
                   <KalbelaPostImage
                     src={items[0].url}
                     alt={items[0].caption || post.title}
@@ -336,7 +336,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               )}
 
               {items.length > 1 && (
-                <figure className="-mx-3.5 sm:mx-0 overflow-hidden bg-[var(--theme-card-bg)]">
+                <figure className="-mx-4 sm:mx-0 overflow-hidden bg-transparent mb-5">
                   <RichGallery
                     items={items}
                     layout={layout}
@@ -344,7 +344,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     postDate={post.created_at}
                     compact
                   />
-                  <figcaption className="border-b border-[var(--theme-card-border)] px-3 py-2 text-center text-xs sm:text-sm font-semibold text-[var(--theme-text-muted)]">
+                  <figcaption className="pt-2.5 pb-1 text-center text-xs sm:text-sm font-normal text-[var(--theme-text-muted)] opacity-85">
                     ছবি : {items[0].caption || 'মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
                     {items[0].credit ? ` · ${items[0].credit}` : ''}
                   </figcaption>
@@ -354,9 +354,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {/* ছবির নিচের বিজ্ঞাপন */}
               <AdSlot slot="post_top" prefetchedAds={adBanners} />
 
-              {/* ২. সংবাদের বডি টেক্সট (কালবেলার মতো সুষম প্যারাগ্রাফ গঠন) */}
+              {/* ১ ও ৩ নং সমাধান: স্বস্তিদায়ক লেফ্ট-অ্যালাইনড প্যারাগ্রাফ ও শব্দের স্বাভাবিক দূরত্ব */}
               {bodyParagraphs.length > 0 && (
-                <div className="space-y-4 sm:space-y-5">
+                <div className="space-y-5 sm:space-y-6 pt-1">
                   {bodyParagraphs.map((paragraph, index) => (
                     <div key={`paragraph-${index}`}>
                       <FormattedText
@@ -366,7 +366,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
 
                       {/* প্যারাগ্রাফের মাঝে 'আরও পড়ুন' এবং বিজ্ঞাপন */}
                       {insertAfter > 0 && index + 1 === insertAfter && (
-                        <div className="my-4 space-y-3">
+                        <div className="my-5 space-y-4">
                           <AdSlot slot="post_middle" prefetchedAds={adBanners} />
                           {inlineRelated && (
                             <Link
@@ -394,15 +394,15 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 </div>
               )}
 
-              {/* হোয়াটসঅ্যাপ ফলো বাটন */}
-              <div className="pt-1">
+              {/* ২ নং সমাধান: মার্জিত ও পরিচ্ছন্ন হোয়াটসঅ্যাপ বক্স (কালবেলার গুগল নিউজ বক্সের স্টাইলে) */}
+              <div className="my-6 rounded-none border border-emerald-600/30 bg-emerald-500/[0.08] p-3 text-center transition hover:bg-emerald-500/[0.12]">
                 <a
                   href="https://whatsapp.com/channel/0029VbEwqTZ3wtbHH3hyaG2a"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-2 rounded-none bg-[#25d366] hover:bg-[#20ba59] text-white py-3 px-3 font-black text-sm sm:text-base shadow-2xs transition active:scale-[0.99]"
+                  className="inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-bold text-emerald-800 [html:not([data-theme='daylight-light']):not([data-theme='pure-frost'])_&]:text-emerald-300"
                 >
-                  <MessageCircle className="size-5 fill-current" />
+                  <MessageCircle className="size-4.5 text-emerald-600 fill-emerald-600 shrink-0" aria-hidden="true" />
                   <span>মাভাবিপ্রবি রিপোর্টার্স ইউনিটি হোয়াটসঅ্যাপ চ্যানেল ফলো করুন</span>
                 </a>
               </div>
