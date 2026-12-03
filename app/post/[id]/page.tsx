@@ -65,17 +65,61 @@ function formatBanglaDateTime(val?: string | null): string {
 function splitBodyIntoParagraphs(body?: string | null): string[] {
   if (!body?.trim()) return []
 
+  // ১. যদি এইচটিএমএল প্যারাগ্রাফ <p> থাকে, তবে প্রতিটি <p> কে আলাদা প্যারাগ্রাফ করা
   if (/<\/p\s*>/i.test(body)) {
     const paragraphs = body.match(/<p\b[^>]*>[\s\S]*?<\/p\s*>/gi) || []
     const remainder = body.replace(/<p\b[^>]*>[\s\S]*?<\/p\s*>/gi, '').trim()
     const hasNestedBlocks = /<(?:div|blockquote|h[1-3]|ul|ol)\b/i.test(body)
-    if (paragraphs.length > 1 && !remainder && !hasNestedBlocks) return paragraphs
+    if (paragraphs.length > 1 && !remainder && !hasNestedBlocks) {
+      return paragraphs.map((p) => p.replace(/<\/?p\b[^>]*>/gi, '').trim()).filter(Boolean)
+    }
+  }
+
+  if (/<(?:div|blockquote|h[1-3]|ul|ol)\b/i.test(body)) {
     return [body]
   }
 
-  if (/<[^>]+>/.test(body)) return [body]
-  const paragraphs = body.split(/\n\s*\n/)
-  return paragraphs.length > 1 ? paragraphs.filter((paragraph) => paragraph.trim()) : [body]
+  // ২. নতুন লাইন (\n) দিয়ে বিভক্ত করা
+  const rawLines = body
+    .split(/\r?\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+
+  // ৩. যদি কোনো অনুচ্ছেদে ৪ বা ততোধিক বাক্য একসাথে থাকে, তবে কালবেলার মতো প্রতি ২-৩ বাক্যে সুন্দর প্যারাগ্রাফে রূপান্তর
+  const finalParagraphs: string[] = []
+
+  for (const line of rawLines) {
+    if (/<[^>]+>/.test(line)) {
+      finalParagraphs.push(line)
+      continue
+    }
+
+    const sentences = line.split(/(?<=[।?!])\s+/).filter(Boolean)
+
+    if (sentences.length >= 4) {
+      let currentChunk: string[] = []
+      for (let i = 0; i < sentences.length; i++) {
+        currentChunk.push(sentences[i])
+        const remaining = sentences.length - 1 - i
+
+        if (currentChunk.length === 2 && remaining === 1) {
+          continue
+        }
+
+        if (currentChunk.length >= 3 || remaining === 0) {
+          finalParagraphs.push(currentChunk.join(' '))
+          currentChunk = []
+        }
+      }
+      if (currentChunk.length > 0) {
+        finalParagraphs.push(currentChunk.join(' '))
+      }
+    } else {
+      finalParagraphs.push(line)
+    }
+  }
+
+  return finalParagraphs.length > 0 ? finalParagraphs : [body]
 }
 
 function plainText(value?: string | null): string {
@@ -231,7 +275,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               </p>
             )}
 
-            {/* মেটা সারি (ছবির মতো রেগুলার টেক্সট ও আইকন) */}
+            {/* মেটা সারি */}
             <div
               className="space-y-2 border-t border-[var(--theme-card-border)] pt-3 text-[13.5px] sm:text-sm font-normal text-[var(--theme-text-body)]"
               style={{ fontWeight: 400, textShadow: 'none' }}
@@ -310,9 +354,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {/* ছবির নিচের বিজ্ঞাপন */}
               <AdSlot slot="post_top" prefetchedAds={adBanners} />
 
-              {/* ২. সংবাদের বডি টেক্সট */}
+              {/* ২. সংবাদের বডি টেক্সট (কালবেলার মতো সুষম প্যারাগ্রাফ গঠন) */}
               {bodyParagraphs.length > 0 && (
-                <div className="space-y-4">
+                <div className="space-y-4 sm:space-y-5">
                   {bodyParagraphs.map((paragraph, index) => (
                     <div key={`paragraph-${index}`}>
                       <FormattedText
