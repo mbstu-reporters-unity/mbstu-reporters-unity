@@ -27,6 +27,7 @@ import { FormattedText } from '@/components/portal/formatted-text'
 import { PostMetaBadges } from '@/components/portal/post-meta-badges'
 import { BackNavigation } from '@/components/portal/back-navigation'
 import { PageFollowButton } from '@/components/portal/page-follow-button'
+import { KalbelaPostImage } from '@/components/portal/kalbela-post-image'
 
 export const revalidate = 60
 
@@ -34,6 +35,46 @@ function safeHttpUrl(u?: string | null): string | null {
   if (!u) return null
   const t = u.trim()
   return /^https?:\/\//i.test(t) ? t : null
+}
+
+function splitBodyIntoParagraphs(body?: string | null): string[] {
+  if (!body?.trim()) return []
+  if (/<\/p\s*>/i.test(body)) {
+    const paragraphs = body.match(/<p\b[^>]*>[\s\S]*?<\/p\s*>/gi) || []
+    const remainder = body.replace(/<p\b[^>]*>[\s\S]*?<\/p\s*>/gi, '').trim()
+    const hasNestedBlocks = /<(?:div|blockquote|h[1-3]|ul|ol)\b/i.test(body)
+    if (paragraphs.length > 1 && !remainder && !hasNestedBlocks) {
+      return paragraphs.map((p) => p.replace(/<\/?p\b[^>]*>/gi, '').trim()).filter(Boolean)
+    }
+  }
+  if (/<(?:div|blockquote|h[1-3]|ul|ol)\b/i.test(body)) return [body]
+
+  const rawLines = body.split(/\r?\n+/).map((l) => l.trim()).filter(Boolean)
+  const finalParagraphs: string[] = []
+
+  for (const line of rawLines) {
+    if (/<[^>]+>/.test(line)) {
+      finalParagraphs.push(line)
+      continue
+    }
+    const sentences = line.split(/(?<=[।?!])\s+/).filter(Boolean)
+    if (sentences.length >= 4) {
+      let currentChunk: string[] = []
+      for (let i = 0; i < sentences.length; i++) {
+        currentChunk.push(sentences[i])
+        const remaining = sentences.length - 1 - i
+        if (currentChunk.length === 2 && remaining === 1) continue
+        if (currentChunk.length >= 3 || remaining === 0) {
+          finalParagraphs.push(currentChunk.join(' '))
+          currentChunk = []
+        }
+      }
+      if (currentChunk.length > 0) finalParagraphs.push(currentChunk.join(' '))
+    } else {
+      finalParagraphs.push(line)
+    }
+  }
+  return finalParagraphs.length > 0 ? finalParagraphs : [body]
 }
 
 export async function generateMetadata({
@@ -278,6 +319,7 @@ export default async function PublicCommunityPage({
                       : []
                 const galleryLayout = layoutsMap[post.id] || 'grid'
                 const safePostLinkUrl = safeHttpUrl(post.link_url)
+                const bodyParagraphs = splitBodyIntoParagraphs(post.body)
 
                 return (
                   <article
@@ -337,11 +379,16 @@ export default async function PublicCommunityPage({
                       </p>
                     )}
 
-                    {post.body && (
-                      <FormattedText
-                        text={post.body}
-                        className="text-sm text-slate-100 leading-relaxed"
-                      />
+                    {bodyParagraphs.length > 0 && (
+                      <div className="space-y-4">
+                        {bodyParagraphs.map((par, pIdx) => (
+                          <FormattedText
+                            key={pIdx}
+                            text={par}
+                            className="article-body-content text-sm text-slate-100 leading-[1.85]"
+                          />
+                        ))}
+                      </div>
                     )}
 
                     <RichGallery
