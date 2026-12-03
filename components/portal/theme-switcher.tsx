@@ -49,7 +49,7 @@ export const THEMES = [
     en: 'Daylight',
     dbn: 'পাঠের উপযোগী উজ্জ্বল আবহ',
     den: 'A bright appearance designed for reading',
-    bg: '#E1DBD0',
+    bg: '#f7f5f0',
     dot: '#c8102e',
   },
 ] as const
