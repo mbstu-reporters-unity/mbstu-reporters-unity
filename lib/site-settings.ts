@@ -292,6 +292,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       { id: "about-council", defaultLabel: "ডিরেক্টর প্যানেল", labelBn: "ডিরেক্টর প্যানেল", labelEn: "Director Panel", visible: true },
       { id: "about-contact", defaultLabel: "যোগাযোগ ও অভিযোগ ডেস্ক", labelBn: "যোগাযোগ ও অভিযোগ ডেস্ক", labelEn: "Contact & Grievance Desk", visible: true },
       { id: "about-policies", defaultLabel: "নীতি ও স্বচ্ছতা", labelBn: "নীতি ও স্বচ্ছতা", labelEn: "Policies & Transparency", visible: true },
+      { id: "emergency-services", defaultLabel: "জরুরি সেবা", labelBn: "জরুরি সেবা", labelEn: "Emergency Services", visible: true },
     ],
     customLinks: [],
   },
