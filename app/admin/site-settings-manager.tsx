@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Save,
   Scale,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
   Upload,
@@ -32,6 +33,7 @@ import {
   type SiteSettings,
   type StatIconKey,
 } from "../../lib/site-settings"
+import EmergencyManager from "./emergency-manager"
 
 const inp =
   "w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600 transition"
@@ -40,7 +42,15 @@ const smallInp =
 const saveBtn =
   "w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl py-3 font-bold text-sm transition disabled:opacity-50 shadow-md cursor-pointer flex items-center justify-center gap-2 active:scale-98"
 
-type SubTab = "branding" | "signatures" | "menu" | "sections" | "stats" | "footer" | "pages"
+type SubTab =
+  | "branding"
+  | "signatures"
+  | "menu"
+  | "sections"
+  | "stats"
+  | "footer"
+  | "pages"
+  | "emergency"
 
 const SUB_TABS: Array<{ key: SubTab; label: string; icon: typeof Palette }> = [
   { key: "branding", label: "ব্র্যান্ডিং ও টপ-বার", icon: Palette },
@@ -50,6 +60,7 @@ const SUB_TABS: Array<{ key: SubTab; label: string; icon: typeof Palette }> = [
   { key: "stats", label: "পরিসংখ্যান", icon: BarChart3 },
   { key: "footer", label: "ফুটার ও যোগাযোগ", icon: Phone },
   { key: "pages", label: "সাব-পেজ ও অন্যান্য", icon: FileText },
+  { key: "emergency", label: "জরুরি সেবা", icon: ShieldAlert },
 ]
 
 export default function SiteSettingsManager({
@@ -73,6 +84,15 @@ export default function SiteSettingsManager({
   const [presSigFile, setPresSigFile] = useState<File | null>(null)
   const [gsSigFile, setGsSigFile] = useState<File | null>(null)
   const [sealFile, setSealFile] = useState<File | null>(null)
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sub = new URLSearchParams(window.location.search).get("sub")
+      if (sub && SUB_TABS.some((t) => t.key === sub)) {
+        setSubTab(sub as SubTab)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     getSiteSettings()
@@ -208,7 +228,7 @@ export default function SiteSettingsManager({
               <span>সাইট সেটিংস (Site Settings)</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              ওয়েবসাইটের লোগো, নাম, ডিজিটাল স্বাক্ষর, টপ-বার, মেনুবার, হোমপেজ সেকশন ও ফুটার—সবকিছু এখান থেকে নিয়ন্ত্রণ করুন।
+              ওয়েবসাইটের লোগো, নাম, ডিজিটাল স্বাক্ষর, টপ-বার, মেনুবার, হোমপেজ সেকশন, জরুরি সেবা ও ফুটার—সবকিছু এখান থেকে নিয়ন্ত্রণ করুন।
             </p>
           </div>
           <button
@@ -236,7 +256,7 @@ export default function SiteSettingsManager({
                     : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                 }`}
               >
-                <Icon className={`size-3.5 ${active ? "text-cyan-400" : "text-slate-500"}`} />
+                <Icon className={`size-3.5 ${active ? "text-cyan-400" : t.key === "emergency" ? "text-rose-600" : "text-slate-500"}`} />
                 <span>{t.label}</span>
               </button>
             )
@@ -495,7 +515,7 @@ export default function SiteSettingsManager({
         </div>
       )}
 
-      {/* ==================== ২. ডিজিটাল স্বাক্ষর ও সিল (নতুন) ==================== */}
+      {/* ==================== ২. ডিজিটাল স্বাক্ষর ও সিল ==================== */}
       {subTab === "signatures" && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
@@ -1814,7 +1834,7 @@ export default function SiteSettingsManager({
                         behaviorAndPages: {
                           ...cfg.behaviorAndPages,
                           aboutPage: {
-                            ...cfg.behaviorAndPages,
+                            ...cfg.behaviorAndPages.aboutPage,
                             visionBn: e.target.value,
                           },
                         },
@@ -1838,7 +1858,7 @@ export default function SiteSettingsManager({
                         behaviorAndPages: {
                           ...cfg.behaviorAndPages,
                           aboutPage: {
-                            ...cfg.behaviorAndPages,
+                            ...cfg.behaviorAndPages.aboutPage,
                             missionBn: e.target.value,
                           },
                         },
@@ -1878,7 +1898,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         constitutionPage: {
-                          ...cfg.behaviorAndPages,
+                          ...cfg.behaviorAndPages.constitutionPage,
                           preambleBn: e.target.value,
                         },
                       },
@@ -1902,7 +1922,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         constitutionPage: {
-                          ...cfg.behaviorAndPages,
+                          ...cfg.behaviorAndPages.constitutionPage,
                           extraRulesBn: e.target.value,
                         },
                       },
@@ -1941,7 +1961,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         policiesPage: {
-                          ...cfg.behaviorAndPages,
+                          ...cfg.behaviorAndPages.policiesPage,
                           correctionsBn: e.target.value,
                         },
                       },
@@ -1965,7 +1985,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         policiesPage: {
-                          ...cfg.behaviorAndPages,
+                          ...cfg.behaviorAndPages.policiesPage,
                           copyrightBn: e.target.value,
                         },
                       },
@@ -1989,7 +2009,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         policiesPage: {
-                          ...cfg.behaviorAndPages,
+                          ...cfg.behaviorAndPages.policiesPage,
                           recognitionBn: e.target.value,
                         },
                       },
@@ -2013,7 +2033,7 @@ export default function SiteSettingsManager({
                       behaviorAndPages: {
                         ...cfg.behaviorAndPages,
                         policiesPage: {
-                          ...cfg.behaviorAndPages,
+                          ...cfg.behaviorAndPages.policiesPage,
                           safetyBn: e.target.value,
                         },
                       },
@@ -2026,13 +2046,18 @@ export default function SiteSettingsManager({
         </div>
       )}
 
+      {/* ==================== ৮. জরুরি সেবা (Emergency Services) ==================== */}
+      {subTab === "emergency" && <EmergencyManager token={token} />}
+
       {/* ফিক্সড/নিচের সেভ বাটন */}
-      <div className="sticky bottom-3 z-20 bg-white/95 backdrop-blur p-3 rounded-2xl border border-slate-200 shadow-xl">
-        <button type="button" onClick={handleSaveAll} disabled={busy} className={saveBtn}>
-          <Save className="size-4" />
-          <span>{busy ? "সংরক্ষণ হচ্ছে..." : "সব সাইট সেটিংস সেভ করুন"}</span>
-        </button>
-      </div>
+      {subTab !== "emergency" && (
+        <div className="sticky bottom-3 z-20 bg-white/95 backdrop-blur p-3 rounded-2xl border border-slate-200 shadow-xl">
+          <button type="button" onClick={handleSaveAll} disabled={busy} className={saveBtn}>
+            <Save className="size-4" />
+            <span>{busy ? "সংরক্ষণ হচ্ছে..." : "সব সাইট সেটিংস সেভ করুন"}</span>
+          </button>
+        </div>
+      )}
     </div>
   )
 }
