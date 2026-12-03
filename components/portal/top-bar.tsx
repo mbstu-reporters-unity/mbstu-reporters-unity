@@ -5,8 +5,6 @@ import Link from 'next/link'
 import { Bookmark, ExternalLink, MapPin, Megaphone, Send } from 'lucide-react'
 import { LiveClock } from './live-clock'
 import { SocialLinks } from './social-links'
-import { LangSwitcher } from './lang-switcher'
-import { ThemeSwitcher } from './theme-switcher'
 import { BookmarksDialog } from './bookmarks-dialog'
 import { TipSubmissionDialog } from './tip-submission-dialog'
 import { useBookmarks } from '@/lib/bookmarks'
@@ -23,8 +21,6 @@ export function TopBar() {
   const ann = settings.behaviorAndPages
 
   const showAnnouncement = ann.announcementEnabled && Boolean(ann.announcementText.trim())
-  const showSecondRow =
-    tb.showLangSwitcher || tb.showLocation || tb.showThemeSwitcher || tb.showSocialLinks
 
   if (!tb.showTopBar && !showAnnouncement) return null
 
@@ -62,67 +58,55 @@ export function TopBar() {
       {tb.showTopBar && (
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-4 py-1.5">
           {tb.showClock && (
-            <div className="min-w-0 shrink-0">
-              <LiveClock />
+            <div className="min-w-0 flex-1">
+              <LiveClock showTime={false} />
             </div>
           )}
 
-          {showSecondRow && (
-            <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
-              {tb.showLocation && (
-                <div className="hidden lg:flex items-center">
-                  <span className="site-location-pill inline-flex items-center gap-1 rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] px-2.5 py-0.5 font-semibold text-[11px] text-[var(--theme-text-title)]">
-                    <MapPin className="size-3 text-[var(--theme-brand)] shrink-0" aria-hidden="true" />
-                    <span>{pick(tb.locationBn, tb.locationEn)}</span>
-                  </span>
-                </div>
-              )}
+          <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+            {tb.showClock && <LiveClock showDate={false} />}
 
-              <div className="hidden md:flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setBookmarksOpen(true)}
-                  aria-label={pick('সংরক্ষিত সংবাদ', 'Saved Articles')}
-                  className="inline-flex items-center gap-1 rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2.5 py-0.5 text-xs font-bold text-[var(--theme-text-title)] transition hover:border-[var(--theme-brand)] cursor-pointer"
-                >
-                  <Bookmark className={`size-3.5 ${bookmarkCount > 0 ? 'fill-amber-400 text-amber-400' : ''}`} />
-                  <span>{pick('সংরক্ষিত', 'Saved')}</span>
-                  {bookmarkCount > 0 && (
-                    <span className="text-[10px] tabular-nums font-bold px-1 rounded-full bg-[var(--theme-brand-soft)] text-[var(--theme-brand)]">
-                      {bookmarkCount}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setTipOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-[var(--theme-text-title)] transition hover:bg-amber-500/25 cursor-pointer"
-                >
-                  <Send className="size-3 text-amber-500" />
-                  <span>{pick('তথ্য পাঠান', 'Submit a tip')}</span>
-                </button>
+            {tb.showLocation && (
+              <div className="hidden lg:flex items-center">
+                <span className="site-location-pill inline-flex items-center gap-1 rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] px-2.5 py-0.5 font-semibold text-[11px] text-[var(--theme-text-title)]">
+                  <MapPin className="size-3 text-[var(--theme-brand)] shrink-0" aria-hidden="true" />
+                  <span>{pick(tb.locationBn, tb.locationEn)}</span>
+                </span>
               </div>
+            )}
 
-              {tb.showLangSwitcher && (
-                <div className="shrink-0">
-                  <LangSwitcher />
-                </div>
-              )}
+            <div className="hidden md:flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setBookmarksOpen(true)}
+                aria-label={pick('সংরক্ষিত সংবাদ', 'Saved Articles')}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2.5 py-0.5 text-xs font-bold text-[var(--theme-text-title)] transition hover:border-[var(--theme-brand)] cursor-pointer"
+              >
+                <Bookmark className={`size-3.5 ${bookmarkCount > 0 ? 'fill-amber-400 text-amber-400' : ''}`} />
+                <span>{pick('সংরক্ষিত', 'Saved')}</span>
+                {bookmarkCount > 0 && (
+                  <span className="text-[10px] tabular-nums font-bold px-1 rounded-full bg-[var(--theme-brand-soft)] text-[var(--theme-brand)]">
+                    {bookmarkCount}
+                  </span>
+                )}
+              </button>
 
-              {tb.showThemeSwitcher && (
-                <div className="flex items-center">
-                  <ThemeSwitcher />
-                </div>
-              )}
-
-              {tb.showSocialLinks && (
-                <div className="hidden xl:block">
-                  <SocialLinks size="sm" tooltip="bottom" />
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => setTipOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-[var(--theme-text-title)] transition hover:bg-amber-500/25 cursor-pointer"
+              >
+                <Send className="size-3 text-amber-500" />
+                <span>{pick('তথ্য পাঠান', 'Submit a tip')}</span>
+              </button>
             </div>
-          )}
+
+            {tb.showSocialLinks && (
+              <div className="hidden xl:block">
+                <SocialLinks size="sm" tooltip="bottom" />
+              </div>
+            )}
+          </div>
         </div>
       )}
 
