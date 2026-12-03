@@ -277,7 +277,7 @@ export default async function UserProfilePage({
             </div>
           </div>
 
-          {/* ডিজিটাল প্রেস আইডি কার্ড ও সনদ সেকশন — শুধুমাত্র অনুমোদিত সাংবাদিক ও পরিষদ সদস্যদের জন্য */}
+          {/* ডিজিটাল প্রেস আইডি কার্ড ও সনদপত্র সেকশন */}
           {pressEligible && (
             <div className="glass-card p-5 sm:p-8 space-y-4">
               <h2 className="font-serif text-lg sm:text-xl font-bold text-[var(--theme-text-title)] border-b border-[var(--theme-card-border)] pb-2.5 flex items-center gap-2">
