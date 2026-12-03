@@ -796,17 +796,17 @@ button, a, [role="button"] {
   touch-action: pan-y;
 }
 
-/* বিস্তারিত নিউজ ও ফরম্যাটেড লেখার স্বাভাবিক জাস্টিফিকেশন ও শব্দের ফাঁকা স্থান দূরীকরণ */
+/* বিস্তারিত নিউজ ও ফরম্যাটেড লেখার স্বাভাবিক পাঠযোগ্যতা ও শব্দের ফাঁকা স্থান দূরীকরণ */
 .formatted-text,
 .formatted-text p,
 .formatted-text li,
 .article-justify {
-  text-align: justify !important;
-  text-align-last: left !important;
+  text-align: left !important;
   word-spacing: normal !important;
   letter-spacing: normal !important;
   word-break: normal !important;
   overflow-wrap: break-word !important;
+  text-wrap: pretty;
 }
 
 .article-reader-content {
@@ -826,13 +826,13 @@ button, a, [role="button"] {
   font-weight: 400 !important;
   text-shadow: none !important;
   line-height: 1.85 !important;
-  text-align: justify !important;
-  text-align-last: left !important;
+  text-align: left !important;
   word-spacing: normal !important;
   letter-spacing: normal !important;
   word-break: normal !important;
   overflow-wrap: break-word !important;
   transition: font-size 200ms ease;
+  text-wrap: pretty;
 }
 
 .article-body-content > p {
