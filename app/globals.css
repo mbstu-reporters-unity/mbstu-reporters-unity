@@ -16,10 +16,10 @@
   --color-gold: #f59e0b;
 
   --color-ring: var(--theme-brand, #dc2626);
-  --color-input: var(--theme-input-bg, #f7f5f0);
+  --color-input: var(--theme-input-bg, #faf9f6);
   --color-border: var(--theme-card-border, #e5e7eb);
   --color-foreground: var(--theme-text-body, #1f2937);
-  --color-background: var(--theme-bg-solid, #f7f5f0);
+  --color-background: var(--theme-bg-solid, #faf9f6);
 
   /* কালবেলার মতো তীক্ষ্ণ কোণার জন্য সব কার্ড ও বক্সের রেডিয়াস 0px করা হলো */
   --radius-sm: 0px;
@@ -42,11 +42,11 @@
   color-scheme: light;
   --font-hind: 'SolaimanLipi';
   --font-noto-serif: 'SolaimanLipi';
-  --theme-bg-solid: #f7f5f0;
+  --theme-bg-solid: #faf9f6;
   --theme-bg-gradient: none;
-  --theme-surface-1: #f7f5f0;
-  --theme-surface-2: #f7f5f0;
-  --theme-card-bg: #f7f5f0;
+  --theme-surface-1: #faf9f6;
+  --theme-surface-2: #faf9f6;
+  --theme-card-bg: #faf9f6;
   --theme-card-border: #e5e7eb;
   --theme-card-hover-border: #dc2626;
   --theme-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -57,17 +57,17 @@
   --theme-brand-dark: #b91c1c;
   --theme-brand-contrast: #ffffff;
   --theme-brand-soft: rgba(220, 38, 38, 0.08);
-  --theme-header-bg: #f7f5f0;
-  --theme-topbar-bg: #f7f5f0;
-  --theme-nav-bg: #f7f5f0;
-  --theme-footer-bg: #f7f5f0;
-  --theme-footer-bottom-bg: #f7f5f0;
-  --theme-drawer-bg: #f7f5f0;
-  --theme-input-bg: #f7f5f0;
+  --theme-header-bg: #faf9f6;
+  --theme-topbar-bg: #faf9f6;
+  --theme-nav-bg: #faf9f6;
+  --theme-footer-bg: #faf9f6;
+  --theme-footer-bottom-bg: #faf9f6;
+  --theme-drawer-bg: #faf9f6;
+  --theme-input-bg: #faf9f6;
   --theme-input-border: #d1d5db;
   --theme-input-text: #0f172a;
   --theme-input-placeholder: #4b5563;
-  --theme-media-bg: #f7f5f0;
+  --theme-media-bg: #faf9f6;
 }
 
 @layer base {
@@ -104,7 +104,7 @@
   body {
     font-family: 'SolaimanLipi', ui-sans-serif, system-ui, -apple-system, sans-serif;
     min-height: 100vh;
-    background-color: var(--theme-bg-solid, #f7f5f0);
+    background-color: var(--theme-bg-solid, #faf9f6);
     background-image: var(--theme-bg-gradient);
     background-attachment: fixed;
     background-size: cover;
@@ -304,15 +304,15 @@ html[data-theme='midnight-neon'] {
 }
 
 /* ========================================================
-   থিম ৫: দিবালোক (Daylight Light — অফ-হোয়াইট #f7f5f0 সংবাদপত্র আবহ)
+   থিম ৫: দিবালোক (Daylight Light — অফ-হোয়াইট #faf9f6 সংবাদপত্র আবহ)
    ======================================================== */
 html[data-theme='daylight-light'] {
   color-scheme: light;
-  --theme-bg-solid: #f7f5f0;
+  --theme-bg-solid: #faf9f6;
   --theme-bg-gradient: none;
-  --theme-surface-1: #f7f5f0;
-  --theme-surface-2: #f7f5f0;
-  --theme-card-bg: #f7f5f0;
+  --theme-surface-1: #faf9f6;
+  --theme-surface-2: #faf9f6;
+  --theme-card-bg: #faf9f6;
   --theme-card-border: #e5e7eb;
   --theme-card-hover-border: #dc2626;
   --theme-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
@@ -323,17 +323,17 @@ html[data-theme='daylight-light'] {
   --theme-brand-dark: #b91c1c;
   --theme-brand-contrast: #ffffff;
   --theme-brand-soft: rgba(220, 38, 38, 0.08);
-  --theme-header-bg: #f7f5f0;
-  --theme-topbar-bg: #f7f5f0;
-  --theme-nav-bg: #f7f5f0;
-  --theme-footer-bg: #f7f5f0;
-  --theme-footer-bottom-bg: #f7f5f0;
-  --theme-drawer-bg: #f7f5f0;
-  --theme-input-bg: #f7f5f0;
+  --theme-header-bg: #faf9f6;
+  --theme-topbar-bg: #faf9f6;
+  --theme-nav-bg: #faf9f6;
+  --theme-footer-bg: #faf9f6;
+  --theme-footer-bottom-bg: #faf9f6;
+  --theme-drawer-bg: #faf9f6;
+  --theme-input-bg: #faf9f6;
   --theme-input-border: #d1d5db;
   --theme-input-text: #0f172a;
   --theme-input-placeholder: #4b5563;
-  --theme-media-bg: #f7f5f0;
+  --theme-media-bg: #faf9f6;
 }
 
 /* ========================================================
@@ -488,7 +488,7 @@ main:not(.admin-shell) textarea::placeholder {
 .glass-card,
 .newspaper-card,
 .news-card {
-  background: var(--theme-card-bg, #f7f5f0) !important;
+  background: var(--theme-card-bg, #faf9f6) !important;
   border: 1px solid var(--theme-card-border, #e5e7eb) !important;
   box-shadow: var(--theme-card-shadow, 0 1px 2px rgba(15, 23, 42, 0.04)) !important;
   border-radius: 0px !important;
