@@ -2,7 +2,7 @@ export default function Loading() {
   return (
     <div
       className="min-h-screen w-full"
-      style={{ backgroundColor: 'var(--theme-bg-solid, #E1DBD0)' }}
+      style={{ backgroundColor: 'var(--theme-bg-solid, #f7f5f0)' }}
       aria-busy="true"
       aria-label="লোড হচ্ছে"
     >
