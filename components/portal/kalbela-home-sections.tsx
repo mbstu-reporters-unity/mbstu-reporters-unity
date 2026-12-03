@@ -56,7 +56,7 @@ function KalbelaTwoColCard({ post }: { post: Post }) {
       href={`/post/${post.id}`}
       className="group min-w-0 flex flex-col overflow-hidden bg-transparent transition"
     >
-      <div className="aspect-[5/3] w-full overflow-hidden rounded-[3px] bg-slate-900/10">
+      <div className="aspect-[40/21] w-full overflow-hidden rounded-[3px] bg-slate-900/10">
         <KalbelaPostImage
           src={post.image_url}
           alt={post.title}
