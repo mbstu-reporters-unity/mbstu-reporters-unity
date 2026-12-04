@@ -33,25 +33,29 @@ export function SectionHeading({
 
   return (
     <div className="section-heading mb-4 flex flex-col gap-2 border-b border-[var(--theme-card-border)] pb-2.5 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
-      <div>
+      <div className="min-w-0">
         {eyebrow && (
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--theme-brand)]">
+          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--theme-brand)]">
             <span className="h-0.5 w-4 rounded-full bg-[var(--theme-brand)]" aria-hidden="true" />
             <Tr text={eyebrow} eyebrow />
           </p>
         )}
 
-        <h2 className="section-heading-title mt-1 font-serif text-xl font-bold leading-tight text-[var(--theme-text-title)] sm:text-2xl">
+        <h2 className="section-heading-title mt-1 font-serif text-lg font-bold leading-tight text-[var(--theme-text-title)] sm:text-2xl">
           {renderedTitle}
         </h2>
 
         {renderedSubtitle && (
-          <p className="section-heading-subtitle mt-0.5 text-xs leading-relaxed text-[var(--theme-text-body)] opacity-90 sm:text-sm">
+          <p className="section-heading-subtitle mt-0.5 text-xs leading-relaxed text-[var(--theme-text-body)] opacity-85 sm:text-sm">
             {renderedSubtitle}
           </p>
         )}
       </div>
-      {action}
+      {action && (
+        <div className="shrink-0 self-start sm:self-auto">
+          {action}
+        </div>
+      )}
     </div>
   )
 }
