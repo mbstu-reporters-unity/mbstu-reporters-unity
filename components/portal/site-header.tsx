@@ -78,7 +78,6 @@ import { DEFAULT_SITE_SETTINGS, normalizeUniversityLogoUrl } from '@/lib/site-se
 import { BookmarksDialog } from './bookmarks-dialog'
 import { TipSubmissionDialog } from './tip-submission-dialog'
 import { useBookmarks } from '@/lib/bookmarks'
-import { hasInstallPrompt, triggerInstallPrompt } from './offline-pwa-manager'
 
 const HEADER_CACHE_KEY = 'mbstu_header_cache_v3'
 const HEADER_CACHE_TTL = 3 * 60 * 1000
@@ -170,7 +169,7 @@ export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [bookmarksOpen, setBookmarksOpen] = useState(false)
   const [tipOpen, setTipOpen] = useState(false)
-  const [canInstallPwa, setCanInstallPwa] = useState(false)
+  const [installPromptEvent, setInstallPromptEvent] = useState<any>(null)
   const { count: bookmarkCount } = useBookmarks()
 
   const [clubsList, setClubsList] = useState<ClubItem[]>([])
@@ -191,12 +190,12 @@ export function SiteHeader() {
 
   useEffect(() => {
     let alive = true
-    setCanInstallPwa(hasInstallPrompt())
 
-    const onInstallChange = () => {
-      if (alive) setCanInstallPwa(hasInstallPrompt())
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault()
+      if (alive) setInstallPromptEvent(e)
     }
-    window.addEventListener('mbstu-pwa-install-change', onInstallChange)
+    window.addEventListener('beforeinstallprompt', onBeforeInstall)
 
     const applyHeaderData = (d: HeaderCachePayload) => {
       if (!alive) return
@@ -280,10 +279,19 @@ export function SiteHeader() {
 
     return () => {
       alive = false
-      window.removeEventListener('mbstu-pwa-install-change', onInstallChange)
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall)
       window.removeEventListener('mbstu-emergency-updated', onEmergencyUpdated)
     }
   }, [])
+
+  const handleInstallApp = useCallback(async () => {
+    if (!installPromptEvent) return
+    try {
+      installPromptEvent.prompt()
+      await installPromptEvent.userChoice.catch(() => {})
+    } catch {}
+    setInstallPromptEvent(null)
+  }, [installPromptEvent])
 
   const handleLogout = useCallback(() => {
     try {
@@ -590,8 +598,8 @@ export function SiteHeader() {
       ...(isVisible('council-about') && aboutChildren.length > 0 ? [{ id: 'council-about', label: getLabel('council-about', 'পরিষদ ও পরিচিতি', 'Council & About'), icon: Users, iconClass: 'bg-teal-600 text-white', children: aboutChildren }] : []),
       ...customByPlacement('root'),
       ...(isVisible('emergency-services') ? [{ id: 'emergency-services', label: getLabel('emergency-services', 'জরুরি সেবা', 'Emergency Services'), badge: emergencyList.length ? `${emergencyList.length}` : undefined, icon: ShieldAlert, iconClass: 'bg-rose-600 text-white', children: emergencyChildren }] : []),
-      ...(canInstallPwa
-        ? [{ id: 'install-pwa-app', label: pick('অ্যাপ ইনস্টল করুন', 'Install App'), sublabel: pick('হোম স্ক্রিনে শর্টকাট যোগ করুন', 'Add shortcut to home screen'), icon: Download, iconClass: 'bg-cyan-700 text-white', onSelect: () => { void triggerInstallPrompt() } }]
+      ...(installPromptEvent
+        ? [{ id: 'install-pwa-app', label: pick('অ্যাপ ইনস্টল করুন', 'Install App'), sublabel: pick('হোম স্ক্রিনে শর্টকাট যোগ করুন', 'Add shortcut to home screen'), icon: Download, iconClass: 'bg-cyan-700 text-white', onSelect: () => { void handleInstallApp() } }]
         : []),
       ...authItems,
     ]
@@ -607,10 +615,11 @@ export function SiteHeader() {
     associationsList,
     emergencyList,
     bookmarkCount,
-    canInstallPwa,
+    installPromptEvent,
     activeUnivLogo,
     activeUnivLink,
     openClubWindow,
+    handleInstallApp,
     handleLogout,
   ])
 
@@ -636,7 +645,6 @@ export function SiteHeader() {
   return (
     <>
       <header className="site-header sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))] text-[var(--theme-text-title)] shadow-2xs backdrop-blur-xl">
-        {/* আমার দেশ স্টাইলের পরিচ্ছন্ন হেডার: মোবাইলে [≡] — [লোগো] — [🔍], ডেস্কটপে [লোগো] — [🔍 + MBSTU + মেনু] */}
         <div className="mx-auto flex h-14 sm:h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
           <button
             type="button"
@@ -699,7 +707,7 @@ export function SiteHeader() {
           </div>
         </div>
 
-        {/* মোবাইল ও ডেস্কটপ সবার জন্য স্ক্রলযোগ্য মিনি ক্যাটাগরি বার (আমার দেশের মতো) */}
+        {/* মোবাইল ও ডেস্কটপ সবার জন্য স্ক্রলযোগ্য মিনি ক্যাটাগরি বার */}
         <nav className="home-category-nav border-t border-[var(--theme-card-border)] bg-[var(--theme-nav-bg)]" aria-label="সংবাদ বিভাগ">
           <div className="mx-auto flex max-w-7xl items-center overflow-x-auto px-2 sm:px-4 scrollbar-none">
             <Link
