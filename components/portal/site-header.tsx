@@ -79,7 +79,7 @@ import { BookmarksDialog } from './bookmarks-dialog'
 import { TipSubmissionDialog } from './tip-submission-dialog'
 import { useBookmarks } from '@/lib/bookmarks'
 
-const HEADER_CACHE_KEY = 'mbstu_header_cache_v4'
+const HEADER_CACHE_KEY = 'mbstu_header_cache_v5'
 const HEADER_CACHE_TTL = 3 * 60 * 1000
 const ME_CACHE_TTL = 60 * 1000
 
@@ -510,15 +510,9 @@ export function SiteHeader() {
         href: activeUnivLink,
         external: true,
       },
-      ...(isVisible('univ-admin')
-        ? [{ id: 'univ-admin', label: getLabel('univ-admin', 'প্রশাসন ও দপ্তর', 'Administration'), icon: Landmark, iconClass: 'bg-cyan-600/80 text-white', children: adminChildren }]
-        : []),
-      ...(isVisible('univ-faculties')
-        ? [{ id: 'univ-faculties', label: getLabel('univ-faculties', 'অনুষদ ও বিভাগ', 'Faculties & Depts'), badge: facultiesList.length ? `${facultiesList.length}` : undefined, icon: GraduationCap, iconClass: 'bg-teal-600 text-white', children: facultyChildren }]
-        : []),
-      ...(isVisible('univ-social')
-        ? [{ id: 'univ-social', label: getLabel('univ-social', 'সোশ্যাল সাইট', 'Social Sites'), badge: socialSitesList.length ? `${socialSitesList.length}` : undefined, icon: Globe2, iconClass: 'bg-emerald-600 text-white', children: socialSiteChildren }]
-        : []),
+      ...(isVisible('univ-admin') ? [{ id: 'univ-admin', label: getLabel('univ-admin', 'প্রশাসন ও দপ্তর', 'Administration'), icon: Landmark, iconClass: 'bg-cyan-600/80 text-white', children: adminChildren }] : []),
+      ...(isVisible('univ-faculties') ? [{ id: 'univ-faculties', label: getLabel('univ-faculties', 'অনুষদ ও বিভাগ', 'Faculties & Depts'), badge: facultiesList.length ? `${facultiesList.length}` : undefined, icon: GraduationCap, iconClass: 'bg-teal-600 text-white', children: facultyChildren }] : []),
+      ...(isVisible('univ-social') ? [{ id: 'univ-social', label: getLabel('univ-social', 'সোশ্যাল সাইট', 'Social Sites'), badge: socialSitesList.length ? `${socialSitesList.length}` : undefined, icon: Globe2, iconClass: 'bg-emerald-600 text-white', children: socialSiteChildren }] : []),
       ...customByPlacement('university'),
     ]
 
@@ -645,11 +639,11 @@ export function SiteHeader() {
   return (
     <>
       <header className="site-header sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))] text-[var(--theme-text-title)] shadow-2xs backdrop-blur-xl">
-        {/* আমার দেশ স্টাইলে সুষম ৩-অংশের হেডার: [মেনু ☰] — [মাঝখানে স্বচ্ছ ও স্পষ্ট লোগো] — [🔍 সার্চ] */}
-        <div className="mx-auto flex h-14 sm:h-18 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
+        {/* আমার দেশ স্টাইলে ৩-কলাম পারফেক্ট গ্রিড: [মেনু ☰] — [মাঝখানে মাভাবিপ্রবি লোগো রিপোর্টাস ইউনিটি] — [🔍 সার্চ] */}
+        <div className="mx-auto grid grid-cols-[40px_1fr_40px] sm:grid-cols-[60px_1fr_60px] h-14 sm:h-18 max-w-7xl items-center px-3 sm:px-4">
           
-          {/* বাম অংশ: হ্যামবার্গার মেনু বাটন (আমার দেশের মতো ক্ল্যাসিক ও পরিচ্ছন্ন) */}
-          <div className="flex items-center gap-1.5 shrink-0 min-w-[40px] sm:min-w-[120px]">
+          {/* বাম কলাম: স্লিম হ্যামবার্গার মেনু বাটন */}
+          <div className="flex items-center justify-start">
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
@@ -657,45 +651,25 @@ export function SiteHeader() {
               aria-label="Toggle Navigation Menu"
               className="flex size-10 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] cursor-pointer transition active:scale-95"
             >
-              <Menu className="size-6 sm:size-5.5" />
-              <span className="hidden sm:inline-block ml-1.5 text-xs font-bold tracking-wide">
-                {pick('মেনু', 'Menu')}
-              </span>
+              <Menu className="size-6 sm:size-6.5" />
             </button>
           </div>
 
-          {/* মাঝের অংশ: স্বচ্ছ লোগো ও ব্র্যান্ড টাইটেল (সেন্টার্ড ও স্পষ্ট) */}
-          <div className="flex-1 flex items-center justify-center min-w-0 px-1 text-center">
+          {/* মাঝের কলাম: সেন্টার্ড স্বচ্ছ লোগো ও ব্র্যান্ড নাম (মাভাবিপ্রবি [লোগো] রিপোর্টাস ইউনিটি) */}
+          <div className="flex items-center justify-center min-w-0 px-1 text-center overflow-hidden">
             <Logo compact />
           </div>
 
-          {/* ডান অংশ: সার্চ বাটন ও প্রাতিষ্ঠানিক লিঙ্ক */}
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 shrink-0 min-w-[40px] sm:min-w-[120px]">
+          {/* ডান কলাম: পরিচ্ছন্ন সার্চ বাটন */}
+          <div className="flex items-center justify-end">
             <Link
               href="/search"
               aria-label="Search"
               title={pick('সংবাদ অনুসন্ধান করুন', 'Search News')}
               className="flex size-10 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] cursor-pointer transition active:scale-95"
             >
-              <Search className="size-5 sm:size-5" />
+              <Search className="size-5.5 sm:size-5" />
             </Link>
-
-            <a
-              href={activeUnivLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden md:flex items-center gap-1.5 shrink-0 p-1 rounded-lg hover:bg-[var(--theme-brand-soft)] transition"
-              title={activeUnivText || 'মাভাবিপ্রবি অফিশিয়াল পোর্টাল'}
-            >
-              {activeUnivLogo && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={activeUnivLogo}
-                  alt="MBSTU"
-                  className="size-8 rounded-full border border-[var(--theme-card-border)] object-cover shrink-0 select-none bg-white"
-                />
-              )}
-            </a>
           </div>
         </div>
 
