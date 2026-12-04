@@ -8,20 +8,19 @@
   --font-sans: 'SolaimanLipi', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-serif: 'SolaimanLipi', Georgia, serif;
 
-  --color-brand: var(--theme-brand, #dc2626);
-  --color-brand-dark: var(--theme-brand-dark, #b91c1c);
-  --color-brand-soft: var(--theme-brand-soft, rgba(220, 38, 38, 0.08));
+  --color-brand: var(--theme-brand, #0b6e7d);
+  --color-brand-dark: var(--theme-brand-dark, #085460);
+  --color-brand-soft: var(--theme-brand-soft, rgba(11, 110, 125, 0.08));
   --color-navy: #0b1540;
-  --color-crimson: #ef4444;
+  --color-crimson: #c8102e;
   --color-gold: #f59e0b;
 
-  --color-ring: var(--theme-brand, #dc2626);
-  --color-input: var(--theme-input-bg, #faf9f6);
+  --color-ring: var(--theme-brand, #0b6e7d);
+  --color-input: var(--theme-input-bg, #ffffff);
   --color-border: var(--theme-card-border, #e5e7eb);
-  --color-foreground: var(--theme-text-body, #1f2937);
-  --color-background: var(--theme-bg-solid, #faf9f6);
+  --color-foreground: var(--theme-text-body, #374151);
+  --color-background: var(--theme-bg-solid, #ffffff);
 
-  /* কালবেলার মতো তীক্ষ্ণ কোণার জন্য সব কার্ড ও বক্সের রেডিয়াস 0px করা হলো */
   --radius-sm: 0px;
   --radius-md: 0px;
   --radius-lg: 0px;
@@ -42,32 +41,32 @@
   color-scheme: light;
   --font-hind: 'SolaimanLipi';
   --font-noto-serif: 'SolaimanLipi';
-  --theme-bg-solid: #faf9f6;
+  --theme-bg-solid: #ffffff;
   --theme-bg-gradient: none;
-  --theme-surface-1: #faf9f6;
-  --theme-surface-2: #faf9f6;
-  --theme-card-bg: #faf9f6;
+  --theme-surface-1: #ffffff;
+  --theme-surface-2: #f8fafc;
+  --theme-card-bg: #ffffff;
   --theme-card-border: #e5e7eb;
-  --theme-card-hover-border: #dc2626;
+  --theme-card-hover-border: #0b6e7d;
   --theme-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --theme-text-title: #0f172a;
-  --theme-text-body: #1f2937;
-  --theme-text-muted: #4b5563;
-  --theme-brand: #dc2626;
-  --theme-brand-dark: #b91c1c;
+  --theme-text-title: #111827;
+  --theme-text-body: #374151;
+  --theme-text-muted: #6b7280;
+  --theme-brand: #0b6e7d;
+  --theme-brand-dark: #085460;
   --theme-brand-contrast: #ffffff;
-  --theme-brand-soft: rgba(220, 38, 38, 0.08);
-  --theme-header-bg: #faf9f6;
-  --theme-topbar-bg: #faf9f6;
-  --theme-nav-bg: #faf9f6;
-  --theme-footer-bg: #faf9f6;
-  --theme-footer-bottom-bg: #faf9f6;
-  --theme-drawer-bg: #faf9f6;
-  --theme-input-bg: #faf9f6;
+  --theme-brand-soft: rgba(11, 110, 125, 0.08);
+  --theme-header-bg: #ffffff;
+  --theme-topbar-bg: #f8fafc;
+  --theme-nav-bg: #ffffff;
+  --theme-footer-bg: #f8fafc;
+  --theme-footer-bottom-bg: #f1f5f9;
+  --theme-drawer-bg: #ffffff;
+  --theme-input-bg: #ffffff;
   --theme-input-border: #d1d5db;
-  --theme-input-text: #0f172a;
-  --theme-input-placeholder: #4b5563;
-  --theme-media-bg: #faf9f6;
+  --theme-input-text: #111827;
+  --theme-input-placeholder: #6b7280;
+  --theme-media-bg: #f1f5f9;
 }
 
 @layer base {
@@ -92,26 +91,26 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100%;
-    font-size: 19.5px;
+    font-size: 16px;
   }
 
   @media (min-width: 640px) {
     html {
-      font-size: 20.5px;
+      font-size: 17px;
     }
   }
 
   body {
     font-family: 'SolaimanLipi', ui-sans-serif, system-ui, -apple-system, sans-serif;
     min-height: 100vh;
-    background-color: var(--theme-bg-solid, #faf9f6);
+    background-color: var(--theme-bg-solid, #ffffff);
     background-image: var(--theme-bg-gradient);
     background-attachment: fixed;
     background-size: cover;
-    color: var(--theme-text-body, #1f2937);
+    color: var(--theme-text-body, #374151);
     font-weight: 400 !important;
     text-shadow: none !important;
-    line-height: 1.8;
+    line-height: 1.7;
     transition: background 0.25s ease, color 0.25s ease;
   }
 
@@ -121,42 +120,27 @@
 
   h1, h2, h3, h4, h5, h6 {
     font-family: 'SolaimanLipi', ui-sans-serif, system-ui, sans-serif;
-    color: var(--theme-text-title, #0f172a);
+    color: var(--theme-text-title, #111827);
     letter-spacing: normal;
     font-weight: 700;
     text-shadow: none;
     line-height: 1.35;
   }
 
-  h1 { font-size: 2rem; font-weight: 700; line-height: 1.25; }
-  h2 { font-size: 1.65rem; font-weight: 700; line-height: 1.3; }
-  h3 { font-size: 1.35rem; font-weight: 700; line-height: 1.35; }
-  h4 { font-size: 1.18rem; font-weight: 700; line-height: 1.4; }
-  h5 { font-size: 1.05rem; font-weight: 700; line-height: 1.45; }
-  h6 { font-size: 0.95rem; font-weight: 700; line-height: 1.5; }
+  h1 { font-size: 1.75rem; font-weight: 700; line-height: 1.3; }
+  h2 { font-size: 1.45rem; font-weight: 700; line-height: 1.32; }
+  h3 { font-size: 1.2rem; font-weight: 700; line-height: 1.38; }
+  h4 { font-size: 1.08rem; font-weight: 700; line-height: 1.4; }
+  h5 { font-size: 1rem; font-weight: 700; line-height: 1.45; }
+  h6 { font-size: 0.9rem; font-weight: 700; line-height: 1.5; }
 }
 
-body .font-normal {
-  font-weight: 400;
-  text-shadow: none;
-}
-
-body .font-medium {
-  font-weight: 500;
-  text-shadow: none;
-}
-
-body .font-semibold {
-  font-weight: 600;
-  text-shadow: none;
-}
-
+body .font-normal { font-weight: 400; text-shadow: none; }
+body .font-medium { font-weight: 500; text-shadow: none; }
+body .font-semibold { font-weight: 600; text-shadow: none; }
 body .font-bold,
 body .font-extrabold,
-body .font-black {
-  font-weight: 700;
-  text-shadow: none;
-}
+body .font-black { font-weight: 700; text-shadow: none; }
 
 .bg-clip-text,
 [class*="text-transparent"] {
@@ -234,7 +218,7 @@ html[data-theme='sunset-peach'] {
 }
 
 /* ========================================================
-   থিম ৩: শুভ্র কাচের আবহ (Pure Frost - Clean Frosted Ice Light)
+   থিম ৩: শুভ্র কাচের আবহ (Pure Frost)
    ======================================================== */
 html[data-theme='pure-frost'] {
   color-scheme: light;
@@ -246,15 +230,15 @@ html[data-theme='pure-frost'] {
   --theme-surface-2: rgba(226, 232, 240, 0.65);
   --theme-card-bg: rgba(255, 255, 255, 0.92);
   --theme-card-border: rgba(148, 163, 184, 0.38);
-  --theme-card-hover-border: #0284c7;
+  --theme-card-hover-border: #0b6e7d;
   --theme-card-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   --theme-text-title: #0f172a;
   --theme-text-body: #1e293b;
   --theme-text-muted: #475569;
-  --theme-brand: #0369a1;
-  --theme-brand-dark: #075985;
+  --theme-brand: #0b6e7d;
+  --theme-brand-dark: #085460;
   --theme-brand-contrast: #ffffff;
-  --theme-brand-soft: rgba(3, 105, 161, 0.10);
+  --theme-brand-soft: rgba(11, 110, 125, 0.10);
   --theme-header-bg: rgba(255, 255, 255, 0.94);
   --theme-topbar-bg: rgba(241, 245, 249, 0.96);
   --theme-nav-bg: rgba(255, 255, 255, 0.96);
@@ -304,40 +288,40 @@ html[data-theme='midnight-neon'] {
 }
 
 /* ========================================================
-   থিম ৫: দিবালোক (Daylight Light — অফ-হোয়াইট #faf9f6 সংবাদপত্র আবহ)
+   থিম ৫: দিবালোক (Daylight Light — লোগোর টিল ও সাদা সংবাদপত্র আবহ)
    ======================================================== */
 html[data-theme='daylight-light'] {
   color-scheme: light;
-  --theme-bg-solid: #faf9f6;
+  --theme-bg-solid: #ffffff;
   --theme-bg-gradient: none;
-  --theme-surface-1: #faf9f6;
-  --theme-surface-2: #faf9f6;
-  --theme-card-bg: #faf9f6;
+  --theme-surface-1: #ffffff;
+  --theme-surface-2: #f8fafc;
+  --theme-card-bg: #ffffff;
   --theme-card-border: #e5e7eb;
-  --theme-card-hover-border: #dc2626;
-  --theme-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
-  --theme-text-title: #0f172a;
-  --theme-text-body: #1f2937;
-  --theme-text-muted: #4b5563;
-  --theme-brand: #dc2626;
-  --theme-brand-dark: #b91c1c;
+  --theme-card-hover-border: #0b6e7d;
+  --theme-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  --theme-text-title: #111827;
+  --theme-text-body: #374151;
+  --theme-text-muted: #6b7280;
+  --theme-brand: #0b6e7d;
+  --theme-brand-dark: #085460;
   --theme-brand-contrast: #ffffff;
-  --theme-brand-soft: rgba(220, 38, 38, 0.08);
-  --theme-header-bg: #faf9f6;
-  --theme-topbar-bg: #faf9f6;
-  --theme-nav-bg: #faf9f6;
-  --theme-footer-bg: #faf9f6;
-  --theme-footer-bottom-bg: #faf9f6;
-  --theme-drawer-bg: #faf9f6;
-  --theme-input-bg: #faf9f6;
+  --theme-brand-soft: rgba(11, 110, 125, 0.08);
+  --theme-header-bg: #ffffff;
+  --theme-topbar-bg: #f8fafc;
+  --theme-nav-bg: #ffffff;
+  --theme-footer-bg: #f8fafc;
+  --theme-footer-bottom-bg: #f1f5f9;
+  --theme-drawer-bg: #ffffff;
+  --theme-input-bg: #ffffff;
   --theme-input-border: #d1d5db;
-  --theme-input-text: #0f172a;
-  --theme-input-placeholder: #4b5563;
-  --theme-media-bg: #faf9f6;
+  --theme-input-text: #111827;
+  --theme-input-placeholder: #6b7280;
+  --theme-media-bg: #f1f5f9;
 }
 
 /* ========================================================
-   হালকা থিম (Daylight + Pure Frost) সম্পূর্ণ নিরাপদ কনট্রাস্ট নিয়ম
+   হালকা থিম (Daylight + Pure Frost) নিরাপদ কনট্রাস্ট নিয়ম
    ======================================================== */
 html:is([data-theme='daylight-light'], [data-theme='pure-frost']) body {
   color: var(--theme-text-body);
@@ -354,14 +338,12 @@ html[data-theme='pure-frost'] .site-top-bar {
   backdrop-filter: blur(14px);
 }
 
-/* ডার্ক গ্রেডিয়েন্ট ব্যানার/কার্ড বাদে বাকি সাধারণ পেজের হেডিং গাঢ় রঙে */
 html:is([data-theme='daylight-light'], [data-theme='pure-frost'])
   main:not(.admin-shell)
   :is(h1, h2, h3, h4):not(.hero-daylight-dark-surface *):not([class*="bg-gradient-to-"] *):not([class*="bg-slate-9"] *):not([class*="bg-black"] *):not([class*="bg-blue-9"] *):not([class*="bg-indigo-9"] *):not([class*="bg-rose-9"] *) {
   color: var(--theme-text-title);
 }
 
-/* সাধারণ গ্লাস কার্ড বা হালকা অংশে থাকা লিগ্যাসি text-white/slate-100..300 গুলো গাঢ় করা */
 html:is([data-theme='daylight-light'], [data-theme='pure-frost'])
   main:not(.admin-shell)
   :is([class*="text-white"], [class*="text-slate-100"], [class*="text-slate-200"], [class*="text-slate-300"]):not(.hero-daylight-dark-surface):not(.hero-daylight-dark-surface *):not([class*="bg-gradient-"]):not([class*="bg-gradient-"] *):not([class*="bg-[var(--theme-brand)]"]):not([class*="bg-[var(--theme-brand)]"] *):not([class*="bg-red-"]):not([class*="bg-red-"] *):not([class*="bg-rose-"]):not([class*="bg-rose-"] *):not([class*="bg-cyan-"]):not([class*="bg-cyan-"] *):not([class*="bg-blue-"]):not([class*="bg-blue-"] *):not([class*="bg-emerald-"]):not([class*="bg-emerald-"] *):not([class*="bg-teal-"]):not([class*="bg-teal-"] *):not([class*="bg-indigo-"]):not([class*="bg-indigo-"] *):not([class*="bg-purple-"]):not([class*="bg-purple-"] *):not([class*="bg-violet-"]):not([class*="bg-violet-"] *):not([class*="bg-amber-6"]):not([class*="bg-amber-6"] *):not([class*="bg-amber-7"]):not([class*="bg-amber-7"] *):not([class*="bg-orange-"]):not([class*="bg-orange-"] *):not([class*="bg-slate-8"]):not([class*="bg-slate-8"] *):not([class*="bg-slate-9"]):not([class*="bg-slate-9"] *):not([class*="bg-black"]):not([class*="bg-black"] *) {
@@ -410,7 +392,6 @@ html:is([data-theme='daylight-light'], [data-theme='pure-frost'])
   border-color: var(--theme-card-border, rgba(15, 23, 42, 0.14));
 }
 
-/* ইনপুট ও সিলেক্ট ফিল্ড সব থিমে সঠিকভাবে মানিয়ে নেবে */
 html:not([data-theme='daylight-light']):not([data-theme='pure-frost']) main:not(.admin-shell) input:not([type="checkbox"]):not([type="radio"]),
 html:not([data-theme='daylight-light']):not([data-theme='pure-frost']) main:not(.admin-shell) textarea,
 html:not([data-theme='daylight-light']):not([data-theme='pure-frost']) main:not(.admin-shell) select {
@@ -433,7 +414,6 @@ main:not(.admin-shell) textarea::placeholder {
   opacity: 1;
 }
 
-/* ডার্ক সারফেস, মিডিয়া ওভারলে ও ডার্ক ব্যানার সব থিমে সাদা লেখা বজায় রাখবে */
 .hero-daylight-dark-surface,
 .hero-daylight-dark-surface h1,
 .hero-daylight-dark-surface h2,
@@ -482,22 +462,18 @@ main:not(.admin-shell) textarea::placeholder {
   color: #78350f !important;
 }
 
-/* ========================================================
-   গ্লাস কার্ড ও সব পোস্টের শেপ কালবেলার মতো তীক্ষ্ণ (0px)
-   ======================================================== */
 .glass-card,
 .newspaper-card,
 .news-card {
-  background: var(--theme-card-bg, #faf9f6) !important;
+  background: var(--theme-card-bg, #ffffff) !important;
   border: 1px solid var(--theme-card-border, #e5e7eb) !important;
   box-shadow: var(--theme-card-shadow, 0 1px 2px rgba(15, 23, 42, 0.04)) !important;
   border-radius: 0px !important;
-  color: var(--theme-text-body, #1f2937) !important;
+  color: var(--theme-text-body, #374151) !important;
   backdrop-filter: blur(16px);
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
-/* পোস্ট কার্ড ও ছবির কন্টেইনারগুলোর তীক্ষ্ণ এজ নিশ্চিতকরণ (গোল অবয়ব ছাড়া) */
 main :is(article, figure):not(.rounded-full) {
   border-radius: 0px !important;
 }
@@ -511,8 +487,8 @@ html[data-theme='daylight-light'] .news-card {
 .glass-card:hover,
 .newspaper-card:hover,
 .news-card:hover {
-  border-color: var(--theme-card-hover-border, rgba(0, 210, 255, 0.6)) !important;
-  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.16) !important;
+  border-color: var(--theme-card-hover-border, #0b6e7d) !important;
+  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.14) !important;
   transform: translateY(-2px);
 }
 
@@ -520,115 +496,34 @@ html[data-theme='daylight-light'] .glass-card:hover,
 html[data-theme='daylight-light'] .newspaper-card:hover,
 html[data-theme='daylight-light'] .news-card:hover {
   transform: none !important;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06) !important;
 }
 
 .news-card-category {
   color: var(--category-badge-text, #ffffff) !important;
-  background-color: var(--category-badge-bg, #334155) !important;
-  border-color: var(--category-badge-border, #475569) !important;
+  background-color: var(--category-badge-bg, #0b6e7d) !important;
+  border-color: var(--category-badge-border, #085460) !important;
   font-weight: 800 !important;
 }
 
-.news-card-category[data-category-palette='sky'] {
-  --category-badge-bg: #075985;
-  --category-badge-text: #ffffff;
-  --category-badge-border: #0e7490;
-}
+.news-card-category[data-category-palette='sky'] { --category-badge-bg: #075985; --category-badge-text: #ffffff; --category-badge-border: #0e7490; }
+.news-card-category[data-category-palette='amber'] { --category-badge-bg: #92400e; --category-badge-text: #ffffff; --category-badge-border: #b45309; }
+.news-card-category[data-category-palette='indigo'] { --category-badge-bg: #3730a3; --category-badge-text: #ffffff; --category-badge-border: #4338ca; }
+.news-card-category[data-category-palette='violet'] { --category-badge-bg: #6b21a8; --category-badge-text: #ffffff; --category-badge-border: #7e22ce; }
+.news-card-category[data-category-palette='emerald'] { --category-badge-bg: #166534; --category-badge-text: #ffffff; --category-badge-border: #15803d; }
+.news-card-category[data-category-palette='rose'] { --category-badge-bg: #9f1239; --category-badge-text: #ffffff; --category-badge-border: #be123c; }
+.news-card-category[data-category-palette='teal'] { --category-badge-bg: #0b6e7d; --category-badge-text: #ffffff; --category-badge-border: #085460; }
+.news-card-category[data-category-palette='slate'] { --category-badge-bg: #334155; --category-badge-text: #ffffff; --category-badge-border: #475569; }
 
-.news-card-category[data-category-palette='amber'] {
-  --category-badge-bg: #92400e;
-  --category-badge-text: #ffffff;
-  --category-badge-border: #b45309;
-}
+html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='sky'] { --category-badge-bg: #dbeafe; --category-badge-text: #172554; --category-badge-border: #93c5fd; }
+html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='amber'] { --category-badge-bg: #fef3c7; --category-badge-text: #78350f; --category-badge-border: #fcd34d; }
+html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='indigo'] { --category-badge-bg: #e0e7ff; --category-badge-text: #312e81; --category-badge-border: #a5b4fc; }
+html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='violet'] { --category-badge-bg: #f3e8ff; --category-badge-text: #581c87; --category-badge-border: #d8b4fe; }
+html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='emerald'] { --category-badge-bg: #dcfce7; --category-badge-text: #14532d; --category-badge-border: #86efac; }
+html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='rose'] { --category-badge-bg: #ffe4e6; --category-badge-text: #881337; --category-badge-border: #fda4af; }
+html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='teal'] { --category-badge-bg: #e0f2fe; --category-badge-text: #085460; --category-badge-border: #7dd3fc; }
+html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='slate'] { --category-badge-bg: #e2e8f0; --category-badge-text: #0f172a; --category-badge-border: #94a3b8; }
 
-.news-card-category[data-category-palette='indigo'] {
-  --category-badge-bg: #3730a3;
-  --category-badge-text: #ffffff;
-  --category-badge-border: #4338ca;
-}
-
-.news-card-category[data-category-palette='violet'] {
-  --category-badge-bg: #6b21a8;
-  --category-badge-text: #ffffff;
-  --category-badge-border: #7e22ce;
-}
-
-.news-card-category[data-category-palette='emerald'] {
-  --category-badge-bg: #166534;
-  --category-badge-text: #ffffff;
-  --category-badge-border: #15803d;
-}
-
-.news-card-category[data-category-palette='rose'] {
-  --category-badge-bg: #9f1239;
-  --category-badge-text: #ffffff;
-  --category-badge-border: #be123c;
-}
-
-.news-card-category[data-category-palette='teal'] {
-  --category-badge-bg: #115e59;
-  --category-badge-text: #ffffff;
-  --category-badge-border: #0f766e;
-}
-
-.news-card-category[data-category-palette='slate'] {
-  --category-badge-bg: #334155;
-  --category-badge-text: #ffffff;
-  --category-badge-border: #475569;
-}
-
-html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='sky'] {
-  --category-badge-bg: #dbeafe;
-  --category-badge-text: #172554;
-  --category-badge-border: #93c5fd;
-}
-
-html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='amber'] {
-  --category-badge-bg: #fef3c7;
-  --category-badge-text: #78350f;
-  --category-badge-border: #fcd34d;
-}
-
-html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='indigo'] {
-  --category-badge-bg: #e0e7ff;
-  --category-badge-text: #312e81;
-  --category-badge-border: #a5b4fc;
-}
-
-html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='violet'] {
-  --category-badge-bg: #f3e8ff;
-  --category-badge-text: #581c87;
-  --category-badge-border: #d8b4fe;
-}
-
-html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='emerald'] {
-  --category-badge-bg: #dcfce7;
-  --category-badge-text: #14532d;
-  --category-badge-border: #86efac;
-}
-
-html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='rose'] {
-  --category-badge-bg: #ffe4e6;
-  --category-badge-text: #881337;
-  --category-badge-border: #fda4af;
-}
-
-html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='teal'] {
-  --category-badge-bg: #ccfbf1;
-  --category-badge-text: #134e4a;
-  --category-badge-border: #5eead4;
-}
-
-html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-category[data-category-palette='slate'] {
-  --category-badge-bg: #e2e8f0;
-  --category-badge-text: #0f172a;
-  --category-badge-border: #94a3b8;
-}
-
-/* ========================================================
-   হিরো স্লাইডার প্রোগ্রেস বার ও ১৫টি ট্রানজিশন ইঞ্জিন (tr_*)
-   ======================================================== */
 @keyframes heroTimer {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
@@ -662,9 +557,6 @@ html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-cat
 .tr_twist-spin { animation: trTwistSpin 0.65s ease-out both; }
 .tr_elastic { animation: trElastic 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
-/* ========================================================
-   ৩৫টি টেক্সট অ্যানিমেশন ইঞ্জিন (anim_*)
-   ======================================================== */
 @keyframes animRotateDrop { 0% { opacity: 0; transform: translateY(-28px) rotate(-8deg); } 100% { opacity: 1; transform: translateY(0) rotate(0); } }
 @keyframes animFlashBlink { 0%, 50%, 100% { opacity: 1; } 25%, 75% { opacity: 0.35; } }
 @keyframes animShakeAlert { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
@@ -698,9 +590,6 @@ html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-cat
 .anim_auto-swing { animation: animAutoSwing 2.5s ease-in-out infinite; display: inline-block; }
 .anim_auto-bounce { animation: animAutoBounce 1.8s ease-in-out infinite; display: inline-block; }
 
-/* ========================================================
-   ক্লাব স্লাইডার নিরবচ্ছিন্ন স্ক্রল (Continuous Marquee)
-   ======================================================== */
 @keyframes clubScrollRTL {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
@@ -731,9 +620,6 @@ html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-cat
   }
 }
 
-/* ========================================================
-   পেজ ট্রানজিশন অ্যানিমেশন
-   ======================================================== */
 @keyframes pageEnter {
   from {
     opacity: 0;
@@ -782,7 +668,7 @@ main {
 }
 
 :focus-visible {
-  outline: 2px solid var(--theme-brand, #dc2626);
+  outline: 2px solid var(--theme-brand, #0b6e7d);
   outline-offset: 3px;
   border-radius: 0px;
 }
@@ -796,7 +682,6 @@ button, a, [role="button"] {
   touch-action: pan-y;
 }
 
-/* বিস্তারিত নিউজ ও ফরম্যাটেড লেখার স্বাভাবিক পাঠযোগ্যতা ও শব্দের ফাঁকা স্থান দূরীকরণ */
 .formatted-text,
 .formatted-text p,
 .formatted-text li,
@@ -889,16 +774,13 @@ button, a, [role="button"] {
 
 .site-header .home-category-nav-link:hover::after,
 .site-header .home-category-nav-link[aria-current='page']::after {
-  background: var(--theme-brand, #dc2626);
+  background: var(--theme-brand, #0b6e7d);
 }
 
 .site-header .home-category-nav-link[aria-current='page'] {
-  color: var(--theme-brand, #dc2626) !important;
+  color: var(--theme-brand, #0b6e7d) !important;
 }
 
-/* ========================================================
-   ওয়েবসাইট ও অ্যাপ ওপেনিং লাল ঢেউয়ের পর্দা (Wave Curtain Splash)
-   ======================================================== */
 @keyframes waveFlowSlow {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
@@ -910,23 +792,13 @@ button, a, [role="button"] {
 }
 
 @keyframes waveCurtainLift {
-  0%, 30% {
-    transform: translateY(0);
-  }
-  100% {
-    transform: translateY(-138dvh);
-  }
+  0%, 30% { transform: translateY(0); }
+  100% { transform: translateY(-138dvh); }
 }
 
 @keyframes waveSplashBrand {
-  0%, 40% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  70%, 100% {
-    opacity: 0;
-    transform: translateY(-14px) scale(0.98);
-  }
+  0%, 40% { opacity: 1; transform: translateY(0) scale(1); }
+  70%, 100% { opacity: 0; transform: translateY(-14px) scale(0.98); }
 }
 
 .wave-flow-slow {
@@ -957,35 +829,14 @@ button, a, [role="button"] {
     animation: trFade 0.4s ease reverse forwards;
   }
 }
-/* সাদা থিমে (daylight-light) লাল লেখাগুলো কালো করা (বাকি সবকিছু অপরিবর্তিত) */
-html:is([data-theme='daylight-light'], :not([data-theme]))
-  :is(
-    .text-\[var\(--theme-brand\)\],
-    .text-\[var\(--theme-brand-dark\)\],
-    .text-\[\#c8102e\],
-    .text-brand,
-    .hover\:text-\[var\(--theme-brand\)\]:hover,
-    .hover\:text-\[var\(--theme-brand-dark\)\]:hover,
-    .hover\:text-\[\#c8102e\]:hover,
-    .hover\:text-brand:hover,
-    .group:hover .group-hover\:text-\[var\(--theme-brand\)\],
-    .group:hover .group-hover\:text-\[var\(--theme-brand-dark\)\],
-    .group:hover .group-hover\:text-\[\#c8102e\]
-  ):not(.hero-daylight-dark-surface):not(.hero-daylight-dark-surface *):not([class*="bg-[var(--theme-brand)]"]):not([class*="bg-[var(--theme-brand)]"] *):not([class*="bg-red-"]):not([class*="bg-red-"] *):not([class*="bg-rose-"]):not([class*="bg-rose-"] *):not([class*="bg-[#c8102e]"]):not([class*="bg-[#c8102e]"] *):not([class*="bg-gradient-"]):not([class*="bg-gradient-"] *):not([class*="bg-slate-9"]):not([class*="bg-slate-9"] *):not([class*="bg-black"]):not([class*="bg-black"] *) {
-  color: #0f172a !important;
-}
 
-html:is([data-theme='daylight-light'], :not([data-theme])) .site-header .home-category-nav-link:hover,
-html:is([data-theme='daylight-light'], :not([data-theme])) .site-header .home-category-nav-link[aria-current='page'] {
-  color: #0f172a !important;
-}
-
+/* হালকা থিমগুলোতে লাল লেখা প্রশমিত করে টিল বা গাঢ় রাখা */
 html:is([data-theme='daylight-light'], :not([data-theme]))
   main:not(.admin-shell)
   :is([class*="text-cyan-200"], [class*="text-cyan-300"], [class*="text-cyan-100"]):not(.hero-daylight-dark-surface *):not([class*="bg-gradient-"] *):not([class*="bg-slate-9"] *):not([class*="bg-black"] *) {
-  color: #0f172a !important;
+  color: #0b6e7d !important;
 }
-/* ভিডিও ও স্টোরি কার্ডের ওপর আঙুল রেখে হোমপেজ উপর-নিচে স্ক্রল সচল রাখা */
+
 #video-stories .touch-pan-x,
 #reels-hub .touch-pan-x,
 #stories .touch-pan-x {
