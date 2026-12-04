@@ -79,7 +79,7 @@ import { BookmarksDialog } from './bookmarks-dialog'
 import { TipSubmissionDialog } from './tip-submission-dialog'
 import { useBookmarks } from '@/lib/bookmarks'
 
-const HEADER_CACHE_KEY = 'mbstu_header_cache_v5'
+const HEADER_CACHE_KEY = 'mbstu_header_cache_v6'
 const HEADER_CACHE_TTL = 3 * 60 * 1000
 const ME_CACHE_TTL = 60 * 1000
 
@@ -639,8 +639,9 @@ export function SiteHeader() {
   return (
     <>
       <header className="site-header sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))] text-[var(--theme-text-title)] shadow-2xs backdrop-blur-xl">
-        {/* আমার দেশ স্টাইলে ৩-কলাম পারফেক্ট গ্রিড: [মেনু ☰] — [মাঝখানে মাভাবিপ্রবি লোগো রিপোর্টাস ইউনিটি] — [🔍 সার্চ] */}
-        <div className="mx-auto grid grid-cols-[40px_1fr_40px] sm:grid-cols-[60px_1fr_60px] h-14 sm:h-18 max-w-7xl items-center px-3 sm:px-4">
+        {/* আমার দেশ স্টাইলে ৩-কলাম গ্রিড: [মেনু ☰] — [মাঝখানে মাভাবিপ্রবি লোগো রিপোর্টাস ইউনিটি] — [🔍 সার্চ] */}
+        {/* উচ্চতা h-16 sm:h-20 যাতে লোগো ও লেখা বড় ও স্পষ্ট হয় */}
+        <div className="mx-auto grid grid-cols-[44px_1fr_44px] sm:grid-cols-[64px_1fr_64px] h-16 sm:h-20 max-w-7xl items-center px-3 sm:px-4">
           
           {/* বাম কলাম: স্লিম হ্যামবার্গার মেনু বাটন */}
           <div className="flex items-center justify-start">
@@ -649,14 +650,14 @@ export function SiteHeader() {
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-label="Toggle Navigation Menu"
-              className="flex size-10 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] cursor-pointer transition active:scale-95"
+              className="flex size-11 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] cursor-pointer transition active:scale-95"
             >
-              <Menu className="size-6 sm:size-6.5" />
+              <Menu className="size-6.5 sm:size-7" />
             </button>
           </div>
 
-          {/* মাঝের কলাম: সেন্টার্ড স্বচ্ছ লোগো ও ব্র্যান্ড নাম (মাভাবিপ্রবি [লোগো] রিপোর্টাস ইউনিটি) */}
-          <div className="flex items-center justify-center min-w-0 px-1 text-center overflow-hidden">
+          {/* মাঝের কলাম: সেন্টার্ড স্বচ্ছ বড় লোগো ও ব্র্যান্ড নাম */}
+          <div className="flex items-center justify-center min-w-0 px-1 text-center overflow-visible">
             <Logo compact />
           </div>
 
@@ -666,14 +667,14 @@ export function SiteHeader() {
               href="/search"
               aria-label="Search"
               title={pick('সংবাদ অনুসন্ধান করুন', 'Search News')}
-              className="flex size-10 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] cursor-pointer transition active:scale-95"
+              className="flex size-11 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] cursor-pointer transition active:scale-95"
             >
-              <Search className="size-5.5 sm:size-5" />
+              <Search className="size-6 sm:size-5.5" />
             </Link>
           </div>
         </div>
 
-        {/* মোবাইল ও ডেস্কটপ সবার জন্য স্ক্রলযোগ্য মিনি ক্যাটাগরি বার (আমার দেশের মতো নিখুঁত রেখা) */}
+        {/* মোবাইল ও ডেস্কটপ সবার জন্য স্ক্রলযোগ্য মিনি ক্যাটাগরি বার */}
         <nav className="home-category-nav border-t border-[var(--theme-card-border)] bg-[var(--theme-nav-bg)]" aria-label="সংবাদ বিভাগ">
           <div className="mx-auto flex max-w-7xl items-center overflow-x-auto px-2 sm:px-4 scrollbar-none">
             <Link
