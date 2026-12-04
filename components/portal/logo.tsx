@@ -22,51 +22,53 @@ export function Logo({
     <Link
       href="/"
       aria-label={isEn ? "MBSTU Reporters' Unity" : "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
-      className="inline-flex items-center justify-center gap-2 sm:gap-3 group select-none cursor-pointer py-1 max-w-full"
+      className="inline-flex items-center justify-center gap-0 group select-none cursor-pointer py-0.5 max-w-full"
     >
-      {/* প্রথম অংশ: মাভাবিপ্রবি / MBSTU (বড় ও স্পষ্ট) */}
+      {/* প্রথম অংশ: MBSTU / মাভাবিপ্রবি (আরও বড়, লম্বা ও শতভাগ খাঁটি কালো) */}
       <span
         className={cn(
-          'font-serif font-black tracking-tight leading-none transition-colors whitespace-nowrap',
+          'font-serif font-black tracking-tight whitespace-nowrap leading-none select-none transition-colors',
           compact
-            ? 'text-[21px] sm:text-[28px]'
-            : 'text-[24px] sm:text-[32px]',
+            ? 'text-[24px] sm:text-[32px]'
+            : 'text-[27px] sm:text-[36px]',
           inverted
             ? 'text-white'
-            : 'text-[#0f172a] group-hover:text-[#0b6e7d]'
+            : 'text-[#000000] group-hover:text-black'
         )}
+        style={{ color: inverted ? '#ffffff' : '#000000' }}
       >
         {isEn ? 'MBSTU' : 'মাভাবিপ্রবি'}
       </span>
 
-      {/* মাঝের অংশ: বড় ও স্পষ্ট স্কয়ার লোগো (আমার দেশের লাল-সবুজ স্কয়ারের মতো ফুটে উঠবে) */}
+      {/* মাঝের অংশ: আরও বড় স্কয়ার লোগো (দুই পাশে কোনো ফাঁকা নেই, লেখার সাথে একদম লাগানো) */}
       <div
         className={cn(
-          'relative shrink-0 flex items-center justify-center transition-transform duration-300 group-hover:scale-105',
+          'relative shrink-0 flex items-center justify-center mx-0 px-0 transition-transform duration-300 group-hover:scale-105',
           compact
-            ? 'size-11 sm:size-13'
-            : 'size-13 sm:size-16'
+            ? 'size-12 sm:size-15'
+            : 'size-14 sm:size-17'
         )}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={b.orgLogoUrl || '/logo.png'}
           alt="MBSTURU Logo"
-          className="size-full object-contain bg-transparent filter drop-shadow-sm"
+          className="size-full object-contain bg-transparent filter drop-shadow-xs p-0 m-0"
         />
       </div>
 
-      {/* শেষ অংশ: রিপোর্টার্স ইউনিটি / Reporters' Unity (বড় ও স্পষ্ট) */}
+      {/* শেষ অংশ: Reporters' Unity / রিপোর্টার্স ইউনিটি (আরও বড়, লম্বা ও শতভাগ খাঁটি কালো) */}
       <span
         className={cn(
-          'font-serif font-black tracking-tight leading-none transition-colors whitespace-nowrap',
+          'font-serif font-black tracking-tight whitespace-nowrap leading-none select-none transition-colors',
           compact
-            ? 'text-[21px] sm:text-[28px]'
-            : 'text-[24px] sm:text-[32px]',
+            ? 'text-[24px] sm:text-[32px]'
+            : 'text-[27px] sm:text-[36px]',
           inverted
-            ? 'text-cyan-300'
-            : 'text-[#0b6e7d]'
+            ? 'text-white'
+            : 'text-[#000000] group-hover:text-black'
         )}
+        style={{ color: inverted ? '#ffffff' : '#000000' }}
       >
         {isEn ? "Reporters' Unity" : 'রিপোর্টার্স ইউনিটি'}
       </span>
