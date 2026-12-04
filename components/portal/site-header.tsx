@@ -79,7 +79,7 @@ import { BookmarksDialog } from './bookmarks-dialog'
 import { TipSubmissionDialog } from './tip-submission-dialog'
 import { useBookmarks } from '@/lib/bookmarks'
 
-const HEADER_CACHE_KEY = 'mbstu_header_cache_v7'
+const HEADER_CACHE_KEY = 'mbstu_header_cache_v8'
 const HEADER_CACHE_TTL = 3 * 60 * 1000
 const ME_CACHE_TTL = 60 * 1000
 
@@ -588,7 +588,7 @@ export function SiteHeader() {
       ...(isVisible('university') && univChildren.length > 0 ? [{ id: 'university', label: getLabel('university', 'বিশ্ববিদ্যালয়', 'University'), icon: Building2, iconClass: 'bg-cyan-600 text-white', children: univChildren }] : []),
       ...(isVisible('news-media') && newsChildren.length > 0 ? [{ id: 'news-media', label: getLabel('news-media', 'সংবাদ ও মিডিয়া', 'News & Media'), icon: Newspaper, iconClass: 'bg-amber-500 text-white', children: newsChildren }] : []),
       { id: 'menu-education', label: pick('শিক্ষা ও রিসোর্স', 'Education & Resources'), icon: BookOpen, iconClass: 'bg-emerald-600 text-white', children: educationChildren },
-      ...(isVisible('community-clubs') && commChildren.length > 0 ? [{ id: 'community-clubs', label: getLabel('community-clubs', 'কমিউনিটি ও ক্লাব', 'Community & Clubs'), icon: Star, iconClass: 'bg-orange-500 text-white', children: commChildren }] : []),
+      ...(isVisible('community-clubs') && commChildren.length > 0 ? [{ id: 'community-clubs', label: getLabel('community-clubs', 'কমিউনিটি ও ক্লাব', 'Community & Clubs'), icon: Star, iconClass: 'bg-orange-500 text-white', children: clubChildren }] : []),
       ...(isVisible('council-about') && aboutChildren.length > 0 ? [{ id: 'council-about', label: getLabel('council-about', 'পরিষদ ও পরিচিতি', 'Council & About'), icon: Users, iconClass: 'bg-teal-600 text-white', children: aboutChildren }] : []),
       ...customByPlacement('root'),
       ...(isVisible('emergency-services') ? [{ id: 'emergency-services', label: getLabel('emergency-services', 'জরুরি সেবা', 'Emergency Services'), badge: emergencyList.length ? `${emergencyList.length}` : undefined, icon: ShieldAlert, iconClass: 'bg-rose-600 text-white', children: emergencyChildren }] : []),
@@ -639,23 +639,14 @@ export function SiteHeader() {
   return (
     <>
       <header className="site-header sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))] text-[var(--theme-text-title)] shadow-2xs backdrop-blur-xl">
-        {/* আমার দেশ স্টাইলে ৩-কলাম গ্রিড: উচ্চতা বাড়িয়ে h-18 sm:h-22 যাতে বড় লেখা ও বড় লোগো পুরোপুরি এঁটে যায় */}
-        <div className="mx-auto grid grid-cols-[46px_1fr_46px] sm:grid-cols-[68px_1fr_68px] h-18 sm:h-22 max-w-7xl items-center px-2 sm:px-4">
+        {/* ৩-কলাম পারফেক্ট গ্রিড: বামে ফাঁকা স্পেস বা ব্যালেন্স, মাঝে বিশাল ও স্পষ্ট [মাভাবিপ্রবি লোগো রিপোর্টার্স ইউনিটি], ডানে [🔍 সার্চ] */}
+        {/* হেডারের উচ্চতা বাড়ানো হয়েছে (h-20 sm:h-24) যাতে লোগো ও টেক্সট একদম বড় দেখায় */}
+        <div className="mx-auto grid grid-cols-[48px_1fr_48px] sm:grid-cols-[72px_1fr_72px] h-20 sm:h-24 max-w-7xl items-center px-2 sm:px-4">
           
-          {/* বাম কলাম: স্লিম হ্যামবার্গার মেনু বাটন */}
-          <div className="flex items-center justify-start">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-expanded={menuOpen}
-              aria-label="Toggle Navigation Menu"
-              className="flex size-11 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[#000000] cursor-pointer transition active:scale-95"
-            >
-              <Menu className="size-7 sm:size-7.5 stroke-[2.5]" />
-            </button>
-          </div>
+          {/* বাম কলাম: সুষম ব্যালেন্সের জন্য ফাঁকা অথবা সাবলীল স্পেস */}
+          <div className="flex items-center justify-start" />
 
-          {/* মাঝের কলাম: সেন্টার্ড বড় লোগো ও ব্র্যান্ড নাম (লেখা ও লোগোর মাঝে ০ গ্যাপ, ১০০% কালো লেখা) */}
+          {/* মাঝের কলাম: সেন্টার্ড বড় লোগো ও বড় ব্র্যান্ড নাম (গাদাগাদি ছাড়া, দুই পাশে কোনো ফাঁকা নেই) */}
           <div className="flex items-center justify-center min-w-0 px-0 text-center overflow-visible">
             <Logo compact />
           </div>
@@ -666,9 +657,9 @@ export function SiteHeader() {
               href="/search"
               aria-label="Search"
               title={pick('সংবাদ অনুসন্ধান করুন', 'Search News')}
-              className="flex size-11 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[#000000] cursor-pointer transition active:scale-95"
+              className="flex size-11 sm:size-12 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[#000000] cursor-pointer transition active:scale-95"
             >
-              <Search className="size-6.5 sm:size-6 stroke-[2.5]" />
+              <Search className="size-6 sm:size-6.5 stroke-[2.5]" />
             </Link>
           </div>
         </div>
@@ -726,7 +717,7 @@ export function SiteHeader() {
         </nav>
       </header>
 
-      {/* পরিচ্ছন্ন ৫-আইটেমের মোবাইল বটম নেভিগেশন বার */}
+      {/* পরিচ্ছন্ন ৫-আইটেমের মোবাইল বটম নেভিগেশন বার (যেখানে 'আরও' বাটন দিয়ে মেনু খোলা যাবে) */}
       <nav
         aria-label={pick('নিচের নেভিগেশন বার', 'Bottom navigation')}
         className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))]/95 text-[var(--theme-text-body)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
