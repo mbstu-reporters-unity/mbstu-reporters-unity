@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { CalendarDays, Clock } from 'lucide-react'
+import { useLang } from '@/lib/i18n'
 
 const BANGLA_DAYS = [
   'রবিবার',
@@ -32,8 +33,21 @@ function toBanglaDigits(str: string | number): string {
   return String(str).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)])
 }
 
-function formatBanglaFullDate(now: Date): string {
-  const dhakaDate = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Dhaka' }))
+function getDhakaDate(now: Date): Date {
+  return new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Dhaka' }))
+}
+
+function formatDateText(now: Date, lang: 'bn' | 'en'): string {
+  if (lang === 'en') {
+    return new Intl.DateTimeFormat('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Asia/Dhaka',
+    }).format(now)
+  }
+  const dhakaDate = getDhakaDate(now)
   const weekday = BANGLA_DAYS[dhakaDate.getDay()]
   const day = toBanglaDigits(dhakaDate.getDate())
   const month = BANGLA_MONTHS[dhakaDate.getMonth()]
@@ -41,16 +55,22 @@ function formatBanglaFullDate(now: Date): string {
   return `${weekday}, ${day} ${month} ${year}`
 }
 
-function formatBanglaTime(now: Date): string {
-  const dhakaDate = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Dhaka' }))
+function formatTimeText(now: Date, lang: 'bn' | 'en'): string {
+  const dhakaDate = getDhakaDate(now)
   let hours = dhakaDate.getHours()
-  const minutes = toBanglaDigits(String(dhakaDate.getMinutes()).padStart(2, '0'))
-  const seconds = toBanglaDigits(String(dhakaDate.getSeconds()).padStart(2, '0'))
+  const minutesRaw = String(dhakaDate.getMinutes()).padStart(2, '0')
+  const secondsRaw = String(dhakaDate.getSeconds()).padStart(2, '0')
   const isPm = hours >= 12
   hours = hours % 12 || 12
-  const hoursBn = toBanglaDigits(String(hours).padStart(2, '0'))
-  const period = isPm ? 'পিএম' : 'এএম'
-  return `${hoursBn}:${minutes}:${seconds} ${period}`
+  const hoursRaw = String(hours).padStart(2, '0')
+
+  if (lang === 'en') {
+    return `${hoursRaw}:${minutesRaw}:${secondsRaw} ${isPm ? 'PM' : 'AM'}`
+  }
+
+  return `${toBanglaDigits(hoursRaw)}:${toBanglaDigits(minutesRaw)}:${toBanglaDigits(secondsRaw)} ${
+    isPm ? 'পিএম' : 'এএম'
+  }`
 }
 
 export function LiveClock({
@@ -60,6 +80,7 @@ export function LiveClock({
   showDate?: boolean
   showTime?: boolean
 } = {}) {
+  const { lang } = useLang()
   const [now, setNow] = useState<Date | null>(null)
 
   useEffect(() => {
@@ -75,11 +96,10 @@ export function LiveClock({
       className="flex min-w-0 items-center gap-1.5 sm:gap-2 text-[var(--theme-text-body)] text-[11px] sm:text-xs font-semibold whitespace-nowrap"
       aria-live="off"
     >
-      {/* পূর্ণাঙ্গ বাংলা তারিখ */}
       {showDate && (
         <span className="inline-flex min-w-0 items-center gap-1 text-[var(--theme-text-body)] font-bold">
           <CalendarDays className="size-3.5 text-[var(--theme-brand)] shrink-0" aria-hidden="true" />
-          <span className="truncate">{now ? formatBanglaFullDate(now) : '...'}</span>
+          <span className="truncate">{now ? formatDateText(now, lang) : '...'}</span>
         </span>
       )}
 
@@ -87,11 +107,10 @@ export function LiveClock({
         <span className="text-[var(--theme-card-border)] opacity-60" aria-hidden="true">·</span>
       )}
 
-      {/* সেকেন্ডসহ বাংলা লাইভ ঘড়ি */}
       {showTime && (
         <span className="inline-flex shrink-0 items-center gap-1 text-[var(--theme-text-title)] tabular-nums font-bold">
           <Clock className="size-3.5 text-[var(--theme-brand)] shrink-0" aria-hidden="true" />
-          <time>{now ? formatBanglaTime(now) : '--:--:--'}</time>
+          <time>{now ? formatTimeText(now, lang) : '--:--:--'}</time>
         </span>
       )}
     </div>
