@@ -79,7 +79,7 @@ import { BookmarksDialog } from './bookmarks-dialog'
 import { TipSubmissionDialog } from './tip-submission-dialog'
 import { useBookmarks } from '@/lib/bookmarks'
 
-const HEADER_CACHE_KEY = 'mbstu_header_cache_v8'
+const HEADER_CACHE_KEY = 'mbstu_header_cache_v9'
 const HEADER_CACHE_TTL = 3 * 60 * 1000
 const ME_CACHE_TTL = 60 * 1000
 
@@ -639,32 +639,14 @@ export function SiteHeader() {
   return (
     <>
       <header className="site-header sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))] text-[var(--theme-text-title)] shadow-2xs backdrop-blur-xl">
-        {/* ৩-কলাম পারফেক্ট গ্রিড: বামে ফাঁকা স্পেস বা ব্যালেন্স, মাঝে বিশাল ও স্পষ্ট [মাভাবিপ্রবি লোগো রিপোর্টার্স ইউনিটি], ডানে [🔍 সার্চ] */}
-        {/* হেডারের উচ্চতা বাড়ানো হয়েছে (h-20 sm:h-24) যাতে লোগো ও টেক্সট একদম বড় দেখায় */}
-        <div className="mx-auto grid grid-cols-[48px_1fr_48px] sm:grid-cols-[72px_1fr_72px] h-20 sm:h-24 max-w-7xl items-center px-2 sm:px-4">
-          
-          {/* বাম কলাম: সুষম ব্যালেন্সের জন্য ফাঁকা অথবা সাবলীল স্পেস */}
-          <div className="flex items-center justify-start" />
-
-          {/* মাঝের কলাম: সেন্টার্ড বড় লোগো ও বড় ব্র্যান্ড নাম (গাদাগাদি ছাড়া, দুই পাশে কোনো ফাঁকা নেই) */}
+        {/* হেডারের মাঝখানে বিশাল লোগো ও ব্র্যান্ড নাম (ডানদিকের সার্চ আইকন সরিয়ে নেওয়া হয়েছে) */}
+        <div className="mx-auto flex h-22 sm:h-26 max-w-7xl items-center justify-center px-2 sm:px-4">
           <div className="flex items-center justify-center min-w-0 px-0 text-center overflow-visible">
             <Logo compact />
           </div>
-
-          {/* ডান কলাম: পরিচ্ছন্ন সার্চ বাটন */}
-          <div className="flex items-center justify-end">
-            <Link
-              href="/search"
-              aria-label="Search"
-              title={pick('সংবাদ অনুসন্ধান করুন', 'Search News')}
-              className="flex size-11 sm:size-12 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[#000000] cursor-pointer transition active:scale-95"
-            >
-              <Search className="size-6 sm:size-6.5 stroke-[2.5]" />
-            </Link>
-          </div>
         </div>
 
-        {/* মোবাইল ও ডেস্কটপ সবার জন্য স্ক্রলযোগ্য মিনি ক্যাটাগরি বার */}
+        {/* ক্যাটাগরি বার: যার একদম শুরুতে সার্চ আইকন যোগ করা হয়েছে এবং তার পরেই 'সর্বশেষ' */}
         <nav className="home-category-nav border-t border-[var(--theme-card-border)] bg-[var(--theme-nav-bg)]" aria-label="সংবাদ বিভাগ">
           <div className="mx-auto flex max-w-7xl items-center overflow-x-auto px-2 sm:px-4 scrollbar-none">
             <Link
@@ -675,6 +657,18 @@ export function SiteHeader() {
             >
               <Home className="size-4" aria-hidden="true" />
             </Link>
+
+            {/* সার্চ আইকনটি ক্যাটাগরি বারের ভেতরে 'সর্বশেষ'-এর ঠিক আগে যুক্ত করা হলো */}
+            <Link
+              href="/search"
+              aria-label="Search"
+              title={pick('সংবাদ অনুসন্ধান করুন', 'Search News')}
+              className="home-category-nav-link shrink-0 flex items-center gap-1 px-3 py-2.5 text-sm font-bold text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] transition whitespace-nowrap border-r border-[var(--theme-card-border)] mr-1"
+            >
+              <Search className="size-4 text-[var(--theme-brand)] shrink-0" />
+              <span className="hidden sm:inline">{pick('অনুসন্ধান', 'Search')}</span>
+            </Link>
+
             <Link
               href="/news"
               aria-current={pathname === '/news' ? 'page' : undefined}
@@ -717,7 +711,7 @@ export function SiteHeader() {
         </nav>
       </header>
 
-      {/* পরিচ্ছন্ন ৫-আইটেমের মোবাইল বটম নেভিগেশন বার (যেখানে 'আরও' বাটন দিয়ে মেনু খোলা যাবে) */}
+      {/* পরিচ্ছন্ন ৫-আইটেমের মোবাইল বটম নেভিগেশন বার */}
       <nav
         aria-label={pick('নিচের নেভিগেশন বার', 'Bottom navigation')}
         className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))]/95 text-[var(--theme-text-body)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
