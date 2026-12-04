@@ -79,7 +79,7 @@ import { BookmarksDialog } from './bookmarks-dialog'
 import { TipSubmissionDialog } from './tip-submission-dialog'
 import { useBookmarks } from '@/lib/bookmarks'
 
-const HEADER_CACHE_KEY = 'mbstu_header_cache_v3'
+const HEADER_CACHE_KEY = 'mbstu_header_cache_v4'
 const HEADER_CACHE_TTL = 3 * 60 * 1000
 const ME_CACHE_TTL = 60 * 1000
 
@@ -645,104 +645,96 @@ export function SiteHeader() {
   return (
     <>
       <header className="site-header sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))] text-[var(--theme-text-title)] shadow-2xs backdrop-blur-xl">
-        <div className="mx-auto flex h-14 sm:h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-expanded={menuOpen}
-            aria-label="Toggle Navigation Menu"
-            className="sm:hidden flex size-9 items-center justify-center text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] cursor-pointer shrink-0 active:scale-95 transition"
-          >
-            <Menu className="size-5.5" />
-          </button>
+        {/* আমার দেশ স্টাইলে সুষম ৩-অংশের হেডার: [মেনু ☰] — [মাঝখানে স্বচ্ছ ও স্পষ্ট লোগো] — [🔍 সার্চ] */}
+        <div className="mx-auto flex h-14 sm:h-18 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
+          
+          {/* বাম অংশ: হ্যামবার্গার মেনু বাটন (আমার দেশের মতো ক্ল্যাসিক ও পরিচ্ছন্ন) */}
+          <div className="flex items-center gap-1.5 shrink-0 min-w-[40px] sm:min-w-[120px]">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-expanded={menuOpen}
+              aria-label="Toggle Navigation Menu"
+              className="flex size-10 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] cursor-pointer transition active:scale-95"
+            >
+              <Menu className="size-6 sm:size-5.5" />
+              <span className="hidden sm:inline-block ml-1.5 text-xs font-bold tracking-wide">
+                {pick('মেনু', 'Menu')}
+              </span>
+            </button>
+          </div>
 
-          <div className="min-w-0 shrink">
+          {/* মাঝের অংশ: স্বচ্ছ লোগো ও ব্র্যান্ড টাইটেল (সেন্টার্ড ও স্পষ্ট) */}
+          <div className="flex-1 flex items-center justify-center min-w-0 px-1 text-center">
             <Logo compact />
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2.5">
+          {/* ডান অংশ: সার্চ বাটন ও প্রাতিষ্ঠানিক লিঙ্ক */}
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 shrink-0 min-w-[40px] sm:min-w-[120px]">
             <Link
               href="/search"
               aria-label="Search"
               title={pick('সংবাদ অনুসন্ধান করুন', 'Search News')}
-              className="flex size-9 sm:size-9.5 items-center justify-center rounded-full sm:rounded-lg border border-transparent sm:border-[var(--theme-card-border)] bg-transparent sm:bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] transition hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] cursor-pointer active:scale-95"
+              className="flex size-10 items-center justify-center rounded-lg hover:bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] cursor-pointer transition active:scale-95"
             >
-              <Search className="size-5 sm:size-4.5" />
+              <Search className="size-5 sm:size-5" />
             </Link>
 
             <a
               href={activeUnivLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:flex items-center gap-1.5 shrink-0"
-              title={activeUnivText || 'মাভাবিপ্রবি'}
+              className="hidden md:flex items-center gap-1.5 shrink-0 p-1 rounded-lg hover:bg-[var(--theme-brand-soft)] transition"
+              title={activeUnivText || 'মাভাবিপ্রবি অফিশিয়াল পোর্টাল'}
             >
-              {activeUnivText && (
-                <span className="hidden xl:inline text-xs font-bold text-[var(--theme-text-body)] truncate max-w-[150px]">
-                  {activeUnivText}
-                </span>
-              )}
               {activeUnivLogo && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={activeUnivLogo}
                   alt="MBSTU"
-                  className="size-9 rounded-full border border-[var(--theme-card-border)] object-cover shrink-0 select-none bg-white"
+                  className="size-8 rounded-full border border-[var(--theme-card-border)] object-cover shrink-0 select-none bg-white"
                 />
               )}
             </a>
-
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-expanded={menuOpen}
-              aria-label="Toggle Navigation Menu"
-              className="hidden sm:inline-flex items-center gap-1.5 h-9.5 px-4 rounded-lg bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] text-[var(--theme-brand-contrast,#ffffff)] cursor-pointer shrink-0 active:scale-95 transition shadow-xs"
-            >
-              <Menu className="size-4.5" />
-              <span className="text-xs font-bold tracking-wide">
-                {pick('মেনু', 'Menu')}
-              </span>
-            </button>
           </div>
         </div>
 
-        {/* মোবাইল ও ডেস্কটপ সবার জন্য স্ক্রলযোগ্য মিনি ক্যাটাগরি বার */}
+        {/* মোবাইল ও ডেস্কটপ সবার জন্য স্ক্রলযোগ্য মিনি ক্যাটাগরি বার (আমার দেশের মতো নিখুঁত রেখা) */}
         <nav className="home-category-nav border-t border-[var(--theme-card-border)] bg-[var(--theme-nav-bg)]" aria-label="সংবাদ বিভাগ">
           <div className="mx-auto flex max-w-7xl items-center overflow-x-auto px-2 sm:px-4 scrollbar-none">
             <Link
               href="/"
               aria-label={pick('হোম', 'Home')}
               aria-current={pathname === '/' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-2.5 py-2.5 text-sm font-bold text-[var(--theme-text-title)] transition hover:text-[var(--theme-brand)]"
+              className="home-category-nav-link shrink-0 px-3 py-2.5 text-sm font-bold text-[var(--theme-text-title)] transition hover:text-[var(--theme-brand)]"
             >
               <Home className="size-4" aria-hidden="true" />
             </Link>
             <Link
               href="/news"
               aria-current={pathname === '/news' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3 py-2.5 text-[13.5px] sm:text-sm font-extrabold text-[#c8102e] whitespace-nowrap"
+              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-black text-[#c8102e] whitespace-nowrap"
             >
               {pick('সর্বশেষ', 'Latest')}
             </Link>
             <Link
               href="/publications"
               aria-current={pathname === '/publications' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3 py-2.5 text-[13.5px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
+              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
             >
               {pick('ই-পেপার', 'E-Paper')}
             </Link>
             <Link
               href="/editorial"
               aria-current={pathname === '/editorial' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3 py-2.5 text-[13.5px] sm:text-sm font-bold whitespace-nowrap"
+              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
             >
               {pick('মতামত', 'Opinion')}
             </Link>
             <Link
               href="/notices"
               aria-current={pathname === '/notices' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3 py-2.5 text-[13.5px] sm:text-sm font-bold whitespace-nowrap"
+              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
             >
               {pick('নোটিশ', 'Notices')}
             </Link>
@@ -751,7 +743,7 @@ export function SiteHeader() {
                 key={category}
                 href={`/category/${encodeURIComponent(category)}`}
                 aria-current={pathname === `/category/${encodeURIComponent(category)}` ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 px-3 py-2.5 text-[13.5px] sm:text-sm font-bold whitespace-nowrap"
+                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
               >
                 {category}
               </Link>
@@ -768,7 +760,7 @@ export function SiteHeader() {
         <div className="mx-auto grid h-14 w-full grid-cols-5 items-stretch px-1">
           <Link
             href="/"
-            aria-current={isBottomHomeActive ? 'page' : undefined}
+            aria-current={isBottomHomeActive && !menuOpen && !bookmarksOpen ? 'page' : undefined}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 ${
               isBottomHomeActive && !menuOpen && !bookmarksOpen
                 ? 'text-[var(--theme-brand)] font-bold'
@@ -781,7 +773,7 @@ export function SiteHeader() {
 
           <Link
             href="/categories"
-            aria-current={isBottomCatActive ? 'page' : undefined}
+            aria-current={isBottomCatActive && !menuOpen && !bookmarksOpen ? 'page' : undefined}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 ${
               isBottomCatActive && !menuOpen && !bookmarksOpen
                 ? 'text-[var(--theme-brand)] font-bold'
@@ -794,7 +786,7 @@ export function SiteHeader() {
 
           <Link
             href="/reels"
-            aria-current={isBottomVideoActive ? 'page' : undefined}
+            aria-current={isBottomVideoActive && !menuOpen && !bookmarksOpen ? 'page' : undefined}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 ${
               isBottomVideoActive && !menuOpen && !bookmarksOpen
                 ? 'text-[var(--theme-brand)] font-bold'
@@ -809,7 +801,7 @@ export function SiteHeader() {
 
           <Link
             href="/notices"
-            aria-current={isBottomNoticeActive ? 'page' : undefined}
+            aria-current={isBottomNoticeActive && !menuOpen && !bookmarksOpen ? 'page' : undefined}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 ${
               isBottomNoticeActive && !menuOpen && !bookmarksOpen
                 ? 'text-[var(--theme-brand)] font-bold'
