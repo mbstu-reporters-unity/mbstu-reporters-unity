@@ -1,16 +1,19 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
-import { Mail, MapPin, Phone } from 'lucide-react'
+import { Archive, Mail, MapPin, MessageSquare, Phone } from 'lucide-react'
 import { Logo } from './logo'
 import { SocialLinks } from './social-links'
 import { NewsletterBox } from './newsletter-box'
-import { Tx, useLang } from '@/lib/i18n'
+import { useLang } from '@/lib/i18n'
 import { useSiteSettings } from './site-settings-context'
 
 export function SiteFooter() {
   const settings = useSiteSettings()
   const { pick } = useLang()
+  const [newsletterOpen, setNewsletterOpen] = useState(false)
+
   const f = settings.footer
   const hashRoutes: Record<string, string> = {
     '#home': '/',
@@ -34,28 +37,20 @@ export function SiteFooter() {
   return (
     <footer
       id="contact"
-      className="site-footer border-t border-[var(--theme-card-border)] bg-[var(--theme-footer-bg)] text-[var(--theme-text-body)] relative z-10 w-full overflow-hidden"
+      className="site-footer border-t-2 border-[var(--theme-brand)] bg-[var(--theme-footer-bg)] text-[var(--theme-text-body)] relative z-10 w-full overflow-hidden"
     >
-      <div className="h-1 bg-gradient-to-r from-[var(--theme-brand)] via-amber-400 to-rose-500" aria-hidden="true" />
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="lg:col-span-2 space-y-4">
-          <Logo />
-          <p className="max-w-md text-pretty text-xs sm:text-sm leading-relaxed text-[var(--theme-text-body)]">
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:py-10 space-y-6">
+        {/* ১. লোগো ও সংক্ষিপ্ত পরিচিতি (সেন্টার্ড — আমার দেশের ফুটারের মতো) */}
+        <div className="flex flex-col items-center text-center space-y-3">
+          <Logo compact />
+          <p className="max-w-xl text-xs sm:text-sm leading-relaxed text-[var(--theme-text-body)]">
             {pick(f.descriptionBn, f.descriptionEn)}
           </p>
-          <div className="pt-2">
-            <SocialLinks />
-          </div>
-          <div className="pt-2 max-w-md">
-            <NewsletterBox />
-          </div>
         </div>
 
-        <nav aria-label="Footer quick links">
-          <h2 className="font-serif text-base font-bold text-[var(--theme-text-title)]">
-            <Tx bn="দ্রুত লিংক" en="Quick Links" />
-          </h2>
-          <ul className="mt-4 grid grid-cols-2 gap-2 text-xs sm:text-sm sm:grid-cols-1">
+        {/* ২. পরিচ্ছন্ন ২-কলাম / ফ্লেক্স জরুরি লিংক (আমার দেশের মতো) */}
+        <nav aria-label="Footer quick links" className="border-y border-[var(--theme-card-border)] py-4">
+          <ul className="grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-wrap md:justify-center gap-x-6 gap-y-2.5 text-center text-xs sm:text-sm font-semibold">
             {visibleLinks.map((link) => {
               const hash = link.href.startsWith('/#') ? link.href.slice(1) : link.href
               const targetHref = hash.startsWith('#')
@@ -69,79 +64,119 @@ export function SiteFooter() {
                       href={targetHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="transition-colors hover:text-[var(--theme-brand)] cursor-pointer text-[var(--theme-text-body)]"
+                      className="transition-colors hover:text-[var(--theme-brand)] text-[var(--theme-text-title)]"
                     >
                       {pick(link.labelBn, link.labelEn)}
                     </a>
                   ) : (
-                    <Link href={targetHref} className="transition-colors hover:text-[var(--theme-brand)] cursor-pointer text-[var(--theme-text-body)]">
+                    <Link
+                      href={targetHref}
+                      className="transition-colors hover:text-[var(--theme-brand)] text-[var(--theme-text-title)]"
+                    >
                       {pick(link.labelBn, link.labelEn)}
                     </Link>
                   )}
                 </li>
               )
             })}
+            <li>
+              <Link href="/privacy" className="transition-colors hover:text-[var(--theme-brand)] text-[var(--theme-text-title)]">
+                {pick('গোপনীয়তা নীতি', 'Privacy Policy')}
+              </Link>
+            </li>
+            <li>
+              <Link href="/terms" className="transition-colors hover:text-[var(--theme-brand)] text-[var(--theme-text-title)]">
+                {pick('ব্যবহারের শর্তাবলি', 'Terms of Use')}
+              </Link>
+            </li>
+            <li>
+              <Link href="/constitution" className="transition-colors hover:text-[var(--theme-brand)] text-[var(--theme-text-title)]">
+                {pick('গঠনতন্ত্র', 'Constitution')}
+              </Link>
+            </li>
+            <li>
+              <Link href="/policies" className="transition-colors hover:text-[var(--theme-brand)] text-[var(--theme-text-title)]">
+                {pick('নীতি ও স্বচ্ছতা', 'Policies & Transparency')}
+              </Link>
+            </li>
           </ul>
         </nav>
 
-        <div>
-          <h2 className="font-serif text-base font-bold text-[var(--theme-text-title)]">
-            <Tx bn="যোগাযোগ" en="Contact Desk" />
-          </h2>
-          <address className="mt-4 space-y-3 text-xs sm:text-sm not-italic text-[var(--theme-text-body)]">
+        {/* ৩. সোশ্যাল মিডিয়া আইকন সারি (সেন্টার্ড) */}
+        <div className="flex justify-center">
+          <SocialLinks />
+        </div>
+
+        {/* ৪. স্বত্ব, ঠিকানা ও যোগাযোগের তথ্য (সেন্টার্ড) */}
+        <div className="text-center space-y-2 text-xs sm:text-sm text-[var(--theme-text-body)]">
+          <p className="font-bold text-[var(--theme-text-title)]">
+            {pick(f.copyrightBn, f.copyrightEn)}
+          </p>
+
+          <address className="not-italic space-y-1 text-xs text-[var(--theme-text-muted)]">
             {(f.addressBn || f.addressEn) && (
-              <p className="flex gap-2.5">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-[var(--theme-brand)]" aria-hidden="true" />
+              <p className="flex items-center justify-center gap-1.5">
+                <MapPin className="size-3.5 shrink-0 text-[var(--theme-brand)]" aria-hidden="true" />
                 <span>{pick(f.addressBn, f.addressEn)}</span>
               </p>
             )}
-            {f.phone && (
-              <p className="flex gap-2.5">
-                <Phone className="mt-0.5 size-4 shrink-0 text-[var(--theme-brand)]" aria-hidden="true" />
-                <a href={`tel:${f.phone.replace(/[^+\d]/g, '')}`} className="hover:text-[var(--theme-brand)] font-semibold">
-                  {f.phone}
+
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-0.5">
+              {f.phone && (
+                <a
+                  href={`tel:${f.phone.replace(/[^+\d]/g, '')}`}
+                  className="inline-flex items-center gap-1 hover:text-[var(--theme-brand)] font-semibold"
+                >
+                  <Phone className="size-3.5 text-[var(--theme-brand)]" aria-hidden="true" />
+                  <span>{f.phone}</span>
                 </a>
-              </p>
-            )}
-            {f.email && (
-              <p className="flex gap-2.5">
-                <Mail className="mt-0.5 size-4 shrink-0 text-[var(--theme-brand)]" aria-hidden="true" />
-                <a href={`mailto:${f.email}`} className="break-all hover:text-[var(--theme-brand)] font-semibold">
-                  {f.email}
+              )}
+              {f.email && (
+                <a
+                  href={`mailto:${f.email}`}
+                  className="inline-flex items-center gap-1 hover:text-[var(--theme-brand)] font-semibold break-all"
+                >
+                  <Mail className="size-3.5 text-[var(--theme-brand)]" aria-hidden="true" />
+                  <span>{f.email}</span>
                 </a>
-              </p>
-            )}
+              )}
+            </div>
           </address>
-          <div className="mt-4">
-            <Link
-              href="/contact"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--theme-card-bg)] hover:bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] hover:border-[var(--theme-brand)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-brand)] transition shadow-2xs"
+        </div>
+
+        {/* ৫. নিচের ইউটিলিটি লিংক (নিউজলেটার টগল + আর্কাইভ + অভিযোগ ডেস্ক) */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-bold text-[var(--theme-brand)]">
+            <button
+              type="button"
+              onClick={() => setNewsletterOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 hover:underline cursor-pointer"
             >
-              <span>{pick('যোগাযোগ ফর্ম, ম্যাপ ও অভিযোগ ডেস্ক →', 'Contact Form, Map & Feedback →')}</span>
+              <Mail className="size-3.5" aria-hidden="true" />
+              <span>{pick('নিউজলেটার', 'Newsletter')}</span>
+            </button>
+            <span className="text-[var(--theme-card-border)]" aria-hidden="true">|</span>
+            <Link href="/publications" className="inline-flex items-center gap-1.5 hover:underline">
+              <Archive className="size-3.5" aria-hidden="true" />
+              <span>{pick('আর্কাইভ', 'Archive')}</span>
+            </Link>
+            <span className="text-[var(--theme-card-border)]" aria-hidden="true">|</span>
+            <Link href="/contact" className="inline-flex items-center gap-1.5 hover:underline">
+              <MessageSquare className="size-3.5" aria-hidden="true" />
+              <span>{pick('যোগাযোগ ও অভিযোগ', 'Contact & Feedback')}</span>
             </Link>
           </div>
+
+          {newsletterOpen && (
+            <div className="mx-auto max-w-md animate-in fade-in">
+              <NewsletterBox />
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="border-t border-[var(--theme-card-border)] bg-[var(--theme-footer-bottom-bg)] pt-4 pb-20 md:pb-4 px-4 text-xs text-[var(--theme-text-muted)]">
-        <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-          <p>{pick(f.copyrightBn, f.copyrightEn)}</p>
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-            <Link href="/privacy" className="hover:text-[var(--theme-brand)] underline">
-              {pick('গোপনীয়তা নীতি', 'Privacy Policy')}
-            </Link>
-            <Link href="/terms" className="hover:text-[var(--theme-brand)] underline">
-              {pick('ব্যবহারের শর্তাবলি', 'Terms of Use')}
-            </Link>
-            <Link href="/constitution" className="hover:text-[var(--theme-brand)] underline">
-              {pick('গঠনতন্ত্র', 'Constitution')}
-            </Link>
-            <Link href="/policies" className="hover:text-[var(--theme-brand)] underline">
-              {pick('নীতি ও স্বচ্ছতা', 'Policies & Transparency')}
-            </Link>
-          </div>
-        </div>
-      </div>
+      {/* মোবাইল বটম নেভিগেশন বারের নিচে সেফ স্পেসিং */}
+      <div className="h-16 md:hidden bg-[var(--theme-footer-bottom-bg)]" aria-hidden="true" />
     </footer>
   )
 }
