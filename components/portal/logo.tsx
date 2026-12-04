@@ -22,15 +22,15 @@ export function Logo({
     <Link
       href="/"
       aria-label={isEn ? "MBSTU Reporters' Unity" : "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
-      className="inline-flex items-center justify-center gap-1 sm:gap-1.5 group select-none cursor-pointer py-0 w-full max-w-full"
+      className="inline-flex items-center justify-center gap-0 group select-none cursor-pointer py-0 w-full max-w-full"
     >
-      {/* প্রথম অংশ: মাভাবিপ্রবি / MBSTU (লোগোর সমান বড়) */}
+      {/* প্রথম অংশ: মাভাবিপ্রবি / MBSTU (খুব বড় ও গাঢ়) */}
       <span
         className={cn(
           'font-serif font-black tracking-tight whitespace-nowrap leading-none select-none transition-colors',
           compact
-            ? 'text-[22px] sm:text-[31px]'
-            : 'text-[26px] sm:text-[36px]',
+            ? 'text-[26px] sm:text-[38px]'
+            : 'text-[30px] sm:text-[42px]',
           inverted
             ? 'text-white'
             : 'text-[#000000] group-hover:text-black'
@@ -40,30 +40,30 @@ export function Logo({
         {isEn ? 'MBSTU' : 'মাভাবিপ্রবি'}
       </span>
 
-      {/* মাঝের অংশ: লোগো (লেখা দুটোর সমান উচ্চতা ও মাপে) */}
+      {/* মাঝের অংশ: বিশাল ও স্পষ্ট স্কয়ার লোগো (লেখার সাথে একেবারে গায়ে লাগানো) */}
       <div
         className={cn(
           'relative shrink-0 flex items-center justify-center mx-0 px-0 transition-transform duration-300 group-hover:scale-105',
           compact
-            ? 'size-10 sm:size-15'
-            : 'size-12 sm:size-17'
+            ? 'size-14 sm:size-20'
+            : 'size-16 sm:size-24'
         )}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={b.orgLogoUrl || '/logo.png'}
           alt="MBSTURU Logo"
-          className="size-full object-contain bg-transparent filter drop-shadow-xs p-0 m-0"
+          className="size-full object-contain bg-transparent filter drop-shadow-sm p-0 m-0"
         />
       </div>
 
-      {/* শেষ অংশ: রিপোর্টার্স ইউনিটি / Reporters' Unity (লোগোর সমান বড়) */}
+      {/* শেষ অংশ: রিপোর্টার্স ইউনিটি / Reporters' Unity (খুব বড় ও গাঢ়) */}
       <span
         className={cn(
           'font-serif font-black tracking-tight whitespace-nowrap leading-none select-none transition-colors',
           compact
-            ? 'text-[22px] sm:text-[31px]'
-            : 'text-[26px] sm:text-[36px]',
+            ? 'text-[26px] sm:text-[38px]'
+            : 'text-[30px] sm:text-[42px]',
           inverted
             ? 'text-white'
             : 'text-[#000000] group-hover:text-black'
