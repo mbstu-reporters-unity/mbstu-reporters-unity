@@ -969,3 +969,99 @@ html:is([data-theme='daylight-light'], :not([data-theme]))
     display: none !important;
   }
 }
+/* ========================================================
+   নিউজ টিকার স্ক্রল, ৩০টি বেজ অ্যানিমেশন ও ব্যাকগ্রাউন্ড ইফেক্ট
+   ======================================================== */
+@keyframes tkMarqueeScroll {
+  0% { transform: translateX(var(--tk-from, 320px)); }
+  100% { transform: translateX(var(--tk-to, -320px)); }
+}
+
+.tk-marquee-line {
+  animation: tkMarqueeScroll var(--tk-dur, 8s) linear 0.1s both;
+  will-change: transform;
+}
+
+@keyframes tkPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.16); opacity: 0.72; } }
+@keyframes tkPing { 0% { transform: scale(1); opacity: 1; } 70% { transform: scale(1.3); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes tkBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes tkHeartbeat { 0%, 100% { transform: scale(1); } 18% { transform: scale(1.24); } 36% { transform: scale(1); } 54% { transform: scale(1.18); } }
+@keyframes tkNeonGlow { 0%, 100% { filter: drop-shadow(0 0 2px #fff); } 50% { filter: drop-shadow(0 0 8px #fef08a); } }
+@keyframes tkFlash { 0%, 50%, 100% { opacity: 1; } 25%, 75% { opacity: 0.3; } }
+@keyframes tkShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+@keyframes tkWiggle { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
+@keyframes tkRubber { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(1.18, 0.85); } 60% { transform: scale(0.9, 1.12); } }
+@keyframes tkSwing { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+@keyframes tkJello { 0%, 100% { transform: skewX(0); } 30% { transform: skewX(-10deg); } 60% { transform: skewX(10deg); } }
+@keyframes tkFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes tkFlipX { 0%, 100% { transform: perspective(200px) rotateX(0); } 50% { transform: perspective(200px) rotateX(180deg); } }
+@keyframes tkFlipY { 0%, 100% { transform: perspective(200px) rotateY(0); } 50% { transform: perspective(200px) rotateY(180deg); } }
+@keyframes tkGlitch { 0%, 90%, 100% { transform: translate(0); } 92% { transform: translate(-2px, 1px); } 96% { transform: translate(2px, -1px); } }
+@keyframes tkBreathe { 0%, 100% { opacity: 0.78; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes tkZoom { 0%, 100% { transform: scale(0.92); } 50% { transform: scale(1.14); } }
+@keyframes tkSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes tkTilt { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes tkTada { 0%, 100% { transform: scale(1) rotate(0); } 25% { transform: scale(1.15) rotate(-6deg); } 75% { transform: scale(1.15) rotate(6deg); } }
+@keyframes tkWobble { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-3px) rotate(-5deg); } 70% { transform: translateX(3px) rotate(5deg); } }
+@keyframes tkSlideShift { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+@keyframes tkRipple { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.6); } 100% { box-shadow: 0 0 0 8px rgba(255,255,255,0); } }
+
+.tk-anim-pulse { animation: tkPulse 1.6s ease-in-out infinite; }
+.tk-anim-ping { animation: tkPing 1.5s ease-out infinite; }
+.tk-anim-bounce { animation: tkBounce 1.2s ease-in-out infinite; }
+.tk-anim-heartbeat { animation: tkHeartbeat 1.5s ease-in-out infinite; }
+.tk-anim-neon-glow { animation: tkNeonGlow 1.8s ease-in-out infinite; }
+.tk-anim-flash { animation: tkFlash 1.6s linear infinite; }
+.tk-anim-shake { animation: tkShake 0.6s ease-in-out infinite; }
+.tk-anim-wiggle { animation: tkWiggle 1.1s ease-in-out infinite; }
+.tk-anim-rubber-band { animation: tkRubber 1.5s ease-in-out infinite; }
+.tk-anim-swing { animation: tkSwing 1.4s ease-in-out infinite; transform-origin: top center; }
+.tk-anim-jello { animation: tkJello 1.4s ease-in-out infinite; }
+.tk-anim-float { animation: tkFloat 2.2s ease-in-out infinite; }
+.tk-anim-glow-expand { animation: tkNeonGlow 1.5s ease-in-out infinite, tkZoom 1.5s ease-in-out infinite; }
+.tk-anim-flip-x { animation: tkFlipX 3s ease-in-out infinite; }
+.tk-anim-flip-y { animation: tkFlipY 3s ease-in-out infinite; }
+.tk-anim-glitch { animation: tkGlitch 2.5s linear infinite; }
+.tk-anim-breathe { animation: tkBreathe 2.4s ease-in-out infinite; }
+.tk-anim-zoom-in-out { animation: tkZoom 1.6s ease-in-out infinite; }
+.tk-anim-spin { animation: tkSpin 2.5s linear infinite; }
+.tk-anim-tilt { animation: tkTilt 1.6s ease-in-out infinite; }
+.tk-anim-tada { animation: tkTada 1.6s ease-in-out infinite; }
+.tk-anim-wobble { animation: tkWobble 1.4s ease-in-out infinite; }
+.tk-anim-shiver { animation: tkShake 0.35s linear infinite; }
+.tk-anim-pop { animation: tkZoom 0.9s ease-in-out infinite; }
+.tk-anim-ripple { border-radius: 9999px; animation: tkRipple 1.6s ease-out infinite; }
+.tk-anim-beacon { animation: tkPing 1.4s ease-in-out infinite, tkNeonGlow 1.4s ease-in-out infinite; }
+.tk-anim-electric { animation: tkFlash 0.9s steps(2) infinite, tkShake 0.9s linear infinite; }
+.tk-anim-slide-shift { animation: tkSlideShift 1.5s ease-in-out infinite; }
+.tk-anim-rotate-slow { animation: tkSpin 6s linear infinite; }
+.tk-anim-radar { border-radius: 9999px; animation: tkSpin 4s linear infinite, tkRipple 1.8s ease-out infinite; }
+
+@keyframes tkBgPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.22); } }
+@keyframes tkBgShimmer { 0% { transform: translateX(-120%); } 100% { transform: translateX(180%); } }
+@keyframes tkBgGlow { 0%, 100% { box-shadow: 0 2px 8px rgba(220,38,38,0.3); } 50% { box-shadow: 0 0 18px rgba(251,191,36,0.7); } }
+@keyframes tkBgFlame { 0%, 100% { filter: saturate(1) brightness(1); } 50% { filter: saturate(1.4) brightness(1.25); } }
+
+.tk-bg-bg-pulse { animation: tkBgPulse 1.8s ease-in-out infinite; }
+.tk-bg-bg-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,0.42) 50%, transparent 75%);
+  animation: tkBgShimmer 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.tk-bg-bg-gradient-shift { background-size: 200% 200% !important; animation: tkBgPulse 2.4s ease-in-out infinite; }
+.tk-bg-bg-glow { animation: tkBgGlow 2s ease-in-out infinite; }
+.tk-bg-bg-breathe { animation: tkBreathe 2.8s ease-in-out infinite; }
+.tk-bg-bg-flame { animation: tkBgFlame 1.2s ease-in-out infinite; }
+.tk-bg-bg-electric { animation: tkFlash 1.2s steps(2) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-marquee-line,
+  [class*="tk-anim-"],
+  [class*="tk-bg-"],
+  .tk-bg-bg-shimmer::after {
+    animation: none !important;
+  }
+}
