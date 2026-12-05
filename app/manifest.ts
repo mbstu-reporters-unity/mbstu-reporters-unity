@@ -6,9 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'MBSTURU',
     description: 'মাভাবিপ্রবি রিপোর্টার্স ইউনিটির অফিসিয়াল অনলাইন ও অফলাইন ক্যাম্পাস পোর্টাল।',
     start_url: '/',
-    display: 'standalone',
+    display: 'fullscreen',
     background_color: '#ffffff',
-    theme_color: '#c8102e',
     orientation: 'portrait-primary',
     icons: [
       {
