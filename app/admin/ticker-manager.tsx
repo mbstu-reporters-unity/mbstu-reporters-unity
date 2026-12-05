@@ -12,6 +12,8 @@ import {
   getTickerBadgeConfig,
   saveTickerBadgeConfig,
   isTickerExpired,
+  parseItemBadge,
+  encodeItemBadge,
   tickerAnimClass,
   tickerBgAnimClass,
   TICKER_BADGE_ICONS,
@@ -37,6 +39,7 @@ import {
   PlusCircle,
   Download,
   RotateCcw,
+  Tag,
 } from "lucide-react"
 
 const inp = "w-full border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50 text-slate-800 focus:bg-white focus:outline-none focus:border-cyan-500 transition"
@@ -45,6 +48,18 @@ const btnPrimary = "w-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-
 
 const DEF_TEXT = "#1e293b"
 const DEF_BG = "#ffffff"
+
+// দ্রুত ১-ক্লিকে ব্যাজ নির্বাচনের প্রিসেট
+const ITEM_BADGE_PRESETS = [
+  { text: "ব্রেকিং", icon: "siren", bg: "#dc2626" },
+  { text: "শিক্ষা", icon: "star", bg: "#2563eb" },
+  { text: "চাকরি", icon: "award", bg: "#059669" },
+  { text: "ক্যাম্পাস", icon: "compass", bg: "#0284c7" },
+  { text: "খেলাধুলা", icon: "flame", bg: "#d97706" },
+  { text: "বিজ্ঞপ্তি", icon: "bell", bg: "#7c3aed" },
+  { text: "এইমাত্র পাওয়া", icon: "zap", bg: "#e11d48" },
+  { text: "বিশেষ সংবাদ", icon: "sparkles", bg: "#4338ca" },
+]
 
 function isJwtExpired(tokenStr: string): boolean {
   try {
@@ -119,6 +134,11 @@ export default function TickerManager({ token: initialToken, author }: { token: 
   const [speed, setSpeed] = useState(DEFAULT_SPEED)
   const [sound, setSound] = useState(false)
 
+  // প্রতিটি সংবাদের নিজস্ব ব্যাজ স্টেট
+  const [itemBadgeText, setItemBadgeText] = useState("")
+  const [itemBadgeIcon, setItemBadgeIcon] = useState("")
+  const [itemBadgeBg, setItemBadgeBg] = useState("")
+
   const [expiryMode, setExpiryMode] = useState<"none" | "preset" | "custom" | "datetime">("none")
   const [presetDuration, setPresetDuration] = useState("1440")
   const [customUnit, setCustomUnit] = useState<"min" | "hour" | "day">("day")
@@ -178,6 +198,9 @@ export default function TickerManager({ token: initialToken, author }: { token: 
     setTextColor(null)
     setBgColor(null)
     setSpeed(DEFAULT_SPEED)
+    setItemBadgeText("")
+    setItemBadgeIcon("")
+    setItemBadgeBg("")
     setExpiryMode("none")
     setPresetDuration("1440")
     setCustomValue("7")
@@ -190,6 +213,11 @@ export default function TickerManager({ token: initialToken, author }: { token: 
     if (kind === "urgent") {
       setTextColor("#ffffff")
       setBgColor("#dc2626")
+      if (!itemBadgeText) {
+        setItemBadgeText("ব্রেকিং")
+        setItemBadgeIcon("siren")
+        setItemBadgeBg("#dc2626")
+      }
     } else {
       setTextColor(null)
       setBgColor(null)
@@ -198,7 +226,11 @@ export default function TickerManager({ token: initialToken, author }: { token: 
 
   function startEdit(s: TickerItem) {
     setEditId(s.id)
-    setTitle(s.title)
+    const { cleanTitle, badge } = parseItemBadge(s.title)
+    setTitle(cleanTitle)
+    setItemBadgeText(badge?.text || "")
+    setItemBadgeIcon(badge?.icon || "")
+    setItemBadgeBg(badge?.bgColor || "")
     setUrl(s.url || "")
     setLevel(s.level)
     setTextColor(s.text_color)
@@ -247,8 +279,18 @@ export default function TickerManager({ token: initialToken, author }: { token: 
     setMsg("")
     try {
       const expires = calculateExpiry()
+      const badgeInfo = itemBadgeText.trim()
+        ? {
+            text: itemBadgeText.trim(),
+            icon: itemBadgeIcon || undefined,
+            bgColor: itemBadgeBg || undefined,
+          }
+        : null
+
+      const finalTitle = encodeItemBadge(t, badgeInfo)
+
       const base = {
-        title: t,
+        title: finalTitle,
         url: u || null,
         level,
         text_color: textColor,
@@ -394,6 +436,23 @@ export default function TickerManager({ token: initialToken, author }: { token: 
       if (p) {
         setTitle(p.title)
         setUrl(`/post/${p.id}`)
+        // ক্যাটাগরি অনুযায়ী অটোমেটিক ব্যাজ নির্বাচন
+        if (p.category) {
+          setItemBadgeText(p.category)
+          if (/চাকরি|স্কলারশিপ/i.test(p.category)) {
+            setItemBadgeIcon("award")
+            setItemBadgeBg("#059669")
+          } else if (/শিক্ষা|একাডেমিক|গবেষণা/i.test(p.category)) {
+            setItemBadgeIcon("star")
+            setItemBadgeBg("#2563eb")
+          } else if (/খেলা/i.test(p.category)) {
+            setItemBadgeIcon("flame")
+            setItemBadgeBg("#d97706")
+          } else {
+            setItemBadgeIcon("radio")
+            setItemBadgeBg("#0284c7")
+          }
+        }
       }
     } else if (val.startsWith("notice:")) {
       const id = val.slice(7)
@@ -401,15 +460,25 @@ export default function TickerManager({ token: initialToken, author }: { token: 
       if (n) {
         setTitle(n.title)
         setUrl(`/notices?n=${n.id}`)
+        setItemBadgeText("বিজ্ঞপ্তি")
+        setItemBadgeIcon("bell")
+        setItemBadgeBg("#7c3aed")
       }
     }
   }
 
   const liveCount = list.filter((t) => t.is_active !== false && !isTickerExpired(t)).length
   const hasGradient2 = Boolean(badgeCfg.bg_color2?.trim())
-  const previewBadgeBg = hasGradient2
-    ? `linear-gradient(135deg, ${badgeCfg.bg_color || "#c8102e"}, ${badgeCfg.bg_color2})`
-    : badgeCfg.bg_color || "#c8102e"
+
+  // লাইভ প্রিভিউতে এই সংবাদের ব্যাজ যদি থাকে সেটা দেখাবে, না থাকলে গ্লোবাল ব্যাজ দেখাবে
+  const previewBadgeBg = itemBadgeBg
+    ? itemBadgeBg
+    : hasGradient2
+      ? `linear-gradient(135deg, ${badgeCfg.bg_color || "#c8102e"}, ${badgeCfg.bg_color2})`
+      : badgeCfg.bg_color || "#c8102e"
+
+  const previewBadgeText = itemBadgeText.trim() || badgeCfg.badge_text || "সর্বশেষ"
+  const previewBadgeIcon = itemBadgeIcon || badgeCfg.icon
 
   return (
     <div className="space-y-4 text-slate-800">
@@ -502,7 +571,7 @@ export default function TickerManager({ token: initialToken, author }: { token: 
           }`}
         >
           <Palette className="size-4" />
-          <span>২. ব্রেকিং বেজ ও [সংক্ষেপ] স্টুডিও</span>
+          <span>২. ডিফল্ট বেজ ও [সংক্ষেপ] স্টুডিও</span>
         </button>
       </div>
 
@@ -525,22 +594,22 @@ export default function TickerManager({ token: initialToken, author }: { token: 
 
         <div className="rounded-full overflow-hidden border border-slate-700 flex items-center bg-white text-slate-900 text-xs sm:text-sm p-1">
           <div
-            className={`flex items-center gap-1.5 px-3 py-1.5 font-bold shrink-0 select-none rounded-full overflow-hidden relative ${tickerBgAnimClass(
+            className={`flex items-center gap-1.5 px-3 py-1 font-bold shrink-0 select-none rounded-full overflow-hidden relative ${tickerBgAnimClass(
               badgeCfg.bg_animation
             )}`}
             style={{
               background: previewBadgeBg,
-              color: badgeCfg.text_color || "#ffffff",
+              color: itemBadgeText ? "#ffffff" : badgeCfg.text_color || "#ffffff",
             }}
           >
             <span className={`inline-flex shrink-0 ${tickerAnimClass(badgeCfg.icon_animation)}`}>
-              {renderTickerBadgeIcon(badgeCfg.icon, "size-3.5")}
+              {renderTickerBadgeIcon(previewBadgeIcon, "size-3.5")}
             </span>
             <div className="flex flex-col leading-none">
               <span className={tickerAnimClass(badgeCfg.text_animation)}>
-                {badgeCfg.badge_text || "সর্বশেষ"}
+                {previewBadgeText}
               </span>
-              {badgeCfg.show_subtext && badgeCfg.badge_subtext?.trim() && (
+              {!itemBadgeText && badgeCfg.show_subtext && badgeCfg.badge_subtext?.trim() && (
                 <span className="text-[8px] font-bold tracking-wider opacity-90 mt-0.5">
                   {badgeCfg.badge_subtext}
                 </span>
@@ -633,6 +702,85 @@ export default function TickerManager({ token: initialToken, author }: { token: 
             </div>
           )}
 
+          {/* ⭐ এই সংবাদের নিজস্ব ব্যাজ (Custom Badge for this News) ⭐ */}
+          <div className="p-3.5 bg-blue-50/80 border border-blue-200 rounded-2xl space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+                <Tag className="size-3.5 text-blue-700" />
+                <span>এই সংবাদের নিজস্ব ব্যাজ (Badge):</span>
+              </span>
+              {itemBadgeText && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setItemBadgeText("")
+                    setItemBadgeIcon("")
+                    setItemBadgeBg("")
+                  }}
+                  className="text-[11px] font-bold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  ✕ ডিফল্ট ব্যাজ রাখুন
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {ITEM_BADGE_PRESETS.map((bp) => (
+                <button
+                  key={bp.text}
+                  type="button"
+                  onClick={() => {
+                    setItemBadgeText(bp.text)
+                    setItemBadgeIcon(bp.icon)
+                    setItemBadgeBg(bp.bg)
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer flex items-center gap-1 ${
+                    itemBadgeText === bp.text
+                      ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+                  }`}
+                >
+                  <span>{bp.text}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs">
+              <input
+                className={inp}
+                placeholder="কাস্টম ব্যাজের নাম (যেমন: শিক্ষা / চাকরি / ব্রেকিং)"
+                value={itemBadgeText}
+                onChange={(e) => setItemBadgeText(e.target.value)}
+              />
+
+              <select
+                className={selectInp}
+                value={itemBadgeIcon || "radio"}
+                onChange={(e) => setItemBadgeIcon(e.target.value)}
+              >
+                <option value="">— আইকন বাছুন —</option>
+                {TICKER_BADGE_ICONS.map((ic) => (
+                  <option key={ic.key} value={ic.key}>
+                    {ic.label}
+                  </option>
+                ))}
+              </select>
+
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5">
+                <input
+                  type="color"
+                  value={itemBadgeBg || "#0284c7"}
+                  onChange={(e) => setItemBadgeBg(e.target.value)}
+                  className="size-6 rounded border bg-white cursor-pointer"
+                />
+                <span className="text-[11px] font-semibold text-slate-700">ব্যাজের রঙ</span>
+              </div>
+            </div>
+            <p className="text-[10px] text-slate-500">
+              💡 ফাঁকা রাখলে ২নং ট্যাবের ডিফল্ট ব্যাজ দেখাবে। কোনো নাম (যেমন: <b>শিক্ষা</b> বা <b>চাকরি</b>) দিলে শুধু এই সংবাদের জন্যই সেই ব্যাজটি দেখাবে।
+            </p>
+          </div>
+
           <div>
             <div className="flex justify-between items-center mb-1">
               <label className="text-xs font-bold text-slate-700">ব্রেকিং শিরোনাম * (সীমাহীন অক্ষর):</label>
@@ -687,7 +835,7 @@ export default function TickerManager({ token: initialToken, author }: { token: 
           {/* কাস্টম লেখা ও ব্যাকগ্রাউন্ড রঙ */}
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
             <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-700">🎨 কাস্টম রঙ (ঐচ্ছিক):</span>
+              <span className="font-bold text-slate-700">🎨 শিরোনামের রঙ ও ব্যাকগ্রাউন্ড (ঐচ্ছিক):</span>
               {(textColor || bgColor) && (
                 <button
                   type="button"
@@ -800,30 +948,25 @@ export default function TickerManager({ token: initialToken, author }: { token: 
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer p-2.5 bg-slate-50 rounded-xl border border-slate-200">
-            <input
-              type="checkbox"
-              checked={sound}
-              onChange={(e) => setSound(e.target.checked)}
-              className="size-4 accent-rose-600 rounded cursor-pointer"
-            />
-            <span>🔊 পাঠকদের জন্য হালকা অ্যালার্ট শব্দ বাজান (Ping Tone)</span>
-          </label>
-
           <button className={btnPrimary} onClick={handleSaveItem} disabled={busy}>
             {busy ? "সংরক্ষণ হচ্ছে..." : editId ? "ব্রেকিং আপডেট করুন" : "🚀 GO LIVE (ব্রেকিং প্রকাশ করুন)"}
           </button>
         </div>
       )}
 
-      {/* ট্যাব ২: বেজ ও [সংক্ষেপ] ডিজাইন স্টুডিও */}
+      {/* ট্যাব ২: ডিফল্ট বেজ ও [সংক্ষেপ] ডিজাইন স্টুডিও */}
       {activeTab === "badge" && (
         <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between border-b pb-2">
-            <h2 className="font-bold text-sm sm:text-base text-slate-800 flex items-center gap-2">
-              <Settings2 className="size-4 text-cyan-600" />
-              <span>ব্রেকিং বেজ ও [সংক্ষেপ] ডিজাইন স্টুডিও</span>
-            </h2>
+            <div>
+              <h2 className="font-bold text-sm sm:text-base text-slate-800 flex items-center gap-2">
+                <Settings2 className="size-4 text-cyan-600" />
+                <span>ডিফল্ট বেজ ও [সংক্ষেপ] ডিজাইন স্টুডিও</span>
+              </h2>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                যেসব সংবাদের নিজস্ব ব্যাজ দেওয়া থাকবে না, সেগুলোতে নিচের এই ডিফল্ট ব্যাজটি দেখাবে।
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => setBadgeCfg(DEFAULT_TICKER_BADGE_CONFIG)}
@@ -836,7 +979,7 @@ export default function TickerManager({ token: initialToken, author }: { token: 
           {/* ১. আইকন ও আইকন অ্যানিমেশন */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">১. বেজ আইকন (২০টি আইকন):</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">১. ডিফল্ট বেজ আইকন:</label>
               <select
                 className={selectInp}
                 value={badgeCfg.icon}
@@ -851,7 +994,7 @@ export default function TickerManager({ token: initialToken, author }: { token: 
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">২. আইকন অ্যানিমেশন (৩০টি ইফেক্ট):</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">২. আইকন অ্যানিমেশন:</label>
               <select
                 className={selectInp}
                 value={badgeCfg.icon_animation}
@@ -868,7 +1011,7 @@ export default function TickerManager({ token: initialToken, author }: { token: 
 
           {/* ২. প্রধান লেখা, সাব-টেক্সট ও লেখার অ্যানিমেশন */}
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5 text-xs">
-            <label className="font-bold text-slate-700 block">৩. বেজের লেখা ও রঙ:</label>
+            <label className="font-bold text-slate-700 block">৩. ডিফল্ট বেজের লেখা ও অ্যানিমেশন:</label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 className={inp}
@@ -913,7 +1056,7 @@ export default function TickerManager({ token: initialToken, author }: { token: 
 
           {/* ৩. ব্যাকগ্রাউন্ড রঙ, গ্রেডিয়েন্ট ও অ্যানিমেশন */}
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5 text-xs">
-            <label className="font-bold text-slate-700 block">৪. বেজের ব্যাকগ্রাউন্ড রঙ ও গ্রেডিয়েন্ট:</label>
+            <label className="font-bold text-slate-700 block">৪. ডিফল্ট বেজের ব্যাকগ্রাউন্ড রঙ ও গ্রেডিয়েন্ট:</label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5">
                 <input
@@ -1058,7 +1201,7 @@ export default function TickerManager({ token: initialToken, author }: { token: 
             disabled={busy}
           >
             <Sparkles className="size-4" />
-            <span>{busy ? "সংরক্ষণ হচ্ছে..." : "ব্রেকিং বেজ ও [সংক্ষেপ] ডিজাইন সেভ করুন"}</span>
+            <span>{busy ? "সংরক্ষণ হচ্ছে..." : "ডিফল্ট বেজ ও [সংক্ষেপ] ডিজাইন সেভ করুন"}</span>
           </button>
         </div>
       )}
@@ -1068,6 +1211,8 @@ export default function TickerManager({ token: initialToken, author }: { token: 
         <h3 className="font-bold text-sm text-slate-800">সব শিরোনাম ({bn(list.length)})</h3>
         {list.map((s, i) => {
           const expired = isTickerExpired(s)
+          const { cleanTitle, badge: itemBadge } = parseItemBadge(s.title)
+
           return (
             <div key={s.id} className="bg-white rounded-2xl shadow-xs p-3.5 text-sm space-y-2 border border-slate-200">
               <div className="flex items-start gap-3">
@@ -1076,7 +1221,21 @@ export default function TickerManager({ token: initialToken, author }: { token: 
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                    {itemBadge ? (
+                      <span
+                        className="text-[10px] font-black px-2.5 py-0.5 rounded-full text-white shadow-2xs flex items-center gap-1"
+                        style={{ backgroundColor: itemBadge.bgColor || "#0284c7" }}
+                      >
+                        {renderTickerBadgeIcon(itemBadge.icon, "size-2.5")}
+                        <span>{itemBadge.text}</span>
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full border border-slate-200">
+                        ডিফল্ট ব্যাজ ({badgeCfg.badge_text || "সর্বশেষ"})
+                      </span>
+                    )}
+
                     {s.level === "urgent" && (
                       <span className="text-[10px] font-black bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full border border-rose-200">
                         🚨 রেড অ্যালার্ট
@@ -1088,14 +1247,15 @@ export default function TickerManager({ token: initialToken, author }: { token: 
                       </span>
                     )}
                   </div>
-                  <p className="font-bold text-slate-800 text-xs sm:text-sm break-words">{s.title}</p>
+
+                  <p className="font-bold text-slate-800 text-xs sm:text-sm break-words">{cleanTitle}</p>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 pt-1">
                     {s.is_active && !expired ? (
                       <span className="text-emerald-700 font-bold">● সক্রিয়</span>
                     ) : (
                       <span className="text-slate-400">বন্ধ</span>
                     )}
-                    <span>· {bn(s.title.length)} অক্ষর</span>
+                    <span>· {bn(cleanTitle.length)} অক্ষর</span>
                     {s.expires_at && (
                       <span>
                         · মেয়াদ:{" "}
