@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import Link from 'next/link'
 import {
   Volume2,
-  VolumeX,
   Radio,
   Siren,
   Flame,
@@ -300,12 +299,8 @@ export function NewsTicker() {
   const [cycle, setCycle] = useState(0)
   const [hoverPaused, setHoverPaused] = useState(false)
   const [manualPaused, setManualPaused] = useState(false)
-  const [soundOn, setSoundOn] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(false)
   const [expandedItem, setExpandedItem] = useState<TickerItem | null>(null)
-
-  const audio = useRef<AudioContext | null>(null)
-  const lastSoundIdRef = useRef<string>('')
 
   const nowMs = Date.now()
   const list = items.filter((t) => t.is_active !== false && !isTickerExpired(t, nowMs))
@@ -313,29 +308,6 @@ export function NewsTicker() {
   const idx = total ? index % total : 0
   const cur = total ? list[idx] : null
   const isPaused = hoverPaused || manualPaused || Boolean(expandedItem)
-
-  const ping = useCallback(() => {
-    const ctx = audio.current
-    if (!ctx) return
-    try {
-      if (ctx.state === 'suspended') {
-        void ctx.resume()
-      }
-      const o = ctx.createOscillator()
-      const g = ctx.createGain()
-      const t = ctx.currentTime
-      o.type = 'sine'
-      o.frequency.setValueAtTime(880, t)
-      o.frequency.exponentialRampToValueAtTime(660, t + 0.35)
-      g.gain.setValueAtTime(0.0001, t)
-      g.gain.exponentialRampToValueAtTime(0.12, t + 0.02)
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4)
-      o.connect(g)
-      g.connect(ctx.destination)
-      o.start(t)
-      o.stop(t + 0.45)
-    } catch {}
-  }, [])
 
   const loadData = useCallback(async () => {
     try {
@@ -362,25 +334,8 @@ export function NewsTicker() {
   useEffect(() => {
     loadData()
     const id = setInterval(loadData, POLL)
-    return () => {
-      clearInterval(id)
-      try {
-        void audio.current?.close()
-      } catch {}
-    }
+    return () => clearInterval(id)
   }, [loadData])
-
-  useEffect(() => {
-    if (!soundOn || !cur) {
-      lastSoundIdRef.current = ''
-      return
-    }
-    const sig = `${cur.id}-${cycle}`
-    if (cur.sound_alert && lastSoundIdRef.current !== sig) {
-      lastSoundIdRef.current = sig
-      ping()
-    }
-  }, [soundOn, cur, cycle, ping])
 
   const nextSlide = useCallback(() => {
     if (total <= 0) return
@@ -393,22 +348,6 @@ export function NewsTicker() {
     setIndex((prev) => (prev - 1 + total) % total)
     setCycle((c) => c + 1)
   }, [total])
-
-  function toggleSound() {
-    if (!soundOn) {
-      try {
-        const AC =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-        if (!audio.current) audio.current = new AC()
-        void audio.current.resume()
-      } catch {}
-      setSoundOn(true)
-      ping()
-    } else {
-      setSoundOn(false)
-    }
-  }
 
   if (!loaded || badgeConfig.ticker_enabled === false || total === 0 || !cur) return null
 
@@ -487,21 +426,6 @@ export function NewsTicker() {
                 <Play className="size-3 text-[var(--theme-brand)]" />
               ) : (
                 <Pause className="size-3" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleSound}
-              aria-pressed={soundOn}
-              aria-label={soundOn ? 'অ্যালার্ট শব্দ বন্ধ' : 'অ্যালার্ট শব্দ চালু'}
-              title={soundOn ? 'অ্যালার্ট শব্দ বন্ধ করুন' : 'জরুরি শব্দ চালু করুন'}
-              className="flex size-6 items-center justify-center rounded-full bg-[var(--theme-card-bg)] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer transition active:scale-95"
-            >
-              {soundOn ? (
-                <Volume2 className="size-3 text-[var(--theme-brand)]" />
-              ) : (
-                <VolumeX className="size-3 opacity-60" />
               )}
             </button>
           </div>
