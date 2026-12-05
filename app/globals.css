@@ -842,3 +842,108 @@ html:is([data-theme='daylight-light'], :not([data-theme]))
 #stories .touch-pan-x {
   touch-action: pan-x pan-y !important;
 }
+/* ========================================================
+   লোগো ও শিরোনামে হালকা ঢেউযুক্ত কালার গ্রেডিয়েন্ট শাইন ইফেক্ট
+   ======================================================== */
+@keyframes logoWaveShine {
+  0% {
+    background-position: 100% 30%;
+  }
+  55% {
+    background-position: 0% 70%;
+  }
+  100% {
+    background-position: 0% 70%;
+  }
+}
+
+.logo-wave-text {
+  color: #000000;
+  text-shadow: none !important;
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .logo-wave-text {
+    background-image: linear-gradient(
+      115deg,
+      #000000 0%,
+      #000000 35%,
+      #0b6e7d 44%,
+      #06b6d4 50%,
+      #38bdf8 54%,
+      #0b6e7d 60%,
+      #000000 68%,
+      #000000 100%
+    );
+    background-size: 320% 220%;
+    background-position: 100% 30%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    animation: logoWaveShine 6.5s ease-in-out infinite;
+    will-change: background-position;
+  }
+
+  html:not([data-theme='daylight-light']):not([data-theme='pure-frost']) .logo-wave-text,
+  .logo-wave-text-inverted {
+    background-image: linear-gradient(
+      115deg,
+      #ffffff 0%,
+      #ffffff 35%,
+      var(--theme-brand, #22d3ee) 44%,
+      #a5f3fc 50%,
+      #fde68a 54%,
+      var(--theme-brand, #22d3ee) 60%,
+      #ffffff 68%,
+      #ffffff 100%
+    );
+  }
+}
+
+.logo-wave-step-1 {
+  animation-delay: 0s;
+}
+
+.logo-wave-step-3 {
+  animation-delay: 0.65s;
+}
+
+.logo-wave-emblem-shine {
+  background-image: linear-gradient(
+    115deg,
+    transparent 0%,
+    transparent 35%,
+    rgba(11, 110, 125, 0.45) 43%,
+    rgba(56, 189, 248, 0.85) 50%,
+    rgba(255, 255, 255, 0.8) 54%,
+    rgba(6, 182, 212, 0.45) 60%,
+    transparent 68%,
+    transparent 100%
+  );
+  background-size: 320% 220%;
+  background-position: 100% 30%;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  mix-blend-mode: screen;
+  animation: logoWaveShine 6.5s ease-in-out infinite;
+  animation-delay: 0.35s;
+  will-change: background-position;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-wave-text {
+    animation: none !important;
+    background-image: none !important;
+    -webkit-text-fill-color: currentColor !important;
+    color: var(--theme-text-title, #000000) !important;
+  }
+
+  .logo-wave-emblem-shine {
+    display: none !important;
+  }
+}
