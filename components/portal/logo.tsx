@@ -17,30 +17,28 @@ export function Logo({
   const b = settings.branding
 
   const isEn = lang === 'en'
+  const logoSrc = (b.orgLogoUrl || '/logo.png').replace(/"/g, '%22')
 
   return (
     <Link
       href="/"
-      aria-label={isEn ? "MBSTU Reporters' Unity" : "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
+      aria-label={isEn ? "MBSTU Reporters' Unity" : 'মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
       className="inline-flex items-center justify-center gap-0 group select-none cursor-pointer py-0 w-full max-w-full"
     >
-      {/* প্রথম অংশ: মাভাবিপ্রবি / MBSTU (লোগোর সাথে সামঞ্জস্যপূর্ণ সর্বোচ্চ উচ্চতা ও বড় ফন্ট) */}
+      {/* প্রথম অংশ: মাভাবিপ্রবি / MBSTU */}
       <span
         className={cn(
-          'font-serif font-black tracking-tight whitespace-nowrap leading-none select-none transition-colors inline-block',
+          'logo-wave-text logo-wave-step-1 font-serif font-black tracking-tight whitespace-nowrap leading-[1.18] py-0.5 select-none inline-block',
           compact
             ? 'text-[28px] sm:text-[40px]'
             : 'text-[32px] sm:text-[46px]',
-          inverted
-            ? 'text-white'
-            : 'text-[#000000] group-hover:text-black'
+          inverted && 'logo-wave-text-inverted'
         )}
-        style={{ color: inverted ? '#ffffff' : '#000000' }}
       >
         {isEn ? 'MBSTU' : 'মাভাবিপ্রবি'}
       </span>
 
-      {/* মাঝের অংশ: বিশাল লোগো (লেখা দুটোর উচ্চতার সাথে নিখুঁতভাবে সমান) */}
+      {/* মাঝের অংশ: লোগো (শুধু লোগোর আকৃতির ভেতরে ঢেউযুক্ত শাইন) */}
       <div
         className={cn(
           'relative shrink-0 flex items-center justify-center mx-0 px-0 transition-transform duration-300 group-hover:scale-105',
@@ -51,24 +49,29 @@ export function Logo({
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={b.orgLogoUrl || '/logo.png'}
+          src={logoSrc}
           alt="MBSTURU Logo"
           className="size-full object-contain bg-transparent filter drop-shadow-xs p-0 m-0"
         />
+        <span
+          aria-hidden="true"
+          className="logo-wave-emblem-shine pointer-events-none absolute inset-0"
+          style={{
+            WebkitMaskImage: `url("${logoSrc}")`,
+            maskImage: `url("${logoSrc}")`,
+          }}
+        />
       </div>
 
-      {/* শেষ অংশ: রিপোর্টার্স ইউনিটি / Reporters' Unity (লোগোর সাথে সামঞ্জস্যপূর্ণ সর্বোচ্চ উচ্চতা ও বড় ফন্ট) */}
+      {/* শেষ অংশ: রিপোর্টার্স ইউনিটি / Reporters' Unity */}
       <span
         className={cn(
-          'font-serif font-black tracking-tight whitespace-nowrap leading-none select-none transition-colors inline-block',
+          'logo-wave-text logo-wave-step-3 font-serif font-black tracking-tight whitespace-nowrap leading-[1.18] py-0.5 select-none inline-block',
           compact
             ? 'text-[28px] sm:text-[40px]'
             : 'text-[32px] sm:text-[46px]',
-          inverted
-            ? 'text-white'
-            : 'text-[#000000] group-hover:text-black'
+          inverted && 'logo-wave-text-inverted'
         )}
-        style={{ color: inverted ? '#ffffff' : '#000000' }}
       >
         {isEn ? "Reporters' Unity" : 'রিপোর্টার্স ইউনিটি'}
       </span>
