@@ -1,10 +1,8 @@
 import { SB_URL, SB_KEY } from "./sb"
 
-// হোমপেজে সর্বোচ্চ কতটি সক্রিয় টিকার একটার পর একটা ঘুরবে
 export const MAX_LIVE_TICKER = 50
 export const DEFAULT_SPEED = 70
 
-// গতি: পিক্সেল প্রতি সেকেন্ড
 export const SPEEDS = [
   { v: 40, t: "খুব ধীর (৪০ px/s)" },
   { v: 70, t: "মাঝারি - স্বাভাবিক (৭০ px/s)" },
@@ -33,7 +31,6 @@ export type TickerItem = {
 
 export type TickerInput = Omit<TickerItem, "id" | "created_at" | "updated_at">
 
-// ⭐ ২০টি ব্রেকিং বেজ আইকন ⭐
 export const TICKER_BADGE_ICONS = [
   { key: "radio", label: "📡 রেডিও / লাইভ সিগন্যাল" },
   { key: "siren", label: "🚨 সাইরেন (ব্রেকিং অ্যালার্ট)" },
@@ -57,7 +54,6 @@ export const TICKER_BADGE_ICONS = [
   { key: "flame-kindling", label: "🧨 এক্সক্লুসিভ ব্রেকিং" },
 ] as const
 
-// ⭐ ৩০টি বেজ ও টেক্সট অ্যানিমেশন ⭐
 export const TICKER_ANIMATIONS = [
   { key: "none", label: "— কোনো অ্যানিমেশন নেই (স্থির) —" },
   { key: "pulse", label: "১. পালস স্পন্দন (Pulse)" },
@@ -92,7 +88,6 @@ export const TICKER_ANIMATIONS = [
   { key: "radar", label: "৩০. রাডার আলোকবৃত্ত (Radar Beam)" },
 ] as const
 
-// ⭐ ৮টি ব্যাকগ্রাউন্ড অ্যানিমেশন ⭐
 export const TICKER_BG_ANIMATIONS = [
   { key: "none", label: "— কোনো অ্যানিমেশন নেই (সলিড) —" },
   { key: "bg-pulse", label: "১. ব্যাকগ্রাউন্ড পালসিং (Pulse Glow)" },
@@ -104,8 +99,8 @@ export const TICKER_BG_ANIMATIONS = [
   { key: "bg-electric", label: "৭. ইলেকট্রিক ফ্ল্যাশ স্পার্ক (Electric Flash)" },
 ] as const
 
-// ব্রেকিং বেজ ও [সংক্ষেপ] ইন্টারফেস
 export interface TickerBadgeConfig {
+  ticker_enabled?: boolean
   icon: string
   icon_animation: string
   badge_text: string
@@ -125,15 +120,16 @@ export interface TickerBadgeConfig {
 }
 
 export const DEFAULT_TICKER_BADGE_CONFIG: TickerBadgeConfig = {
+  ticker_enabled: true,
   icon: "radio",
   icon_animation: "pulse",
   badge_text: "সর্বশেষ",
   badge_subtext: "LIVE UPDATES",
-  show_subtext: true,
+  show_subtext: false,
   text_color: "#ffffff",
   text_animation: "none",
   bg_color: "#c8102e",
-  bg_color2: "#991b1b",
+  bg_color2: "",
   bg_animation: "none",
 
   brief_text: "[সংক্ষেপ]",
@@ -145,6 +141,20 @@ export const DEFAULT_TICKER_BADGE_CONFIG: TickerBadgeConfig = {
 
 const DIGITS = "০১২৩৪৫৬৭৮৯"
 export const bn = (n: number | string) => String(n).replace(/\d/g, (d) => DIGITS[Number(d)])
+
+export function isTickerExpired(item: Pick<TickerItem, "expires_at">, now = Date.now()): boolean {
+  if (!item.expires_at) return false
+  const ts = Date.parse(item.expires_at)
+  return Number.isFinite(ts) && ts <= now
+}
+
+export function tickerAnimClass(key?: string): string {
+  return key && key !== "none" ? `tk-anim-${key}` : ""
+}
+
+export function tickerBgAnimClass(key?: string): string {
+  return key && key !== "none" ? `tk-bg-${key}` : ""
+}
 
 function hdr(token?: string, json = false): Record<string, string> {
   const h: Record<string, string> = { apikey: SB_KEY, Authorization: `Bearer ${token || SB_KEY}` }
@@ -164,7 +174,6 @@ async function ok(res: Response): Promise<Response> {
 
 const ORDER = "order=sort_order.asc,created_at.desc"
 
-// ⭐ পাবলিক: সবকটি সক্রিয় টিকার নিয়ে আসবে (মেয়াদের বাধা ছাড়া একটার পর একটা ধারাবাহিকভাবে চলবে) ⭐
 export async function getLiveTicker(): Promise<TickerItem[] | null> {
   try {
     const res = await fetch(
@@ -172,13 +181,14 @@ export async function getLiveTicker(): Promise<TickerItem[] | null> {
       { headers: hdr(), cache: "no-store" }
     )
     if (!res.ok) return null
-    return await res.json()
+    const rows: TickerItem[] = await res.json()
+    const now = Date.now()
+    return Array.isArray(rows) ? rows.filter((item) => !isTickerExpired(item, now)) : []
   } catch {
     return null
   }
 }
 
-// অ্যাডমিন: সব শিরোনাম লোড করা
 export async function getAllTicker(token: string): Promise<TickerItem[]> {
   const res = await ok(
     await fetch(`${SB_URL}/rest/v1/ticker_items?select=*&${ORDER}&limit=200`, {
@@ -218,7 +228,6 @@ export async function deleteTickerItem(token: string, id: string) {
   )
 }
 
-/* ==================== ব্রেকিং বেজ ও [সংক্ষেপ] গ্লোবাল কনফিগ ==================== */
 const BADGE_CONFIG_KEY = "ticker_badge_config"
 
 export async function getTickerBadgeConfig(): Promise<TickerBadgeConfig> {
