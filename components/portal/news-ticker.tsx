@@ -26,6 +26,9 @@ import {
   FlameKindling,
   ChevronLeft,
   ChevronRight,
+  Pause,
+  Play,
+  X,
 } from 'lucide-react'
 import {
   getLiveTicker,
@@ -33,12 +36,15 @@ import {
   getTickerBadgeConfig,
   DEFAULT_TICKER_BADGE_CONFIG,
   bn,
+  isTickerExpired,
+  tickerAnimClass,
+  tickerBgAnimClass,
   type TickerItem,
   type TickerBadgeConfig,
 } from '@/lib/ticker'
 
 const POLL = 120000
-const MASK = 'linear-gradient(to right, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%)'
+const MASK = 'linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)'
 
 export function renderTickerBadgeIcon(key?: string, className = 'size-4 shrink-0') {
   switch (key) {
@@ -66,35 +72,77 @@ export function renderTickerBadgeIcon(key?: string, className = 'size-4 shrink-0
   }
 }
 
+function safeTickerHref(raw?: string | null): { href: string; external: boolean } | null {
+  const u = (raw || '').trim()
+  if (!u) return null
+  if (/^https?:\/\//i.test(u)) return { href: u, external: true }
+  if (u.startsWith('/') && !u.startsWith('//')) return { href: u, external: false }
+  return null
+}
+
 function Slide({
   item,
   paused,
+  reducedMotion,
   badgeConfig,
   cycle,
+  onExpand,
   onEnd,
 }: {
   item: TickerItem
   paused: boolean
+  reducedMotion: boolean
   badgeConfig: TickerBadgeConfig
   cycle: number
+  onExpand: (item: TickerItem) => void
   onEnd: () => void
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const textRef = useRef<HTMLDivElement>(null)
   const [dim, setDim] = useState<{ cw: number; tw: number } | null>(null)
+
   const finishedRef = useRef(false)
-  finishedRef.current = false
+  const remainingRef = useRef(5000)
+  const startedAtRef = useRef(0)
 
   useLayoutEffect(() => {
-    const cw = boxRef.current?.clientWidth || 360
-    const tw = textRef.current?.offsetWidth || 240
-    setDim({ cw, tw })
-  }, [item.title, item.id])
+    const measure = () => {
+      const cw = boxRef.current?.clientWidth || 320
+      const tw = textRef.current?.scrollWidth || textRef.current?.offsetWidth || 220
+      setDim({ cw, tw })
+    }
+    measure()
 
-  const cw = dim?.cw || 360
-  const tw = dim?.tw || 240
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && boxRef.current) {
+      ro = new ResizeObserver(measure)
+      ro.observe(boxRef.current)
+    }
+
+    let cancelled = false
+    if (typeof document !== 'undefined' && 'fonts' in document) {
+      document.fonts.ready
+        .then(() => {
+          if (!cancelled) measure()
+        })
+        .catch(() => {})
+    }
+
+    return () => {
+      cancelled = true
+      ro?.disconnect()
+    }
+  }, [item.title, item.id, badgeConfig.show_brief, badgeConfig.brief_text])
+
+  const cw = dim?.cw || 320
+  const tw = dim?.tw || 220
   const speed = Math.max(20, item.speed || DEFAULT_SPEED)
-  const dur = Math.max(3.5, (cw + tw) / speed)
+  const dur = Math.max(4, (cw + tw + 24) / speed)
+
+  useEffect(() => {
+    finishedRef.current = false
+    remainingRef.current = reducedMotion ? 6000 : (dur + 0.25) * 1000
+  }, [item.id, cycle, dur, reducedMotion])
 
   const handleFinish = useCallback(() => {
     if (finishedRef.current) return
@@ -103,71 +151,141 @@ function Slide({
   }, [onEnd])
 
   useEffect(() => {
-    if (paused) return
+    if (paused || finishedRef.current) return
+
+    startedAtRef.current = Date.now()
+    const waitMs = Math.max(200, remainingRef.current)
     const timer = setTimeout(() => {
       handleFinish()
-    }, (dur + 0.35) * 1000)
+    }, waitMs)
 
-    return () => clearTimeout(timer)
-  }, [dur, paused, handleFinish, item.id, cycle])
+    return () => {
+      clearTimeout(timer)
+      const elapsed = Date.now() - startedAtRef.current
+      remainingRef.current = Math.max(200, remainingRef.current - elapsed)
+    }
+  }, [paused, handleFinish, item.id, cycle, dur, reducedMotion])
 
-  const external = !!item.url && /^https?:\/\//i.test(item.url)
-  const animKey = `tk_anim_${item.id.replace(/[^a-zA-Z0-9]/g, '_')}_${cycle}`
+  const linkInfo = safeTickerHref(item.url)
+  const isUrgent = item.level === 'urgent'
+  const textColor = item.text_color || (isUrgent ? '#dc2626' : 'var(--theme-text-title)')
+  const dotColor = item.text_color || (isUrgent ? '#fbbf24' : 'var(--theme-brand)')
+
+  const briefBadge =
+    badgeConfig.show_brief && badgeConfig.brief_text?.trim() && !linkInfo ? (
+      <span
+        className={`px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-extrabold shrink-0 shadow-2xs ${tickerAnimClass(
+          badgeConfig.brief_animation
+        )}`}
+        style={{
+          color: badgeConfig.brief_color || '#c8102e',
+          backgroundColor: badgeConfig.brief_bg_color || '#fee2e2',
+        }}
+      >
+        {badgeConfig.brief_text}
+      </span>
+    ) : null
+
+  const urgentPill = isUrgent ? (
+    <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black shrink-0 bg-amber-400 text-slate-950 shadow-2xs">
+      জরুরি
+    </span>
+  ) : null
+
+  if (reducedMotion) {
+    return (
+      <div
+        ref={boxRef}
+        className="flex h-10 sm:h-11 w-full items-center overflow-hidden px-1"
+      >
+        <div
+          ref={textRef}
+          className="flex min-w-0 items-center gap-2 text-xs sm:text-sm font-extrabold"
+          style={{ color: textColor }}
+        >
+          <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: dotColor }} aria-hidden="true" />
+          {urgentPill}
+          {briefBadge}
+          {linkInfo ? (
+            linkInfo.external ? (
+              <a href={linkInfo.href} target="_blank" rel="noopener noreferrer" className="truncate hover:underline">
+                {item.title}
+              </a>
+            ) : (
+              <Link href={linkInfo.href} className="truncate hover:underline">
+                {item.title}
+              </Link>
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={() => onExpand(item)}
+              className="truncate text-left hover:underline cursor-pointer"
+            >
+              {item.title}
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div
       ref={boxRef}
-      className="relative h-11 sm:h-12 w-full overflow-hidden"
+      className="relative h-10 sm:h-11 w-full overflow-hidden"
       style={{ WebkitMaskImage: MASK, maskImage: MASK }}
     >
-      <style>{`
-        @keyframes ${animKey} {
-          0% { transform: translateX(${cw}px); }
-          100% { transform: translateX(-${tw + 20}px); }
-        }
-        .${animKey} {
-          animation: ${animKey} ${dur}s linear 0.1s both;
-          animation-play-state: ${paused ? 'paused' : 'running'};
-        }
-      `}</style>
-
       <div
+        key={`${item.id}-${cycle}`}
         ref={textRef}
         onAnimationEnd={handleFinish}
-        className={`absolute left-0 top-0 flex h-full items-center whitespace-nowrap text-sm sm:text-base font-extrabold text-[var(--theme-text-title)] ${animKey}`}
+        className="tk-marquee-line absolute left-0 top-0 flex h-full items-center whitespace-nowrap text-sm sm:text-base font-extrabold"
+        style={
+          {
+            color: textColor,
+            '--tk-from': `${cw}px`,
+            '--tk-to': `-${tw + 24}px`,
+            '--tk-dur': `${dur}s`,
+            animationPlayState: paused ? 'paused' : 'running',
+          } as React.CSSProperties
+        }
       >
         <span
-          className="mr-2.5 size-2.5 shrink-0 rounded-full bg-[var(--theme-brand)]"
+          className="mr-2 size-2.5 shrink-0 rounded-full"
+          style={{ backgroundColor: dotColor }}
           aria-hidden="true"
         />
 
-        {item.url ? (
-          external ? (
-            <a
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[var(--theme-brand)] hover:underline transition-colors"
-            >
-              {item.title}
-            </a>
-          ) : (
-            <Link
-              href={item.url}
-              className="hover:text-[var(--theme-brand)] hover:underline transition-colors"
-            >
-              {item.title}
-            </Link>
-          )
-        ) : (
+        {linkInfo ? (
           <div className="flex items-center gap-2">
-            {badgeConfig.show_brief && badgeConfig.brief_text && (
-              <span className="px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-extrabold shrink-0 bg-red-600 text-white border border-red-400/40 shadow-xs">
-                {badgeConfig.brief_text}
-              </span>
+            {urgentPill}
+            {linkInfo.external ? (
+              <a
+                href={linkInfo.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline transition-colors"
+              >
+                {item.title}
+              </a>
+            ) : (
+              <Link href={linkInfo.href} className="hover:underline transition-colors">
+                {item.title}
+              </Link>
             )}
-            <span>{item.title}</span>
           </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onExpand(item)}
+            className="flex items-center gap-2 text-left hover:underline cursor-pointer"
+            title="পুরো ব্রেকিং সংবাদ পড়তে ক্লিক করুন"
+          >
+            {urgentPill}
+            {briefBadge}
+            <span>{item.title}</span>
+          </button>
         )}
       </div>
     </div>
@@ -180,19 +298,29 @@ export function NewsTicker() {
   const [loaded, setLoaded] = useState(false)
   const [index, setIndex] = useState(0)
   const [cycle, setCycle] = useState(0)
-  const [paused, setPaused] = useState(false)
+  const [hoverPaused, setHoverPaused] = useState(false)
+  const [manualPaused, setManualPaused] = useState(false)
   const [soundOn, setSoundOn] = useState(false)
+  const [reducedMotion, setReducedMotion] = useState(false)
+  const [expandedItem, setExpandedItem] = useState<TickerItem | null>(null)
 
   const audio = useRef<AudioContext | null>(null)
+  const lastSoundIdRef = useRef<string>('')
 
-  const list = items.filter((t) => t.is_active !== false)
+  const nowMs = Date.now()
+  const list = items.filter((t) => t.is_active !== false && !isTickerExpired(t, nowMs))
   const total = list.length
   const idx = total ? index % total : 0
+  const cur = total ? list[idx] : null
+  const isPaused = hoverPaused || manualPaused || Boolean(expandedItem)
 
   const ping = useCallback(() => {
     const ctx = audio.current
     if (!ctx) return
     try {
+      if (ctx.state === 'suspended') {
+        void ctx.resume()
+      }
       const o = ctx.createOscillator()
       const g = ctx.createGain()
       const t = ctx.currentTime
@@ -216,18 +344,43 @@ export function NewsTicker() {
         getTickerBadgeConfig(),
       ])
       if (cfg) setBadgeConfig(cfg)
-      if (rows && rows.length > 0) {
-        setItems(rows)
-        setLoaded(true)
-      }
+      if (rows) setItems(rows)
+      setLoaded(true)
     } catch {}
+  }, [])
+
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    if (mq) {
+      setReducedMotion(mq.matches)
+      const onChange = () => setReducedMotion(mq.matches)
+      mq.addEventListener('change', onChange)
+      return () => mq.removeEventListener('change', onChange)
+    }
   }, [])
 
   useEffect(() => {
     loadData()
     const id = setInterval(loadData, POLL)
-    return () => clearInterval(id)
+    return () => {
+      clearInterval(id)
+      try {
+        void audio.current?.close()
+      } catch {}
+    }
   }, [loadData])
+
+  useEffect(() => {
+    if (!soundOn || !cur) {
+      lastSoundIdRef.current = ''
+      return
+    }
+    const sig = `${cur.id}-${cycle}`
+    if (cur.sound_alert && lastSoundIdRef.current !== sig) {
+      lastSoundIdRef.current = sig
+      ping()
+    }
+  }, [soundOn, cur, cycle, ping])
 
   const nextSlide = useCallback(() => {
     if (total <= 0) return
@@ -257,73 +410,171 @@ export function NewsTicker() {
     }
   }
 
-  if (!loaded || total === 0) return null
+  if (!loaded || badgeConfig.ticker_enabled === false || total === 0 || !cur) return null
 
-  const cur = list[idx]
+  const badgeBgStyle = badgeConfig.bg_color2?.trim()
+    ? `linear-gradient(135deg, ${badgeConfig.bg_color || '#c8102e'}, ${badgeConfig.bg_color2.trim()})`
+    : badgeConfig.bg_color || '#c8102e'
+
+  const trackBgStyle =
+    cur.bg_color?.trim() || (cur.level === 'urgent' ? 'rgba(220, 38, 38, 0.12)' : undefined)
 
   return (
     <div className="relative z-20 mx-auto max-w-7xl px-3 sm:px-4 py-2" role="region" aria-label="সর্বশেষ সংবাদ">
-      <div className="flex items-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] backdrop-blur-2xl shadow-md p-1.5">
-        <div className="flex shrink-0 items-center gap-1.5 px-3.5 py-1.5 sm:px-4.5 sm:py-2 text-sm font-black sm:text-base select-none rounded-full shadow-md bg-gradient-to-r from-red-600 via-rose-600 to-pink-600 text-white">
-          <span>{renderTickerBadgeIcon(badgeConfig.icon, 'size-4 sm:size-4.5 shrink-0')}</span>
-          <span>{badgeConfig.badge_text || 'সর্বশেষ'}</span>
+      <div
+        className="flex items-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] backdrop-blur-2xl shadow-md p-1 sm:p-1.5 transition-colors"
+        style={trackBgStyle ? { backgroundColor: trackBgStyle } : undefined}
+      >
+        {/* বাম পাশের ডাইনামিক বেজ (অ্যাডমিন স্টুডিও অনুযায়ী রঙ, আইকন ও অ্যানিমেশন) */}
+        <div
+          className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-1.5 text-xs sm:text-sm font-black select-none rounded-full shadow-md overflow-hidden relative ${tickerBgAnimClass(
+            badgeConfig.bg_animation
+          )}`}
+          style={{
+            background: badgeBgStyle,
+            color: badgeConfig.text_color || '#ffffff',
+          }}
+        >
+          <span className={`inline-flex shrink-0 ${tickerAnimClass(badgeConfig.icon_animation)}`}>
+            {renderTickerBadgeIcon(badgeConfig.icon, 'size-3.5 sm:size-4 shrink-0')}
+          </span>
+          <div className="flex flex-col leading-none">
+            <span className={tickerAnimClass(badgeConfig.text_animation)}>
+              {badgeConfig.badge_text || 'সর্বশেষ'}
+            </span>
+            {badgeConfig.show_subtext && badgeConfig.badge_subtext?.trim() && (
+              <span className="text-[8px] sm:text-[9px] font-bold tracking-wider opacity-90 mt-0.5">
+                {badgeConfig.badge_subtext}
+              </span>
+            )}
+          </div>
         </div>
 
+        {/* স্ক্রলিং শিরোনাম */}
         <div
-          className="min-w-0 flex-1 overflow-hidden px-2"
-          onMouseEnter={() => setPaused(true)}
-          onMouseLeave={() => setPaused(false)}
-          onTouchStart={() => setPaused(true)}
-          onTouchEnd={() => setPaused(false)}
+          className="min-w-0 flex-1 overflow-hidden px-1.5 sm:px-2"
+          onMouseEnter={() => setHoverPaused(true)}
+          onMouseLeave={() => setHoverPaused(false)}
+          onTouchStart={() => setHoverPaused(true)}
+          onTouchEnd={() => setHoverPaused(false)}
         >
           <Slide
             key={`${cur.id}-${cycle}`}
             item={cur}
-            paused={paused}
+            paused={isPaused}
+            reducedMotion={reducedMotion}
             badgeConfig={badgeConfig}
             cycle={cycle}
+            onExpand={(it) => setExpandedItem((prev) => (prev?.id === it.id ? null : it))}
             onEnd={nextSlide}
           />
         </div>
 
-        {total > 1 && (
-          <div className="flex items-center gap-1 px-1.5 text-xs select-none shrink-0 font-bold text-[var(--theme-text-title)]">
+        {/* ডান পাশের কন্ট্রোল (আগের/পরের, পজ/প্লে এবং সাউন্ড) */}
+        <div className="flex items-center gap-1 px-1 text-xs select-none shrink-0 font-bold text-[var(--theme-text-title)]">
+          {total > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={prevSlide}
+                className="flex size-7 sm:size-8 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,var(--theme-bg-solid))] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] cursor-pointer active:scale-95 transition"
+                title="আগের ব্রেকিং"
+                aria-label="Previous"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+
+              <span className="tabular-nums text-[11px] sm:text-xs px-1 font-black text-[var(--theme-brand)]">
+                {bn(idx + 1)}/{bn(total)}
+              </span>
+
+              <button
+                type="button"
+                onClick={nextSlide}
+                className="flex size-7 sm:size-8 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,var(--theme-bg-solid))] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] cursor-pointer active:scale-95 transition"
+                title="পরের ব্রেকিং"
+                aria-label="Next"
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setManualPaused((p) => !p)}
+            aria-pressed={manualPaused}
+            aria-label={manualPaused ? 'চালান' : 'থামান'}
+            title={manualPaused ? 'স্ক্রল চালু করুন' : 'পড়ার জন্য থামান'}
+            className="flex size-7 sm:size-8 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer transition active:scale-95"
+          >
+            {manualPaused ? (
+              <Play className="size-3.5 text-[var(--theme-brand)]" />
+            ) : (
+              <Pause className="size-3.5" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={soundOn}
+            aria-label={soundOn ? 'অ্যালার্ট শব্দ বন্ধ' : 'অ্যালার্ট শব্দ চালু'}
+            title={soundOn ? 'অ্যালার্ট শব্দ বন্ধ করুন' : 'জরুরি শব্দ চালু করুন'}
+            className="flex size-7 sm:size-8 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer transition active:scale-95"
+          >
+            {soundOn ? (
+              <Volume2 className="size-3.5 text-[var(--theme-brand)]" />
+            ) : (
+              <VolumeX className="size-3.5 opacity-60" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* লিংকবিহীন দীর্ঘ ব্রেকিং ট্যাপ করলে পুরো লেখা দেখার কার্ড */}
+      {expandedItem && (
+        <div className="mt-2 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 shadow-xl text-[var(--theme-text-body)] animate-in fade-in">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                <span
+                  className="px-2.5 py-0.5 rounded-full"
+                  style={{
+                    background: badgeBgStyle,
+                    color: badgeConfig.text_color || '#ffffff',
+                  }}
+                >
+                  {badgeConfig.badge_text || 'সর্বশেষ'}
+                </span>
+                {expandedItem.level === 'urgent' && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black">
+                    🚨 রেড অ্যালার্ট
+                  </span>
+                )}
+                <span className="text-[var(--theme-text-muted)]">
+                  {new Date(expandedItem.created_at).toLocaleString('bn-BD', {
+                    timeZone: 'Asia/Dhaka',
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </span>
+              </div>
+              <p className="text-sm sm:text-base font-bold text-[var(--theme-text-title)] leading-relaxed break-words pt-1">
+                {expandedItem.title}
+              </p>
+            </div>
             <button
               type="button"
-              onClick={prevSlide}
-              className="flex size-7.5 sm:size-8.5 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,var(--theme-bg-solid))] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] cursor-pointer active:scale-95 transition"
-              title="আগের ব্রেকিং"
-              aria-label="Previous"
+              onClick={() => setExpandedItem(null)}
+              aria-label="বন্ধ করুন"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:bg-[var(--theme-brand)] hover:text-white cursor-pointer"
             >
-              <ChevronLeft className="size-4.5" />
-            </button>
-
-            <span className="tabular-nums text-xs sm:text-sm px-1.5 font-black text-[var(--theme-brand)]">
-              {bn(idx + 1)}/{bn(total)}
-            </span>
-
-            <button
-              type="button"
-              onClick={nextSlide}
-              className="flex size-7.5 sm:size-8.5 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,var(--theme-bg-solid))] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] cursor-pointer active:scale-95 transition"
-              title="পরের ব্রেকিং"
-              aria-label="Next"
-            >
-              <ChevronRight className="size-4.5" />
+              <X className="size-4" />
             </button>
           </div>
-        )}
-
-        <button
-          type="button"
-          onClick={toggleSound}
-          aria-pressed={soundOn}
-          aria-label={soundOn ? 'অ্যালার্ট বন্ধ' : 'অ্যালার্ট চালু'}
-          className="hidden size-8 sm:flex shrink-0 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] cursor-pointer mr-1 transition active:scale-95"
-        >
-          {soundOn ? <Volume2 className="size-4 text-[var(--theme-brand)]" /> : <VolumeX className="size-4 opacity-50" />}
-        </button>
-      </div>
+        </div>
+      )}
     </div>
   )
 }
