@@ -836,24 +836,24 @@ html:is([data-theme='daylight-light'], :not([data-theme]))
   :is([class*="text-cyan-200"], [class*="text-cyan-300"], [class*="text-cyan-100"]):not(.hero-daylight-dark-surface *):not([class*="bg-gradient-"] *):not([class*="bg-slate-9"] *):not([class*="bg-black"] *) {
   color: #0b6e7d !important;
 }
-
-#video-stories .touch-pan-x,
-#reels-hub .touch-pan-x,
-#stories .touch-pan-x {
-  touch-action: pan-x pan-y !important;
-}
 /* ========================================================
-   লোগো ও শিরোনামে হালকা ঢেউযুক্ত কালার গ্রেডিয়েন্ট শাইন ইফেক্ট
+   লোগো ও শিরোনামে ধীরগতির সোনালী ও সাদা ঢেউযুক্ত শাইন ইফেক্ট
    ======================================================== */
-@keyframes logoWaveShine {
+@keyframes logoWaveDoubleShine {
   0% {
-    background-position: 100% 30%;
+    background-position: 100% 25%;
   }
-  55% {
-    background-position: 0% 70%;
+  38% {
+    background-position: 52% 75%;
+  }
+  50% {
+    background-position: 52% 75%;
+  }
+  88% {
+    background-position: 0% 25%;
   }
   100% {
-    background-position: 0% 70%;
+    background-position: 0% 25%;
   }
 }
 
@@ -867,21 +867,29 @@ html:is([data-theme='daylight-light'], :not([data-theme]))
     background-image: linear-gradient(
       115deg,
       #000000 0%,
-      #000000 35%,
-      #0b6e7d 44%,
-      #06b6d4 50%,
-      #38bdf8 54%,
-      #0b6e7d 60%,
-      #000000 68%,
+      #000000 20%,
+      #475569 24%,
+      #cbd5e1 27%,
+      #ffffff 29.5%,
+      #cbd5e1 32%,
+      #475569 35%,
+      #000000 39%,
+      #000000 63%,
+      #92400e 66%,
+      #d97706 69%,
+      #fde047 71.5%,
+      #d97706 74%,
+      #92400e 77%,
+      #000000 80%,
       #000000 100%
     );
-    background-size: 320% 220%;
-    background-position: 100% 30%;
+    background-size: 560% 220%;
+    background-position: 100% 25%;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
     color: transparent;
-    animation: logoWaveShine 6.5s ease-in-out infinite;
+    animation: logoWaveDoubleShine 18s ease-in-out infinite;
     will-change: background-position;
   }
 
@@ -890,12 +898,20 @@ html:is([data-theme='daylight-light'], :not([data-theme]))
     background-image: linear-gradient(
       115deg,
       #ffffff 0%,
-      #ffffff 35%,
-      var(--theme-brand, #22d3ee) 44%,
-      #a5f3fc 50%,
-      #fde68a 54%,
-      var(--theme-brand, #22d3ee) 60%,
-      #ffffff 68%,
+      #ffffff 20%,
+      #38bdf8 24%,
+      #e0f2fe 27%,
+      #ffffff 29.5%,
+      #e0f2fe 32%,
+      #38bdf8 35%,
+      #ffffff 39%,
+      #ffffff 63%,
+      #d97706 66%,
+      #fbbf24 69%,
+      #fef08a 71.5%,
+      #fbbf24 74%,
+      #d97706 77%,
+      #ffffff 80%,
       #ffffff 100%
     );
   }
@@ -906,32 +922,38 @@ html:is([data-theme='daylight-light'], :not([data-theme]))
 }
 
 .logo-wave-step-3 {
-  animation-delay: 0.65s;
+  animation-delay: 1.4s;
 }
 
 .logo-wave-emblem-shine {
   background-image: linear-gradient(
     115deg,
     transparent 0%,
-    transparent 35%,
-    rgba(11, 110, 125, 0.45) 43%,
-    rgba(56, 189, 248, 0.85) 50%,
-    rgba(255, 255, 255, 0.8) 54%,
-    rgba(6, 182, 212, 0.45) 60%,
-    transparent 68%,
+    transparent 20%,
+    rgba(226, 232, 240, 0.45) 24%,
+    rgba(255, 255, 255, 0.92) 29.5%,
+    rgba(226, 232, 240, 0.45) 35%,
+    transparent 39%,
+    transparent 63%,
+    rgba(217, 119, 6, 0.45) 66%,
+    rgba(251, 191, 36, 0.88) 70%,
+    rgba(254, 249, 195, 0.95) 71.5%,
+    rgba(251, 191, 36, 0.88) 73%,
+    rgba(217, 119, 6, 0.45) 77%,
+    transparent 80%,
     transparent 100%
   );
-  background-size: 320% 220%;
-  background-position: 100% 30%;
+  background-size: 560% 220%;
+  background-position: 100% 25%;
   -webkit-mask-size: contain;
   mask-size: contain;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-position: center;
   mask-position: center;
-  mix-blend-mode: screen;
-  animation: logoWaveShine 6.5s ease-in-out infinite;
-  animation-delay: 0.35s;
+  mix-blend-mode: normal;
+  animation: logoWaveDoubleShine 18s ease-in-out infinite;
+  animation-delay: 0.7s;
   will-change: background-position;
 }
 
