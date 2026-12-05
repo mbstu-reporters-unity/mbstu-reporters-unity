@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: 'MBSTURU',
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
   },
   alternates: {
     canonical: siteUrl,
@@ -52,9 +52,9 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#c8102e',
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
 }
 
 const websiteJsonLd = {
@@ -99,7 +99,7 @@ const organizationJsonLd = {
   },
 }
 
-const themeScript = `(function(){try{var ok=['ocean-glass','sunset-peach','pure-frost','midnight-neon','daylight-light'];var t=localStorage.getItem('mbstu_theme');if(!t||ok.indexOf(t)<0){t='daylight-light';}document.documentElement.setAttribute('data-theme',t);var l=localStorage.getItem('mbstu_lang');if(l==='en'||l==='bn'){document.documentElement.lang=l;}var fs=localStorage.getItem('mbstu_font_scale');if(fs){document.documentElement.style.fontSize=fs;}}catch(e){}})();`
+const themeScript = `(function(){try{var colors={'ocean-glass':'#04256e','sunset-peach':'#36171d','pure-frost':'#e0f2fe','midnight-neon':'#030712','daylight-light':'#ffffff'};var t=localStorage.getItem('mbstu_theme');if(!t||!Object.prototype.hasOwnProperty.call(colors,t)){t='daylight-light';}document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement('meta');m.setAttribute('name','theme-color');document.head.appendChild(m);}m.setAttribute('content',colors[t]);var l=localStorage.getItem('mbstu_lang');if(l==='en'||l==='bn'){document.documentElement.lang=l;}var fs=localStorage.getItem('mbstu_font_scale');if(fs){document.documentElement.style.fontSize=fs;}}catch(e){}})();`
 
 export default function RootLayout({
   children,
