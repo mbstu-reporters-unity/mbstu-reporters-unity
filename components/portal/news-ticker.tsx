@@ -44,9 +44,9 @@ import {
 } from '@/lib/ticker'
 
 const POLL = 120000
-const MASK = 'linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)'
+const MASK = 'linear-gradient(to right, transparent 0, #000 6px, #000 calc(100% - 6px), transparent 100%)'
 
-export function renderTickerBadgeIcon(key?: string, className = 'size-4 shrink-0') {
+export function renderTickerBadgeIcon(key?: string, className = 'size-3.5 shrink-0') {
   switch (key) {
     case 'radio': return <Radio className={className} />
     case 'siren': return <Siren className={className} />
@@ -107,7 +107,7 @@ function Slide({
 
   useLayoutEffect(() => {
     const measure = () => {
-      const cw = boxRef.current?.clientWidth || 320
+      const cw = boxRef.current?.clientWidth || 340
       const tw = textRef.current?.scrollWidth || textRef.current?.offsetWidth || 220
       setDim({ cw, tw })
     }
@@ -134,7 +134,7 @@ function Slide({
     }
   }, [item.title, item.id, badgeConfig.show_brief, badgeConfig.brief_text])
 
-  const cw = dim?.cw || 320
+  const cw = dim?.cw || 340
   const tw = dim?.tw || 220
   const speed = Math.max(20, item.speed || DEFAULT_SPEED)
   const dur = Math.max(4, (cw + tw + 24) / speed)
@@ -196,11 +196,11 @@ function Slide({
     return (
       <div
         ref={boxRef}
-        className="flex h-10 sm:h-11 w-full items-center overflow-hidden px-1"
+        className="flex h-10 sm:h-11 w-full items-center overflow-hidden px-3"
       >
         <div
           ref={textRef}
-          className="flex min-w-0 items-center gap-2 text-xs sm:text-sm font-extrabold"
+          className="flex min-w-0 items-center gap-2 text-sm sm:text-base font-extrabold"
           style={{ color: textColor }}
         >
           <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: dotColor }} aria-hidden="true" />
@@ -417,42 +417,100 @@ export function NewsTicker() {
     : badgeConfig.bg_color || '#c8102e'
 
   const trackBgStyle =
-    cur.bg_color?.trim() || (cur.level === 'urgent' ? 'rgba(220, 38, 38, 0.12)' : undefined)
+    cur.bg_color?.trim() || (cur.level === 'urgent' ? 'rgba(220, 38, 38, 0.10)' : undefined)
 
   return (
-    <div className="relative z-20 mx-auto max-w-7xl px-3 sm:px-4 py-2" role="region" aria-label="সর্বশেষ সংবাদ">
-      <div
-        className="flex items-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] backdrop-blur-2xl shadow-md p-1 sm:p-1.5 transition-colors"
-        style={trackBgStyle ? { backgroundColor: trackBgStyle } : undefined}
-      >
-        {/* বাম পাশের ডাইনামিক বেজ (অ্যাডমিন স্টুডিও অনুযায়ী রঙ, আইকন ও অ্যানিমেশন) */}
-        <div
-          className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-1.5 text-xs sm:text-sm font-black select-none rounded-full shadow-md overflow-hidden relative ${tickerBgAnimClass(
-            badgeConfig.bg_animation
-          )}`}
-          style={{
-            background: badgeBgStyle,
-            color: badgeConfig.text_color || '#ffffff',
-          }}
-        >
-          <span className={`inline-flex shrink-0 ${tickerAnimClass(badgeConfig.icon_animation)}`}>
-            {renderTickerBadgeIcon(badgeConfig.icon, 'size-3.5 sm:size-4 shrink-0')}
-          </span>
-          <div className="flex flex-col leading-none">
-            <span className={tickerAnimClass(badgeConfig.text_animation)}>
+    <div className="relative z-20 mx-auto max-w-7xl px-2 sm:px-4 py-1.5" role="region" aria-label="সর্বশেষ সংবাদ">
+      <div className="overflow-hidden rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] backdrop-blur-2xl shadow-sm">
+        {/* ১. উপরের ছোট ও স্লিম বার: বামে ছোট বেজ + ডানে ছোট কন্ট্রোল বাটন */}
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2.5 py-1">
+          <div
+            className={`flex shrink-0 items-center gap-1 px-2.5 py-0.5 text-[11px] font-black select-none rounded-full border border-[var(--theme-card-border)] shadow-2xs overflow-hidden relative ${tickerBgAnimClass(
+              badgeConfig.bg_animation
+            )}`}
+            style={{
+              background: badgeBgStyle,
+              color: badgeConfig.text_color || '#ffffff',
+            }}
+          >
+            <span className={`inline-flex shrink-0 ${tickerAnimClass(badgeConfig.icon_animation)}`}>
+              {renderTickerBadgeIcon(badgeConfig.icon, 'size-3 shrink-0')}
+            </span>
+            <span className={`leading-tight ${tickerAnimClass(badgeConfig.text_animation)}`}>
               {badgeConfig.badge_text || 'সর্বশেষ'}
             </span>
             {badgeConfig.show_subtext && badgeConfig.badge_subtext?.trim() && (
-              <span className="text-[8px] sm:text-[9px] font-bold tracking-wider opacity-90 mt-0.5">
-                {badgeConfig.badge_subtext}
+              <span className="text-[9px] font-bold opacity-85 ml-0.5">
+                · {badgeConfig.badge_subtext}
               </span>
             )}
           </div>
+
+          <div className="flex items-center gap-1 text-[11px] select-none shrink-0 font-bold text-[var(--theme-text-title)]">
+            {total > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={prevSlide}
+                  className="flex size-6 items-center justify-center rounded-full bg-[var(--theme-card-bg)] hover:bg-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,var(--theme-bg-solid))] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] cursor-pointer active:scale-95 transition"
+                  title="আগের ব্রেকিং"
+                  aria-label="Previous"
+                >
+                  <ChevronLeft className="size-3.5" />
+                </button>
+
+                <span className="tabular-nums text-[11px] px-1 font-black text-[var(--theme-brand)]">
+                  {bn(idx + 1)}/{bn(total)}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={nextSlide}
+                  className="flex size-6 items-center justify-center rounded-full bg-[var(--theme-card-bg)] hover:bg-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,var(--theme-bg-solid))] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] cursor-pointer active:scale-95 transition"
+                  title="পরের ব্রেকিং"
+                  aria-label="Next"
+                >
+                  <ChevronRight className="size-3.5" />
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setManualPaused((p) => !p)}
+              aria-pressed={manualPaused}
+              aria-label={manualPaused ? 'চালান' : 'থামান'}
+              title={manualPaused ? 'স্ক্রল চালু করুন' : 'পড়ার জন্য থামান'}
+              className="flex size-6 items-center justify-center rounded-full bg-[var(--theme-card-bg)] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer transition active:scale-95"
+            >
+              {manualPaused ? (
+                <Play className="size-3 text-[var(--theme-brand)]" />
+              ) : (
+                <Pause className="size-3" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-pressed={soundOn}
+              aria-label={soundOn ? 'অ্যালার্ট শব্দ বন্ধ' : 'অ্যালার্ট শব্দ চালু'}
+              title={soundOn ? 'অ্যালার্ট শব্দ বন্ধ করুন' : 'জরুরি শব্দ চালু করুন'}
+              className="flex size-6 items-center justify-center rounded-full bg-[var(--theme-card-bg)] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer transition active:scale-95"
+            >
+              {soundOn ? (
+                <Volume2 className="size-3 text-[var(--theme-brand)]" />
+              ) : (
+                <VolumeX className="size-3 opacity-60" />
+              )}
+            </button>
+          </div>
         </div>
 
-        {/* স্ক্রলিং শিরোনাম */}
+        {/* ২. নিচে ১০০% ফুল-উইডথ স্ক্রলিং লাইন (পুরো স্ক্রিন জুড়ে ডান থেকে বাম) */}
         <div
-          className="min-w-0 flex-1 overflow-hidden px-1.5 sm:px-2"
+          className="w-full overflow-hidden transition-colors"
+          style={trackBgStyle ? { backgroundColor: trackBgStyle } : undefined}
           onMouseEnter={() => setHoverPaused(true)}
           onMouseLeave={() => setHoverPaused(false)}
           onTouchStart={() => setHoverPaused(true)}
@@ -469,67 +527,6 @@ export function NewsTicker() {
             onEnd={nextSlide}
           />
         </div>
-
-        {/* ডান পাশের কন্ট্রোল (আগের/পরের, পজ/প্লে এবং সাউন্ড) */}
-        <div className="flex items-center gap-1 px-1 text-xs select-none shrink-0 font-bold text-[var(--theme-text-title)]">
-          {total > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={prevSlide}
-                className="flex size-7 sm:size-8 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,var(--theme-bg-solid))] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] cursor-pointer active:scale-95 transition"
-                title="আগের ব্রেকিং"
-                aria-label="Previous"
-              >
-                <ChevronLeft className="size-4" />
-              </button>
-
-              <span className="tabular-nums text-[11px] sm:text-xs px-1 font-black text-[var(--theme-brand)]">
-                {bn(idx + 1)}/{bn(total)}
-              </span>
-
-              <button
-                type="button"
-                onClick={nextSlide}
-                className="flex size-7 sm:size-8 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,var(--theme-bg-solid))] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] cursor-pointer active:scale-95 transition"
-                title="পরের ব্রেকিং"
-                aria-label="Next"
-              >
-                <ChevronRight className="size-4" />
-              </button>
-            </>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setManualPaused((p) => !p)}
-            aria-pressed={manualPaused}
-            aria-label={manualPaused ? 'চালান' : 'থামান'}
-            title={manualPaused ? 'স্ক্রল চালু করুন' : 'পড়ার জন্য থামান'}
-            className="flex size-7 sm:size-8 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer transition active:scale-95"
-          >
-            {manualPaused ? (
-              <Play className="size-3.5 text-[var(--theme-brand)]" />
-            ) : (
-              <Pause className="size-3.5" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleSound}
-            aria-pressed={soundOn}
-            aria-label={soundOn ? 'অ্যালার্ট শব্দ বন্ধ' : 'অ্যালার্ট শব্দ চালু'}
-            title={soundOn ? 'অ্যালার্ট শব্দ বন্ধ করুন' : 'জরুরি শব্দ চালু করুন'}
-            className="flex size-7 sm:size-8 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer transition active:scale-95"
-          >
-            {soundOn ? (
-              <Volume2 className="size-3.5 text-[var(--theme-brand)]" />
-            ) : (
-              <VolumeX className="size-3.5 opacity-60" />
-            )}
-          </button>
-        </div>
       </div>
 
       {/* লিংকবিহীন দীর্ঘ ব্রেকিং ট্যাপ করলে পুরো লেখা দেখার কার্ড */}
@@ -539,7 +536,7 @@ export function NewsTicker() {
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
                 <span
-                  className="px-2.5 py-0.5 rounded-full"
+                  className="px-2.5 py-0.5 rounded-full border border-[var(--theme-card-border)]"
                   style={{
                     background: badgeBgStyle,
                     color: badgeConfig.text_color || '#ffffff',
