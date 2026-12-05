@@ -31,6 +31,52 @@ export type TickerItem = {
 
 export type TickerInput = Omit<TickerItem, "id" | "created_at" | "updated_at">
 
+export interface ItemBadgeInfo {
+  text: string
+  icon?: string
+  bgColor?: string
+  color?: string
+}
+
+const BADGE_TAG_RE = /\[\[BADGE:([^\]]+)\]\]/g
+
+export function parseItemBadge(rawTitle?: string | null): {
+  cleanTitle: string
+  badge: ItemBadgeInfo | null
+} {
+  if (!rawTitle) return { cleanTitle: "", badge: null }
+  const match = rawTitle.match(/\[\[BADGE:([^\]]+)\]\]/)
+  if (!match || !match[1]) {
+    return { cleanTitle: rawTitle.trim(), badge: null }
+  }
+
+  const parts = match[1].split("|").map((s) => s.trim())
+  const text = parts[0] || ""
+  const icon = parts[1] || undefined
+  const bgColor = parts[2] || undefined
+  const color = parts[3] || undefined
+
+  const cleanTitle = rawTitle.replace(BADGE_TAG_RE, "").trim()
+  return {
+    cleanTitle,
+    badge: text ? { text, icon, bgColor, color } : null,
+  }
+}
+
+export function encodeItemBadge(
+  title: string,
+  badge?: ItemBadgeInfo | null
+): string {
+  const cleanTitle = title.replace(BADGE_TAG_RE, "").trim()
+  if (!badge || !badge.text.trim()) return cleanTitle
+  const t = badge.text.trim()
+  const icon = badge.icon?.trim() || ""
+  const bg = badge.bgColor?.trim() || ""
+  const col = badge.color?.trim() || ""
+  const tag = `[[BADGE:${t}|${icon}|${bg}|${col}]]`
+  return `${tag} ${cleanTitle}`
+}
+
 export const TICKER_BADGE_ICONS = [
   { key: "radio", label: "📡 রেডিও / লাইভ সিগন্যাল" },
   { key: "siren", label: "🚨 সাইরেন (ব্রেকিং অ্যালার্ট)" },
@@ -42,7 +88,7 @@ export const TICKER_BADGE_ICONS = [
   { key: "alert-triangle", label: "⚠️ সতর্কতা সংকেত" },
   { key: "sparkles", label: "✨ বিশেষ আপডেট" },
   { key: "star", label: "⭐ শীর্ষ সংবাদ / হাইলাইট" },
-  { key: "award", label: "🏆 বিশেষ অর্জন / সাফল্য" },
+  { key: "award", label: "🏆 বিশেষ অর্জন / সাফল্য / চাকরি" },
   { key: "clock", label: "⏱️ সময়োপযোগী আপডেট" },
   { key: "compass", label: "🧭 অনুসন্ধানী প্রতিবেদন" },
   { key: "check-circle", label: "✅ সত্যতা যাচাইকৃত" },
