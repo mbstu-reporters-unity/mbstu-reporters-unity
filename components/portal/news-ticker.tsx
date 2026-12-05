@@ -36,6 +36,7 @@ import {
   DEFAULT_TICKER_BADGE_CONFIG,
   bn,
   isTickerExpired,
+  parseItemBadge,
   tickerAnimClass,
   tickerBgAnimClass,
   type TickerItem,
@@ -81,6 +82,7 @@ function safeTickerHref(raw?: string | null): { href: string; external: boolean 
 
 function Slide({
   item,
+  cleanTitle,
   paused,
   reducedMotion,
   badgeConfig,
@@ -89,11 +91,12 @@ function Slide({
   onEnd,
 }: {
   item: TickerItem
+  cleanTitle: string
   paused: boolean
   reducedMotion: boolean
   badgeConfig: TickerBadgeConfig
   cycle: number
-  onExpand: (item: TickerItem) => void
+  onExpand: (item: TickerItem, cleanText: string) => void
   onEnd: () => void
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
@@ -131,7 +134,7 @@ function Slide({
       cancelled = true
       ro?.disconnect()
     }
-  }, [item.title, item.id, badgeConfig.show_brief, badgeConfig.brief_text])
+  }, [cleanTitle, item.id, badgeConfig.show_brief, badgeConfig.brief_text])
 
   const cw = dim?.cw || 340
   const tw = dim?.tw || 220
@@ -193,10 +196,7 @@ function Slide({
 
   if (reducedMotion) {
     return (
-      <div
-        ref={boxRef}
-        className="flex h-10 sm:h-11 w-full items-center overflow-hidden px-3"
-      >
+      <div ref={boxRef} className="flex h-10 sm:h-11 w-full items-center overflow-hidden px-3">
         <div
           ref={textRef}
           className="flex min-w-0 items-center gap-2 text-sm sm:text-base font-extrabold"
@@ -208,20 +208,20 @@ function Slide({
           {linkInfo ? (
             linkInfo.external ? (
               <a href={linkInfo.href} target="_blank" rel="noopener noreferrer" className="truncate hover:underline">
-                {item.title}
+                {cleanTitle}
               </a>
             ) : (
               <Link href={linkInfo.href} className="truncate hover:underline">
-                {item.title}
+                {cleanTitle}
               </Link>
             )
           ) : (
             <button
               type="button"
-              onClick={() => onExpand(item)}
+              onClick={() => onExpand(item, cleanTitle)}
               className="truncate text-left hover:underline cursor-pointer"
             >
-              {item.title}
+              {cleanTitle}
             </button>
           )}
         </div>
@@ -266,24 +266,24 @@ function Slide({
                 rel="noopener noreferrer"
                 className="hover:underline transition-colors"
               >
-                {item.title}
+                {cleanTitle}
               </a>
             ) : (
               <Link href={linkInfo.href} className="hover:underline transition-colors">
-                {item.title}
+                {cleanTitle}
               </Link>
             )}
           </div>
         ) : (
           <button
             type="button"
-            onClick={() => onExpand(item)}
+            onClick={() => onExpand(item, cleanTitle)}
             className="flex items-center gap-2 text-left hover:underline cursor-pointer"
             title="পুরো ব্রেকিং সংবাদ পড়তে ক্লিক করুন"
           >
             {urgentPill}
             {briefBadge}
-            <span>{item.title}</span>
+            <span>{cleanTitle}</span>
           </button>
         )}
       </div>
@@ -300,7 +300,7 @@ export function NewsTicker() {
   const [hoverPaused, setHoverPaused] = useState(false)
   const [manualPaused, setManualPaused] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(false)
-  const [expandedItem, setExpandedItem] = useState<TickerItem | null>(null)
+  const [expandedItem, setExpandedItem] = useState<{ item: TickerItem; title: string } | null>(null)
 
   const nowMs = Date.now()
   const list = items.filter((t) => t.is_active !== false && !isTickerExpired(t, nowMs))
@@ -351,9 +351,18 @@ export function NewsTicker() {
 
   if (!loaded || badgeConfig.ticker_enabled === false || total === 0 || !cur) return null
 
-  const badgeBgStyle = badgeConfig.bg_color2?.trim()
-    ? `linear-gradient(135deg, ${badgeConfig.bg_color || '#c8102e'}, ${badgeConfig.bg_color2.trim()})`
-    : badgeConfig.bg_color || '#c8102e'
+  // প্রতিটি সংবাদের নিজস্ব ব্যাজ পার্স করা
+  const { cleanTitle, badge: itemBadge } = parseItemBadge(cur.title)
+
+  const activeBadgeText = itemBadge?.text || badgeConfig.badge_text || 'সর্বশেষ'
+  const activeBadgeIcon = itemBadge?.icon || badgeConfig.icon
+  const activeBadgeBg = itemBadge?.bgColor
+    ? itemBadge.bgColor
+    : badgeConfig.bg_color2?.trim()
+      ? `linear-gradient(135deg, ${badgeConfig.bg_color || '#c8102e'}, ${badgeConfig.bg_color2.trim()})`
+      : badgeConfig.bg_color || '#c8102e'
+
+  const activeBadgeTextColor = itemBadge?.color || badgeConfig.text_color || '#ffffff'
 
   const trackBgStyle =
     cur.bg_color?.trim() || (cur.level === 'urgent' ? 'rgba(220, 38, 38, 0.10)' : undefined)
@@ -361,24 +370,24 @@ export function NewsTicker() {
   return (
     <div className="relative z-20 mx-auto max-w-7xl px-2 sm:px-4 py-1.5" role="region" aria-label="সর্বশেষ সংবাদ">
       <div className="overflow-hidden rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] backdrop-blur-2xl shadow-sm">
-        {/* ১. উপরের ছোট ও স্লিম বার: বামে ছোট বেজ + ডানে ছোট কন্ট্রোল বাটন */}
+        {/* ১. উপরের স্লিম বার: প্রতিটি খবরের নিজস্ব ব্যাজ + কন্ট্রোল বাটন */}
         <div className="flex items-center justify-between gap-2 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2.5 py-1">
           <div
-            className={`flex shrink-0 items-center gap-1 px-2.5 py-0.5 text-[11px] font-black select-none rounded-full border border-[var(--theme-card-border)] shadow-2xs overflow-hidden relative ${tickerBgAnimClass(
+            className={`flex shrink-0 items-center gap-1 px-2.5 py-0.5 text-[11px] font-black select-none rounded-full border border-[var(--theme-card-border)] shadow-2xs overflow-hidden relative transition-colors ${tickerBgAnimClass(
               badgeConfig.bg_animation
             )}`}
             style={{
-              background: badgeBgStyle,
-              color: badgeConfig.text_color || '#ffffff',
+              background: activeBadgeBg,
+              color: activeBadgeTextColor,
             }}
           >
             <span className={`inline-flex shrink-0 ${tickerAnimClass(badgeConfig.icon_animation)}`}>
-              {renderTickerBadgeIcon(badgeConfig.icon, 'size-3 shrink-0')}
+              {renderTickerBadgeIcon(activeBadgeIcon, 'size-3 shrink-0')}
             </span>
             <span className={`leading-tight ${tickerAnimClass(badgeConfig.text_animation)}`}>
-              {badgeConfig.badge_text || 'সর্বশেষ'}
+              {activeBadgeText}
             </span>
-            {badgeConfig.show_subtext && badgeConfig.badge_subtext?.trim() && (
+            {!itemBadge && badgeConfig.show_subtext && badgeConfig.badge_subtext?.trim() && (
               <span className="text-[9px] font-bold opacity-85 ml-0.5">
                 · {badgeConfig.badge_subtext}
               </span>
@@ -431,7 +440,7 @@ export function NewsTicker() {
           </div>
         </div>
 
-        {/* ২. নিচে ১০০% ফুল-উইডথ স্ক্রলিং লাইন (পুরো স্ক্রিন জুড়ে ডান থেকে বাম) */}
+        {/* ২. নিচে ১০০% ফুল-উইডথ স্ক্রলিং লাইন */}
         <div
           className="w-full overflow-hidden transition-colors"
           style={trackBgStyle ? { backgroundColor: trackBgStyle } : undefined}
@@ -443,11 +452,14 @@ export function NewsTicker() {
           <Slide
             key={`${cur.id}-${cycle}`}
             item={cur}
+            cleanTitle={cleanTitle}
             paused={isPaused}
             reducedMotion={reducedMotion}
             badgeConfig={badgeConfig}
             cycle={cycle}
-            onExpand={(it) => setExpandedItem((prev) => (prev?.id === it.id ? null : it))}
+            onExpand={(it, cleanText) =>
+              setExpandedItem((prev) => (prev?.item.id === it.id ? null : { item: it, title: cleanText }))
+            }
             onEnd={nextSlide}
           />
         </div>
@@ -462,19 +474,19 @@ export function NewsTicker() {
                 <span
                   className="px-2.5 py-0.5 rounded-full border border-[var(--theme-card-border)]"
                   style={{
-                    background: badgeBgStyle,
-                    color: badgeConfig.text_color || '#ffffff',
+                    background: activeBadgeBg,
+                    color: activeBadgeTextColor,
                   }}
                 >
-                  {badgeConfig.badge_text || 'সর্বশেষ'}
+                  {activeBadgeText}
                 </span>
-                {expandedItem.level === 'urgent' && (
+                {expandedItem.item.level === 'urgent' && (
                   <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black">
                     🚨 রেড অ্যালার্ট
                   </span>
                 )}
                 <span className="text-[var(--theme-text-muted)]">
-                  {new Date(expandedItem.created_at).toLocaleString('bn-BD', {
+                  {new Date(expandedItem.item.created_at).toLocaleString('bn-BD', {
                     timeZone: 'Asia/Dhaka',
                     dateStyle: 'medium',
                     timeStyle: 'short',
