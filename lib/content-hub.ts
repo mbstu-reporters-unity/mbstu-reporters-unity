@@ -208,7 +208,10 @@ async function readConfigList<T>(key: string, fallback: T[]): Promise<T[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/app_config?select=value&key=eq.${encodeURIComponent(key)}`,
-      { headers: { apikey: SB_KEY }, cache: "no-store" }
+      {
+        headers: { apikey: SB_KEY },
+        ...(typeof window === "undefined" ? { next: { revalidate: 120 } } : { cache: "no-store" }),
+      }
     )
     if (!res.ok) return fallback
     const rows: { value?: string }[] = await res.json()
