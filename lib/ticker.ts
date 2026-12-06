@@ -224,7 +224,10 @@ export async function getLiveTicker(): Promise<TickerItem[] | null> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/ticker_items?select=*&is_active=eq.true&${ORDER}&limit=${MAX_LIVE_TICKER}`,
-      { headers: hdr(), cache: "no-store" }
+      {
+        headers: hdr(),
+        ...(typeof window === "undefined" ? { next: { revalidate: 120 } } : { cache: "no-store" }),
+      }
     )
     if (!res.ok) return null
     const rows: TickerItem[] = await res.json()
