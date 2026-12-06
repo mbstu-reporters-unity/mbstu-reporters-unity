@@ -52,9 +52,8 @@ export type ClubItem = {
 
 export type ClubInput = Omit<ClubItem, "id" | "created_at">
 
-// ⭐ 'continuous' (ভিডিওর মতো নিরবচ্ছিন্ন স্মুথ স্ক্রল) যুক্ত করা হলো ⭐
-export type ClubTransitionDirection = 'right-to-left' | 'left-to-right' | 'bottom-to-top' | 'top-to-bottom'
-export type ClubTransitionEffect = 'slide' | 'fade' | 'zoom' | 'flip' | 'continuous'
+export type ClubTransitionDirection = "right-to-left" | "left-to-right" | "bottom-to-top" | "top-to-bottom"
+export type ClubTransitionEffect = "slide" | "fade" | "zoom" | "flip" | "continuous"
 
 export interface ClubCarouselConfig {
   enabled: boolean
@@ -70,8 +69,8 @@ export interface ClubCarouselConfig {
 
 export const DEFAULT_CLUB_CAROUSEL_CONFIG: ClubCarouselConfig = {
   enabled: true,
-  direction: 'right-to-left',
-  effect: 'continuous', // ডিফল্টভাবে ভিডিওর মতো স্মুথ স্ক্রল
+  direction: "right-to-left",
+  effect: "continuous",
   duration_sec: 4,
   anim_speed_ms: 600,
   pause_on_hover: true,
@@ -115,6 +114,13 @@ function hdr(token?: string, json = false): Record<string, string> {
   return h
 }
 
+function pubCache(sec = 180): RequestInit {
+  if (typeof window === "undefined") {
+    return { next: { revalidate: sec } }
+  }
+  return { cache: "no-store" }
+}
+
 async function ok(res: Response): Promise<Response> {
   if (res.ok) return res
   let msg = `ত্রুটি (${res.status})`
@@ -129,7 +135,7 @@ export async function getCampusClubs(token?: string): Promise<ClubItem[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/campus_clubs?select=*&order=sort_order.asc,created_at.asc`,
-      { headers: hdr(token), cache: "no-store" }
+      { headers: hdr(token), ...(token ? { cache: "no-store" as const } : pubCache(180)) }
     )
     if (!res.ok) return []
     return await res.json()
@@ -142,7 +148,7 @@ export async function getClubById(id: string): Promise<ClubItem | null> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/campus_clubs?select=*&id=eq.${encodeURIComponent(id)}&limit=1`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...pubCache(180) }
     )
     if (!res.ok) return null
     const rows: ClubItem[] = await res.json()
@@ -185,7 +191,7 @@ export async function getClubNewsPosts(clubId: string) {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/posts?select=id,title,created_at,author,image_url,embed_media_url&or=(hidden.is.null,hidden.eq.false)&club_id=eq.${encodeURIComponent(clubId)}&order=created_at.desc&limit=50`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...pubCache(120) }
     )
     if (!res.ok) return []
     return await res.json()
@@ -198,7 +204,7 @@ export async function getClubCarouselConfig(): Promise<ClubCarouselConfig> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/app_config?select=value&key=eq.${CAROUSEL_CONFIG_KEY}`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...pubCache(180) }
     )
     if (!res.ok) return DEFAULT_CLUB_CAROUSEL_CONFIG
     const rows = await res.json()
