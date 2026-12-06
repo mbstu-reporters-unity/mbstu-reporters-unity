@@ -22,12 +22,19 @@ function hdr(token?: string, json = false): Record<string, string> {
   return h
 }
 
+function pubCache(sec = 120): RequestInit {
+  if (typeof window === "undefined") {
+    return { next: { revalidate: sec } }
+  }
+  return { cache: "no-store" }
+}
+
 // হোমপেজের জন্য সক্রিয় রিলস
 export async function getLiveReels(): Promise<ReelItem[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/reels?select=*&is_active=eq.true&order=sort_order.asc,created_at.desc&limit=50`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...pubCache(120) }
     )
     if (!res.ok) return []
     return await res.json()
