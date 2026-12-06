@@ -778,7 +778,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       `${SB_URL}/rest/v1/app_config?select=key,value&key=in.(${keys})`,
       {
         headers: { apikey: SB_KEY },
-        cache: "no-store",
+        ...(typeof window === "undefined" ? { next: { revalidate: 120 } } : { cache: "no-store" }),
       }
     )
     if (!res.ok) return DEFAULT_SITE_SETTINGS
@@ -790,6 +790,11 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       univText?: string
       photoClickMode?: string
     } = {}
+    if (typeof window !== "undefined") {
+    try {
+      localStorage.removeItem("mbstu_site_settings_ts_v1")
+    } catch {}
+  }
 
     if (Array.isArray(rows)) {
       for (const r of rows) {
