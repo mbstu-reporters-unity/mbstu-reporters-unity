@@ -56,7 +56,11 @@ function sanitizeStyleAttr(raw: string): string {
     const val = part.slice(colonIdx + 1).trim()
 
     if (!SAFE_STYLE_PROPS.has(prop) || !val) continue
-    if (/url\s*\(|expression\s*\(|@import|behavior|javascript:|vbscript:|data:|:/i.test(val)) {
+    if (
+      /url\s*\(|expression\s*\(|var\s*\(|@import|behavior|javascript:|vbscript:|data:|:/i.test(
+        val
+      )
+    ) {
       continue
     }
     if (!/^[a-zA-Z0-9\s#%(),.'"-]+$/.test(val)) continue
@@ -93,15 +97,27 @@ function extractSafeAttributes(attrString: string): string {
 }
 
 /**
- * প্যাকেজ-ফ্রি Strict Allowlist HTML Sanitizer (Server ও Client দুই জায়গায়ই নিরাপদ)
+ * Zero-Dependency Strict Allowlist HTML Sanitizer:
+ * ১. বিপজ্জনক ট্যাগ (<script>, <style>, <iframe>, <svg>, <object>, <embed>) ও তাদের ভেতরের কোড সরায়।
+ * ২. HTML কমেন্ট সরায়।
+ * ৩. শুধু অনুমোদিত ট্যাগ ও নিরাপদ class/style রাখে।
+ * ৪. খোলা থাকা বা এলোমেলো ট্যাগ স্বয়ংক্রিয়ভাবে বন্ধ করে পেজের লেআউট সুরক্ষিত রাখে।
  */
 function sanitizeHtml(html: string): string {
   if (!html) return ''
 
-  const cleanedInput = html.replace(/\0/g, '')
-  const tokens: string[] = []
+  let cleanedInput = html
+    .replace(/\0/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(
+      /<(script|style|iframe|object|embed|svg|noscript|form|template)\b[^>]*>[\s\S]*?<\/\1>/gi,
+      ''
+    )
+    .replace(/<(script|style|iframe|object|embed|svg|noscript|form|template)\b[^>]*>[\s\S]*$/gi, '')
 
-  // ১. শুধু অনুমোদিত ট্যাগ ও নিরাপদ class/style টোকেনাইজ করা
+  const tokens: string[] = []
+  const openStack: string[] = []
+
   const tokenized = cleanedInput.replace(
     /<(\/?)([a-zA-Z][a-zA-Z0-9]*)(?:\s+([^<>]*?))?\s*(\/?)>/g,
     (_full, slash: string, rawName: string, attrs = '', selfClose: string) => {
@@ -112,7 +128,14 @@ function sanitizeHtml(html: string): string {
 
       if (slash === '/') {
         if (tag === 'br') return ''
-        const idx = tokens.push(`</${tag}>`) - 1
+        const stackIdx = openStack.lastIndexOf(tag)
+        if (stackIdx === -1) return ''
+        let closeOut = ''
+        while (openStack.length > stackIdx) {
+          const popped = openStack.pop()!
+          closeOut += `</${popped}>`
+        }
+        const idx = tokens.push(closeOut) - 1
         return `\0T${idx}\0`
       }
 
@@ -122,16 +145,25 @@ function sanitizeHtml(html: string): string {
       }
 
       const safeAttrs = extractSafeAttributes(attrs)
-      const built = `<${tag}${safeAttrs}${selfClose === '/' ? ' /' : ''}>`
-      const idx = tokens.push(built) - 1
+      if (selfClose === '/') {
+        const idx = tokens.push(`<${tag}${safeAttrs}></${tag}>`) - 1
+        return `\0T${idx}\0`
+      }
+
+      openStack.push(tag)
+      const idx = tokens.push(`<${tag}${safeAttrs}>`) - 1
       return `\0T${idx}\0`
     }
   )
 
-  // ২. বাকি সব < এবং > (যেমন ভাঙা <scr<script>ipt> বা অবৈধ ট্যাগ) escape করে নিষ্ক্রিয় করা
-  const escaped = tokenized.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  let escaped = tokenized.replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-  // ৩. শুধু নিরাপদ টোকেনগুলো ফিরিয়ে আনা
+  while (openStack.length > 0) {
+    const popped = openStack.pop()!
+    const idx = tokens.push(`</${popped}>`) - 1
+    escaped += `\0T${idx}\0`
+  }
+
   return escaped.replace(/\0T(\d+)\0/g, (_, i) => tokens[Number(i)] ?? '')
 }
 
@@ -142,7 +174,6 @@ function parseSimpleFormatting(text: string): string {
   if (!text) return ''
   let s = text
 
-  // পূর্বের লিগ্যাসি ক্লাসগুলোকে রূপান্তর
   s = s.replace(
     /<span[^>]*class="[^"]*text-gold-gradient[^"]*"[^>]*>([\s\S]*?)<\/span>/gi,
     '<span class="bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 bg-clip-text text-transparent font-bold">$1</span>'
@@ -156,7 +187,6 @@ function parseSimpleFormatting(text: string): string {
     '<span class="bg-gradient-to-r from-red-600 to-rose-400 bg-clip-text text-transparent font-bold">$1</span>'
   )
 
-  // শর্টকোড রূপান্তর
   s = s.replace(
     /\[gold\]([\s\S]*?)\[\/gold\]/gi,
     '<span class="bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 bg-clip-text text-transparent font-bold">$1</span>'
@@ -179,8 +209,14 @@ function parseSimpleFormatting(text: string): string {
     /\[quote\]([\s\S]*?)\[\/quote\]/gi,
     '<blockquote class="border-l-4 border-emerald-600 bg-emerald-50 p-3 rounded-r-xl italic my-2 font-serif text-gray-800">$1</blockquote>'
   )
-  s = s.replace(/\[h1\]([\s\S]*?)\[\/h1\]/gi, '<h1 class="font-serif text-2xl font-bold my-2 text-white">$1</h1>')
-  s = s.replace(/\[h2\]([\s\S]*?)\[\/h2\]/gi, '<h2 class="font-serif text-xl font-bold my-1.5 text-white">$1</h2>')
+  s = s.replace(
+    /\[h1\]([\s\S]*?)\[\/h1\]/gi,
+    '<h1 class="font-serif text-2xl font-bold my-2 text-white">$1</h1>'
+  )
+  s = s.replace(
+    /\[h2\]([\s\S]*?)\[\/h2\]/gi,
+    '<h2 class="font-serif text-xl font-bold my-1.5 text-white">$1</h2>'
+  )
 
   return sanitizeHtml(s)
 }
