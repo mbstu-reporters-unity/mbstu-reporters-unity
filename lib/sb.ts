@@ -1,9 +1,19 @@
 import type { AntiSpamPayload } from "./anti-spam"
 import { hasEnoughHomepageHistory } from "./homepage-feed"
 
-export const SB_URL = "https://pdualebabnvkoaqaqcut.supabase.co"
-export const SB_KEY = "sb_publishable_7SMqtPPUqsWVCPIXDqgPTw_Jrctzkwm"
+export const SB_URL =
+  process.env.NEXT_PUBLIC_SUPABASE_URL || "https://pdualebabnvkoaqaqcut.supabase.co"
+export const SB_KEY =
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  "sb_publishable_7SMqtPPUqsWVCPIXDqgPTw_Jrctzkwm"
 const BUCKET = "post-images"
+
+function publicCacheInit(revalidateSec = 120): RequestInit {
+  if (typeof window === "undefined") {
+    return { next: { revalidate: revalidateSec } }
+  }
+  return { cache: "no-store" }
+}
 
 export type UserType = "student" | "teacher" | "staff" | "reporter"
 
@@ -42,7 +52,10 @@ export type Post = {
   tags?: string[] | null
 }
 
-export type PostInput = Omit<Post, "id" | "created_at" | "updated_at" | "user_id" | "page" | "author_user_type" | "view_count">
+export type PostInput = Omit<
+  Post,
+  "id" | "created_at" | "updated_at" | "user_id" | "page" | "author_user_type" | "view_count"
+>
 
 export type PublicComment = {
   id: string
@@ -97,6 +110,7 @@ export type ModeratorPermissionKey =
   | "teacher_columns"
   | "content_hub"
   | "resource_manager"
+  | "event_manager"
   | "feedback_newsletter"
   | "polls_podcast"
   | "membership_apps"
@@ -118,14 +132,6 @@ export type ModeratorPermissionKey =
   | "hero_banner"
   | "limits"
   | "site_settings"
-  | "resource_manager"
-  | "event_manager"
-  | "feedback_newsletter"
-  | "polls_podcast"
-  | "backup_export"
-  | "newsroom"
-  | "council_archive"
-  | "alumni_opportunities"
 
 export type ModeratorPermissions = Partial<Record<ModeratorPermissionKey, boolean>>
 
@@ -145,6 +151,7 @@ export const ALL_MODERATOR_PERMISSIONS: ModeratorPermissionKey[] = [
   "teacher_columns",
   "content_hub",
   "resource_manager",
+  "event_manager",
   "feedback_newsletter",
   "polls_podcast",
   "membership_apps",
@@ -168,7 +175,9 @@ export const ALL_MODERATOR_PERMISSIONS: ModeratorPermissionKey[] = [
   "site_settings",
 ]
 
-export function resolveModeratorMode(perms?: ModeratorPermissions | null): "all_enabled" | "all_disabled" | "custom" {
+export function resolveModeratorMode(
+  perms?: ModeratorPermissions | null
+): "all_enabled" | "all_disabled" | "custom" {
   if (!perms) return "all_disabled"
   const keys = ALL_MODERATOR_PERMISSIONS
   const allTrue = keys.every((k) => perms[k] === true)
@@ -178,7 +187,10 @@ export function resolveModeratorMode(perms?: ModeratorPermissions | null): "all_
   return "custom"
 }
 
-export function buildModeratorPermissions(mode: "all_enabled" | "all_disabled" | "custom", custom?: ModeratorPermissions): ModeratorPermissions {
+export function buildModeratorPermissions(
+  mode: "all_enabled" | "all_disabled" | "custom",
+  custom?: ModeratorPermissions
+): ModeratorPermissions {
   if (mode === "all_enabled") {
     const out: ModeratorPermissions = {}
     for (const k of ALL_MODERATOR_PERMISSIONS) out[k] = true
@@ -190,7 +202,10 @@ export function buildModeratorPermissions(mode: "all_enabled" | "all_disabled" |
   return custom ? { ...custom } : {}
 }
 
-export async function getModeratorPermissions(token: string, id: string): Promise<ModeratorPermissions | null> {
+export async function getModeratorPermissions(
+  token: string,
+  id: string
+): Promise<ModeratorPermissions | null> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/profiles?select=moderator_permissions&id=eq.${encodeURIComponent(id)}`,
@@ -231,7 +246,7 @@ export async function getGlobalModeratorPanelEnabled(): Promise<boolean> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/app_config?select=value&key=eq.moderator_panel_enabled`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(120) }
     )
     if (!res.ok) return true
     const rows: { value: string }[] = await res.json()
@@ -317,7 +332,7 @@ export async function attachProfileAvatars(posts: Post[]): Promise<Post[]> {
       tasks.push(
         fetch(
           `${SB_URL}/rest/v1/profiles?select=id,full_name,avatar_url,user_type&id=in.(${idList})`,
-          { headers: hdr(), cache: "no-store" }
+          { headers: hdr(), ...publicCacheInit(180) }
         )
           .then((res) => (res.ok ? res.json() : []))
           .then(
@@ -346,7 +361,7 @@ export async function attachProfileAvatars(posts: Post[]): Promise<Post[]> {
       tasks.push(
         fetch(
           `${SB_URL}/rest/v1/profiles?select=id,full_name,avatar_url,user_type&approved=eq.true&full_name=in.(${encodeURIComponent(nameList)})`,
-          { headers: hdr(), cache: "no-store" }
+          { headers: hdr(), ...publicCacheInit(180) }
         )
           .then((res) => (res.ok ? res.json() : []))
           .then(
@@ -375,7 +390,7 @@ export async function attachProfileAvatars(posts: Post[]): Promise<Post[]> {
       tasks.push(
         fetch(
           `${SB_URL}/rest/v1/community_pages?select=id,name,slug,avatar_url,is_verified&is_active=eq.true&id=in.(${listParam})`,
-          { headers: hdr(), cache: "no-store" }
+          { headers: hdr(), ...publicCacheInit(180) }
         )
           .then((res) => (res.ok ? res.json() : []))
           .then((pages: PostPageInfo[]) => {
@@ -762,7 +777,7 @@ export async function getPosts(limit = 50): Promise<Post[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/posts?select=*&order=created_at.desc&limit=${limit}`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(120) }
     )
     if (!res.ok) return []
     const rows: Post[] = await res.json()
@@ -776,7 +791,7 @@ export async function getPost(id: string): Promise<Post | null> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/posts?select=*&id=eq.${encodeURIComponent(id)}`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(60) }
     )
     if (!res.ok) return null
     const rows: Post[] = await res.json()
@@ -872,7 +887,7 @@ export async function getApprovedComments(postId: string): Promise<PublicComment
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/comments?select=id,name,message,created_at,parent_id&post_id=eq.${encodeURIComponent(postId)}&approved=eq.true&order=created_at.asc`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(60) }
     )
     if (!res.ok) return []
     return await res.json()
@@ -888,9 +903,9 @@ export async function addComment(
   parentId: string | null | undefined,
   antiSpam: AntiSpamPayload
 ) {
-  const res = await fetch('/api/comment', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+  const res = await fetch("/api/comment", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       post_id: postId,
       name: name || null,
@@ -902,11 +917,11 @@ export async function addComment(
 
   if (!res.ok) {
     const body: unknown = await res.json().catch(() => null)
-    const message =
-      typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'
+    const msg =
+      typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
         ? body.error
-        : 'মন্তব্য জমা দেওয়া যায়নি'
-    throw new Error(message)
+        : "মন্তব্য জমা দেওয়া যায়নি"
+    throw new Error(msg)
   }
 }
 
@@ -996,7 +1011,7 @@ export async function getLeaders(token?: string): Promise<Leader[]> {
   try {
     const res = await fetch(`${SB_URL}/rest/v1/leaders?select=*&order=sort_order.asc`, {
       headers: hdr(token),
-      cache: "no-store",
+      ...(token ? { cache: "no-store" as const } : publicCacheInit(180)),
     })
     if (!res.ok) return []
     const rows: Leader[] = await res.json()
@@ -1042,7 +1057,7 @@ export async function getVisiblePosts(limit = 50): Promise<Post[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/posts?select=*&or=(hidden.is.null,hidden.eq.false)&order=created_at.desc&limit=${limit}`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(120) }
     )
     if (!res.ok) return []
     const rows: Post[] = await res.json()
@@ -1056,7 +1071,7 @@ export async function getTopPopularPosts(limit = 20): Promise<Post[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/posts?select=*&or=(hidden.is.null,hidden.eq.false)&order=view_count.desc.nullslast,created_at.desc&limit=${limit}`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(180) }
     )
     if (!res.ok) {
       console.error(`Popular post query failed (${res.status})`)
@@ -1085,7 +1100,7 @@ export async function getRelatedPosts(
     try {
       const res = await fetch(
         `${SB_URL}/rest/v1/posts?select=*&or=(hidden.is.null,hidden.eq.false)&id=neq.${encodeURIComponent(postId)}&category=eq.${encodeURIComponent(category)}&order=created_at.desc&limit=${limit}`,
-        { headers: hdr(), cache: "no-store" }
+        { headers: hdr(), ...publicCacheInit(120) }
       )
       if (!res.ok) {
         console.error(`Related post query failed (${res.status})`)
@@ -1103,7 +1118,7 @@ export async function getRelatedPosts(
 }
 
 export async function getHomepagePostHistory(): Promise<Post[]> {
-  const pageSize = 200
+  const pageSize = 100
   const rows: Post[] = []
   const now = Date.now()
   let offset = 0
@@ -1112,7 +1127,7 @@ export async function getHomepagePostHistory(): Promise<Post[]> {
     while (true) {
       const res = await fetch(
         `${SB_URL}/rest/v1/posts?select=*&or=(hidden.is.null,hidden.eq.false)&order=created_at.desc&limit=${pageSize}&offset=${offset}`,
-        { headers: hdr(), cache: "no-store" }
+        { headers: hdr(), ...publicCacheInit(120) }
       )
       if (!res.ok) {
         console.error(`Homepage post history query failed (${res.status})`)
@@ -1177,7 +1192,7 @@ export async function getCategoryNames(): Promise<string[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/categories?select=name&order=sort_order.asc,created_at.asc`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(180) }
     )
     if (!res.ok) return []
     const rows: { name: string }[] = await res.json()
@@ -1255,7 +1270,7 @@ export async function getHomeLimit(): Promise<number> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/app_config?select=value&key=eq.home_news_limit`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(180) }
     )
     if (!res.ok) return 12
     const rows: { value: string }[] = await res.json()
@@ -1290,7 +1305,7 @@ export async function getLimits(): Promise<Record<string, number>> {
   try {
     const res = await fetch(`${SB_URL}/rest/v1/app_config?select=key,value`, {
       headers: hdr(),
-      cache: "no-store",
+      ...publicCacheInit(180),
     })
     if (!res.ok) return {}
     const rows: { key: string; value: string }[] = await res.json()
@@ -1341,7 +1356,7 @@ export async function getStudentItems(includeHidden = false): Promise<StudentIte
     const f = includeHidden ? "" : "&or=(hidden.is.null,hidden.eq.false)"
     const res = await fetch(
       `${SB_URL}/rest/v1/student_items?select=*${f}&order=featured.desc,sort_order.asc,created_at.desc`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...(includeHidden ? { cache: "no-store" as const } : publicCacheInit(120)) }
     )
     if (!res.ok) return []
     return await res.json()
@@ -1398,7 +1413,7 @@ export async function getImages(type: ParentType, id: string): Promise<ImageRow[
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/post_images?select=*&parent_type=eq.${type}&parent_id=eq.${encodeURIComponent(id)}&order=sort_order.asc,created_at.asc`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(120) }
     )
     if (!res.ok) return []
     return await res.json()
@@ -1417,7 +1432,7 @@ export async function getImagesForMany(
     const list = ids.map((i) => encodeURIComponent(i)).join(",")
     const res = await fetch(
       `${SB_URL}/rest/v1/post_images?select=*&parent_type=eq.${type}&parent_id=in.(${list})&order=sort_order.asc,created_at.asc`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(120) }
     )
     if (!res.ok) return out
     const rows: ImageRow[] = await res.json()
@@ -1574,7 +1589,7 @@ export async function getLayout(type: ParentType, id: string): Promise<string> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/image_layouts?select=layout&parent_type=eq.${type}&parent_id=eq.${encodeURIComponent(id)}`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(120) }
     )
     if (!res.ok) return "grid"
     const rows: { layout: string }[] = await res.json()
@@ -1594,7 +1609,7 @@ export async function getLayoutsForMany(
     const list = ids.map((i) => encodeURIComponent(i)).join(",")
     const res = await fetch(
       `${SB_URL}/rest/v1/image_layouts?select=parent_id,layout&parent_type=eq.${type}&parent_id=in.(${list})`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(120) }
     )
     if (!res.ok) return out
     const rows: { parent_id: string; layout: string }[] = await res.json()
@@ -1658,7 +1673,7 @@ export async function getSectionText(key: string, defaultVal: string): Promise<s
       `${SB_URL}/rest/v1/app_config?select=value&key=eq.${encodeURIComponent(key)}`,
       {
         headers: { apikey: SB_KEY },
-        cache: "no-store",
+        ...publicCacheInit(180),
       }
     )
     if (!res.ok) return defaultVal
@@ -1692,7 +1707,7 @@ export async function getStudentCategories(): Promise<string[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/student_corner_categories?select=name&order=id.asc`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...publicCacheInit(180) }
     )
     if (!res.ok) return DEFAULT_STUDENT_KINDS
     const rows: { name: string }[] = await res.json()
