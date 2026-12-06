@@ -1,4 +1,3 @@
-import { connection } from "next/server"
 import { TopBar } from "@/components/portal/top-bar"
 import { SiteHeader } from "@/components/portal/site-header"
 import { NewsTicker } from "@/components/portal/news-ticker"
@@ -16,10 +15,9 @@ import { getLiveReels } from "@/lib/reels"
 import { getSiteSettings } from "@/lib/site-settings"
 import { getLimits, getTopPopularPosts, getVisiblePosts } from "@/lib/sb"
 
-export const revalidate = 60
+export const revalidate = 120
 
 export default async function Page() {
-  await connection()
   const [
     settings,
     postRows,
