@@ -72,6 +72,13 @@ function hdr(token?: string, json = false): Record<string, string> {
   return h
 }
 
+function pubCache(sec = 180): RequestInit {
+  if (typeof window === "undefined") {
+    return { next: { revalidate: sec } }
+  }
+  return { cache: "no-store" }
+}
+
 async function ok(res: Response): Promise<Response> {
   if (res.ok) return res
   let msg = `ত্রুটি (${res.status})`
@@ -87,7 +94,7 @@ export async function getFaculties(): Promise<Faculty[]> {
   try {
     const res = await fetch(`${SB_URL}/rest/v1/faculties?select=*&order=sort_order.asc,created_at.asc`, {
       headers: hdr(),
-      cache: "no-store",
+      ...pubCache(180),
     })
     if (!res.ok) return []
     return await res.json()
@@ -131,7 +138,7 @@ export async function getDepartments(facultyId?: string): Promise<Department[]> 
     const query = facultyId ? `&faculty_id=eq.${encodeURIComponent(facultyId)}` : ""
     const res = await fetch(`${SB_URL}/rest/v1/departments?select=*${query}&order=sort_order.asc,created_at.asc`, {
       headers: hdr(),
-      cache: "no-store",
+      ...pubCache(180),
     })
     if (!res.ok) return []
     return await res.json()
@@ -144,7 +151,7 @@ export async function getDepartmentById(id: string): Promise<Department | null> 
   try {
     const res = await fetch(`${SB_URL}/rest/v1/departments?select=*&id=eq.${encodeURIComponent(id)}`, {
       headers: hdr(),
-      cache: "no-store",
+      ...pubCache(180),
     })
     if (!res.ok) return null
     const rows: Department[] = await res.json()
@@ -188,7 +195,7 @@ export async function getTeachers(deptId: string): Promise<Teacher[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/department_teachers?select=*&department_id=eq.${encodeURIComponent(deptId)}&order=is_chairman.desc.nullslast,sort_order.asc,created_at.asc`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...pubCache(180) }
     )
     if (!res.ok) return []
     return await res.json()
@@ -231,7 +238,7 @@ export async function getDeptNotices(deptId: string): Promise<DeptNotice[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/board_notices?select=*&department_id=eq.${encodeURIComponent(deptId)}&order=created_at.desc`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...pubCache(120) }
     )
     if (!res.ok) return []
     return await res.json()
@@ -277,7 +284,7 @@ export async function getDeptEvents(deptId: string): Promise<DeptEvent[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/department_events?select=*&department_id=eq.${encodeURIComponent(deptId)}&order=created_at.desc`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...pubCache(180) }
     )
     if (!res.ok) return []
     return await res.json()
