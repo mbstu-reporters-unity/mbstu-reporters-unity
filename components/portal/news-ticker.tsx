@@ -43,7 +43,9 @@ import {
   type TickerBadgeConfig,
 } from '@/lib/ticker'
 
-const POLL = 120000
+const POLL = 600000 // ১০ মিনিট
+const TICKER_CACHE_KEY = 'mbstu_ticker_cache_v1'
+const TICKER_CACHE_TTL = 120000 // ২ মিনিট
 const MASK = 'linear-gradient(to right, transparent 0, #000 6px, #000 calc(100% - 6px), transparent 100%)'
 
 export function renderTickerBadgeIcon(key?: string, className = 'size-3.5 shrink-0') {
@@ -309,8 +311,25 @@ export function NewsTicker() {
   const cur = total ? list[idx] : null
   const isPaused = hoverPaused || manualPaused || Boolean(expandedItem)
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (force = false) => {
     try {
+      if (!force && typeof window !== 'undefined') {
+        const raw = sessionStorage.getItem(TICKER_CACHE_KEY)
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            ts: number
+            rows: TickerItem[]
+            cfg: TickerBadgeConfig
+          }
+          if (parsed?.ts && Date.now() - parsed.ts < TICKER_CACHE_TTL) {
+            if (parsed.cfg) setBadgeConfig(parsed.cfg)
+            if (Array.isArray(parsed.rows)) setItems(parsed.rows)
+            setLoaded(true)
+            return
+          }
+        }
+      }
+
       const [rows, cfg] = await Promise.all([
         getLiveTicker(),
         getTickerBadgeConfig(),
@@ -318,6 +337,15 @@ export function NewsTicker() {
       if (cfg) setBadgeConfig(cfg)
       if (rows) setItems(rows)
       setLoaded(true)
+
+      if (typeof window !== 'undefined' && rows) {
+        try {
+          sessionStorage.setItem(
+            TICKER_CACHE_KEY,
+            JSON.stringify({ ts: Date.now(), rows, cfg })
+          )
+        } catch {}
+      }
     } catch {}
   }, [])
 
@@ -332,8 +360,12 @@ export function NewsTicker() {
   }, [])
 
   useEffect(() => {
-    loadData()
-    const id = setInterval(loadData, POLL)
+    loadData(false)
+    const id = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        loadData(true)
+      }
+    }, POLL)
     return () => clearInterval(id)
   }, [loadData])
 
@@ -351,7 +383,6 @@ export function NewsTicker() {
 
   if (!loaded || badgeConfig.ticker_enabled === false || total === 0 || !cur) return null
 
-  // প্রতিটি সংবাদের নিজস্ব ব্যাজ পার্স করা
   const { cleanTitle, badge: itemBadge } = parseItemBadge(cur.title)
 
   const activeBadgeText = itemBadge?.text || badgeConfig.badge_text || 'সর্বশেষ'
@@ -370,7 +401,6 @@ export function NewsTicker() {
   return (
     <div className="relative z-20 mx-auto max-w-7xl px-2 sm:px-4 py-1.5" role="region" aria-label="সর্বশেষ সংবাদ">
       <div className="overflow-hidden rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] backdrop-blur-2xl shadow-sm">
-        {/* ১. উপরের স্লিম বার: প্রতিটি খবরের নিজস্ব ব্যাজ + কন্ট্রোল বাটন */}
         <div className="flex items-center justify-between gap-2 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2.5 py-1">
           <div
             className={`flex shrink-0 items-center gap-1 px-2.5 py-0.5 text-[11px] font-black select-none rounded-full border border-[var(--theme-card-border)] shadow-2xs overflow-hidden relative transition-colors ${tickerBgAnimClass(
@@ -440,7 +470,6 @@ export function NewsTicker() {
           </div>
         </div>
 
-        {/* ২. নিচে ১০০% ফুল-উইডথ স্ক্রলিং লাইন */}
         <div
           className="w-full overflow-hidden transition-colors"
           style={trackBgStyle ? { backgroundColor: trackBgStyle } : undefined}
@@ -465,7 +494,6 @@ export function NewsTicker() {
         </div>
       </div>
 
-      {/* লিংকবিহীন দীর্ঘ ব্রেকিং ট্যাপ করলে পুরো লেখা দেখার কার্ড */}
       {expandedItem && (
         <div className="mt-2 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 shadow-xl text-[var(--theme-text-body)] animate-in fade-in">
           <div className="flex items-start justify-between gap-3">
