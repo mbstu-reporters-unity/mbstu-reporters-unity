@@ -32,8 +32,21 @@ export type Notice = {
 
 export type NoticeInput = Pick<
   Notice,
-  | "branch" | "department_id" | "title" | "heading" | "body" | "ref_number" | "link_url"
-  | "embed_media_url" | "file_url" | "file_name" | "file_type" | "image_urls" | "show_name" | "is_pinned" | "expires_at"
+  | "branch"
+  | "department_id"
+  | "title"
+  | "heading"
+  | "body"
+  | "ref_number"
+  | "link_url"
+  | "embed_media_url"
+  | "file_url"
+  | "file_name"
+  | "file_type"
+  | "image_urls"
+  | "show_name"
+  | "is_pinned"
+  | "expires_at"
 >
 
 export type NoticeOwner = {
@@ -57,6 +70,17 @@ function hdr(token?: string, json = false): Record<string, string> {
   return h
 }
 
+function pubCache(sec = 120): RequestInit {
+  if (typeof window === "undefined") {
+    return { next: { revalidate: sec } }
+  }
+  return { cache: "no-store" }
+}
+
+function currentHourIso(): string {
+  return new Date(Math.floor(Date.now() / 3600000) * 3600000).toISOString()
+}
+
 async function ok(res: Response): Promise<Response> {
   if (res.ok) return res
   let msg = `ত্রুটি (${res.status})`
@@ -72,12 +96,18 @@ export async function getNotices(token?: string, includeExpired = false): Promis
   try {
     let url = `${SB_URL}/rest/v1/board_notices?select=*&order=is_pinned.desc,created_at.desc&limit=300`
     if (!includeExpired) {
-      const now = encodeURIComponent(new Date().toISOString())
-      url += `&or=(expires_at.is.null,expires_at.gt.${now})`
+      const hourFloor = encodeURIComponent(currentHourIso())
+      url += `&or=(expires_at.is.null,expires_at.gt.${hourFloor})`
     }
-    const res = await fetch(url, { headers: hdr(token), cache: "no-store" })
+    const res = await fetch(url, {
+      headers: hdr(token),
+      ...(token || includeExpired ? { cache: "no-store" as const } : pubCache(120)),
+    })
     if (!res.ok) return []
-    return await res.json()
+    const rows: Notice[] = await res.json()
+    if (includeExpired) return rows
+    const nowMs = Date.now()
+    return rows.filter((n) => !n.expires_at || Date.parse(n.expires_at) > nowMs)
   } catch {
     return []
   }
@@ -86,13 +116,13 @@ export async function getNotices(token?: string, includeExpired = false): Promis
 export async function getHomepageNotices(): Promise<Notice[]> {
   const pageSize = 200
   const rows: Notice[] = []
-  const now = new Date().toISOString()
+  const hourFloor = encodeURIComponent(currentHourIso())
   let offset = 0
 
   try {
     while (true) {
-      const url = `${SB_URL}/rest/v1/board_notices?select=*&or=(expires_at.is.null,expires_at.gt.${encodeURIComponent(now)})&order=created_at.desc&limit=${pageSize}&offset=${offset}`
-      const res = await fetch(url, { headers: hdr(), cache: "no-store" })
+      const url = `${SB_URL}/rest/v1/board_notices?select=*&or=(expires_at.is.null,expires_at.gt.${hourFloor})&order=created_at.desc&limit=${pageSize}&offset=${offset}`
+      const res = await fetch(url, { headers: hdr(), ...pubCache(120) })
       if (!res.ok) {
         console.error(`Homepage notice history query failed (${res.status})`)
         break
@@ -104,7 +134,8 @@ export async function getHomepageNotices(): Promise<Notice[]> {
       offset += page.length
     }
 
-    return rows
+    const nowMs = Date.now()
+    return rows.filter((n) => !n.expires_at || Date.parse(n.expires_at) > nowMs)
   } catch (error) {
     console.error("Homepage notice history query failed", error)
     return rows
