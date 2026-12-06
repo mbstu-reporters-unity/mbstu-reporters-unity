@@ -283,7 +283,10 @@ export async function getTickerBadgeConfig(): Promise<TickerBadgeConfig> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/app_config?select=value&key=eq.${BADGE_CONFIG_KEY}`,
-      { headers: hdr(), cache: "no-store" }
+      {
+        headers: hdr(),
+        ...(typeof window === "undefined" ? { next: { revalidate: 120 } } : { cache: "no-store" }),
+      }
     )
     if (!res.ok) return DEFAULT_TICKER_BADGE_CONFIG
     const rows = await res.json()
