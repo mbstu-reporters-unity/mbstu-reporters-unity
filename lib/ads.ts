@@ -25,6 +25,13 @@ export interface AdBannerItem {
   created_at: string
 }
 
+function pubCache(sec = 120): RequestInit {
+  if (typeof window === "undefined") {
+    return { next: { revalidate: sec } }
+  }
+  return { cache: "no-store" }
+}
+
 function isAdBannerItem(item: unknown): item is AdBannerItem {
   if (!item || typeof item !== "object") return false
   const ad = item as Partial<AdBannerItem>
@@ -43,7 +50,7 @@ export async function getAdBanners(): Promise<AdBannerItem[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/app_config?select=value&key=eq.${AD_BANNERS_CONFIG_KEY}`,
-      { headers: { apikey: SB_KEY }, cache: "no-store" }
+      { headers: { apikey: SB_KEY }, ...pubCache(120) }
     )
     if (!res.ok) {
       console.error(`Ad banner query failed (${res.status})`)
