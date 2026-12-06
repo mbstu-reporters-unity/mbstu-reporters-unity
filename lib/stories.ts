@@ -6,7 +6,7 @@ export interface StoryItem {
   author_name: string
   author_avatar: string | null
   media_url: string
-  media_type: 'image' | 'video'
+  media_type: "image" | "video"
   caption?: string | null
   link_url?: string | null
   post_id?: string | null
@@ -25,25 +25,30 @@ function hdr(token?: string, json = false): Record<string, string> {
   return h
 }
 
+function pubCache(sec = 120): RequestInit {
+  if (typeof window === "undefined") {
+    return { next: { revalidate: sec } }
+  }
+  return { cache: "no-store" }
+}
+
 // হোমপেজের সক্রিয় স্টোরি ও হাইলাইটস (২৪ ঘণ্টার বৈধ স্টোরি বা আজীবন হাইলাইট)
 export async function getActiveStories(): Promise<StoryItem[]> {
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/stories?select=*&is_active=eq.true&order=created_at.desc&limit=60`,
-      { headers: hdr(), cache: "no-store" }
+      { headers: hdr(), ...pubCache(120) }
     )
     if (!res.ok) return []
     const rows: StoryItem[] = await res.json()
     if (!Array.isArray(rows)) return []
 
     const now = Date.now()
-    // ফিল্টার: হয় এটি হাইলাইট, অথবা এটি তৈরি হওয়ার ২৪ ঘণ্টার মধ্যে আছে
     return rows.filter((s) => {
       if (s.is_highlight) return true
       if (s.expires_at) {
         return new Date(s.expires_at).getTime() > now
       }
-      // যদি expires_at ফাঁকা থাকে, তবে তৈরি হওয়ার ২৪ ঘণ্টার মধ্যে থাকলে দেখাবে
       const createdTime = new Date(s.created_at).getTime()
       return now - createdTime < 24 * 60 * 60 * 1000
     })
