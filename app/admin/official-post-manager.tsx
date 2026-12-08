@@ -16,12 +16,21 @@ import {
   Eye,
   Lock,
   Palette,
+  LayoutGrid,
+  Type,
+  Plus,
+  RotateCcw,
+  Save,
 } from "lucide-react"
 import { uploadImage } from "@/lib/sb"
 import { getSiteSettings, DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-settings"
 import {
   OFFICIAL_POST_PRESETS,
   OFFICIAL_DESIGNS,
+  OFFICIAL_LAYOUTS,
+  OFFICIAL_FONTS,
+  getOfficialPresets,
+  saveOfficialPresets,
   getOfficialPreset,
   todayBanglaDate,
   generateDefaultRefNumber,
@@ -33,6 +42,8 @@ import {
   type OfficialPostItem,
   type OfficialPostType,
   type OfficialDesignId,
+  type OfficialLayoutId,
+  type OfficialPreset,
   type SignatoryMode,
 } from "@/lib/official-posts"
 import {
@@ -58,6 +69,7 @@ export default function OfficialPostManager({
   onChanged?: () => Promise<void> | void
 }) {
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS)
+  const [presets, setPresets] = useState<OfficialPreset[]>(OFFICIAL_POST_PRESETS)
   const [list, setList] = useState<OfficialPostItem[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -69,7 +81,13 @@ export default function OfficialPostManager({
   // ফর্ম ফিল্ডসমূহ (ডিফল্ট প্রিসেট দিয়ে শুরু)
   const initPreset = OFFICIAL_POST_PRESETS[0]
   const [postType, setPostType] = useState<OfficialPostType>(initPreset.type)
+  const [layoutId, setLayoutId] = useState<OfficialLayoutId>(
+    initPreset.defaultLayout || "band_pad"
+  )
   const [designId, setDesignId] = useState<OfficialDesignId>(initPreset.defaultDesign)
+  const [fontFamily, setFontFamily] = useState<string>(
+    initPreset.defaultFont || OFFICIAL_FONTS[0].cssFont
+  )
   const [title, setTitle] = useState(initPreset.defaultTitle)
   const [subtitle, setSubtitle] = useState(initPreset.defaultSubtitle)
   const [refNumber, setRefNumber] = useState(generateDefaultRefNumber())
@@ -78,10 +96,11 @@ export default function OfficialPostManager({
   const [recipientName, setRecipientName] = useState("")
   const [recipientDesignation, setRecipientDesignation] = useState("")
 
-  // ছবি (ফাইল অথবা সরাসরি লিংক)
+  // ছবি ও ছবির ক্যাপশন
   const [photoMode, setPhotoMode] = useState<"file" | "url">("file")
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoUrl, setPhotoUrl] = useState("")
+  const [photoCaption, setPhotoCaption] = useState("")
 
   // স্বাক্ষর ও ব্র্যান্ডিং অপশন
   const [signatoryMode, setSignatoryMode] = useState<SignatoryMode>("both")
@@ -92,6 +111,21 @@ export default function OfficialPostManager({
   const [showSeal, setShowSeal] = useState(true)
   const [showAddress, setShowAddress] = useState(true)
   const [isPinned, setIsPinned] = useState(false)
+
+  // ধরণ ও রেডিমেড টেমপ্লেট এডিটর / নতুন যোগ করার স্টেট
+  const [presetModalMode, setPresetModalMode] = useState<null | "add" | "edit">(null)
+  const [pTypeKey, setPTypeKey] = useState("")
+  const [pLabelBn, setPLabelBn] = useState("")
+  const [pLabelEn, setPLabelEn] = useState("")
+  const [pBadgeText, setPBadgeText] = useState("")
+  const [pDefaultDesign, setPDefaultDesign] = useState<OfficialDesignId>("classic_pad")
+  const [pDefaultLayout, setPDefaultLayout] = useState<OfficialLayoutId>("band_pad")
+  const [pDefaultFont, setPDefaultFont] = useState<string>(OFFICIAL_FONTS[0].cssFont)
+  const [pDefaultTitle, setPDefaultTitle] = useState("")
+  const [pDefaultSubtitle, setPDefaultSubtitle] = useState("")
+  const [pDefaultBody, setPDefaultBody] = useState("")
+  const [pShowRecipient, setPShowRecipient] = useState(false)
+  const [pRecipientPlaceholder, setPRecipientPlaceholder] = useState("")
 
   const photoFilePreview = useMemo(
     () => (photoFile ? URL.createObjectURL(photoFile) : null),
@@ -106,12 +140,14 @@ export default function OfficialPostManager({
 
   async function loadAll() {
     setLoading(true)
-    const [cfg, items] = await Promise.all([
+    const [cfg, items, presetRows] = await Promise.all([
       getSiteSettings(),
       getOfficialPosts(true, token),
+      getOfficialPresets(),
     ])
     setSettings(cfg)
     setList(items)
+    setPresets(presetRows)
     setLoading(false)
   }
 
@@ -120,10 +156,12 @@ export default function OfficialPostManager({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
-  function applyPreset(nextType: OfficialPostType) {
-    const p = getOfficialPreset(nextType)
+  function applyPreset(nextType: OfficialPostType, customList?: OfficialPreset[]) {
+    const p = getOfficialPreset(nextType, customList || presets)
     setPostType(p.type)
     setDesignId(p.defaultDesign)
+    setLayoutId(p.defaultLayout || "band_pad")
+    setFontFamily(p.defaultFont || OFFICIAL_FONTS[0].cssFont)
     setTitle(p.defaultTitle)
     setSubtitle(p.defaultSubtitle)
     setBody(p.defaultBody)
@@ -133,13 +171,14 @@ export default function OfficialPostManager({
 
   function resetToNew() {
     setEditItem(null)
-    applyPreset("press_release")
+    applyPreset(presets[0]?.type || "press_release", presets)
     setRefNumber(generateDefaultRefNumber())
     setIssueDate(todayBanglaDate())
     setRecipientName("")
     setRecipientDesignation("")
     setPhotoFile(null)
     setPhotoUrl("")
+    setPhotoCaption("")
     setSignatoryMode("both")
     setCustomSigName("")
     setCustomSigTitle("")
@@ -154,7 +193,9 @@ export default function OfficialPostManager({
     if (!isAdmin) return
     setEditItem(item)
     setPostType(item.post_type)
+    setLayoutId(item.layout_id || "band_pad")
     setDesignId(item.design_id)
+    setFontFamily(item.font_family || OFFICIAL_FONTS[0].cssFont)
     setTitle(item.title)
     setSubtitle(item.subtitle || "")
     setRefNumber(item.ref_number || "")
@@ -164,6 +205,7 @@ export default function OfficialPostManager({
     setRecipientDesignation(item.recipient_designation || "")
     setPhotoFile(null)
     setPhotoUrl(item.photo_url || "")
+    setPhotoCaption(item.photo_caption || "")
     setPhotoMode(item.photo_url ? "url" : "file")
     setSignatoryMode(item.signatory_mode || "both")
     setCustomSigName(item.custom_signatory_name || "")
@@ -176,9 +218,133 @@ export default function OfficialPostManager({
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
+  /* ==================== ধরণ ও রেডিমেড টেমপ্লেট যোগ / এডিট ==================== */
+  function openAddPreset() {
+    setPresetModalMode("add")
+    setPTypeKey(`custom_${Date.now()}`)
+    setPLabelBn("")
+    setPLabelEn("")
+    setPBadgeText("")
+    setPDefaultDesign(designId)
+    setPDefaultLayout(layoutId)
+    setPDefaultFont(fontFamily)
+    setPDefaultTitle("")
+    setPDefaultSubtitle("")
+    setPDefaultBody("")
+    setPShowRecipient(false)
+    setPRecipientPlaceholder("")
+  }
+
+  function openEditPreset() {
+    const cur = getOfficialPreset(postType, presets)
+    setPresetModalMode("edit")
+    setPTypeKey(cur.type)
+    setPLabelBn(cur.labelBn)
+    setPLabelEn(cur.labelEn)
+    setPBadgeText(cur.badgeText)
+    setPDefaultDesign(cur.defaultDesign)
+    setPDefaultLayout(cur.defaultLayout || "band_pad")
+    setPDefaultFont(cur.defaultFont || OFFICIAL_FONTS[0].cssFont)
+    setPDefaultTitle(cur.defaultTitle)
+    setPDefaultSubtitle(cur.defaultSubtitle)
+    setPDefaultBody(cur.defaultBody)
+    setPShowRecipient(cur.showRecipientFields)
+    setPRecipientPlaceholder(cur.recipientPlaceholder)
+  }
+
+  async function handleSavePreset() {
+    if (!pLabelBn.trim() || !pBadgeText.trim()) {
+      setMsg("❌ ধরনের বাংলা নাম এবং কার্ডের ব্যাজ টেক্সট লিখুন")
+      return
+    }
+    setBusy(true)
+    setMsg("")
+    try {
+      const nextPreset: OfficialPreset = {
+        type: pTypeKey || `custom_${Date.now()}`,
+        labelBn: pLabelBn.trim(),
+        labelEn: pLabelEn.trim() || pLabelBn.trim(),
+        badgeText: pBadgeText.trim(),
+        defaultDesign: pDefaultDesign,
+        defaultLayout: pDefaultLayout,
+        defaultFont: pDefaultFont,
+        defaultTitle: pDefaultTitle.trim() || pLabelBn.trim(),
+        defaultSubtitle: pDefaultSubtitle.trim(),
+        defaultBody: pDefaultBody.trim(),
+        showRecipientFields: pShowRecipient,
+        recipientPlaceholder: pRecipientPlaceholder.trim() || "প্রাপক / সম্মানিত ব্যক্তির নাম",
+        isCustom:
+          presetModalMode === "add"
+            ? true
+            : Boolean(presets.find((x) => x.type === pTypeKey)?.isCustom),
+      }
+
+      const nextList =
+        presetModalMode === "add"
+          ? [...presets, nextPreset]
+          : presets.map((x) => (x.type === pTypeKey ? nextPreset : x))
+
+      await saveOfficialPresets(token, nextList)
+      setPresets(nextList)
+      applyPreset(nextPreset.type, nextList)
+      setPresetModalMode(null)
+      setMsg(
+        presetModalMode === "add"
+          ? `✅ নতুন ধরণ "${nextPreset.labelBn}" যুক্ত হয়েছে!`
+          : `✅ "${nextPreset.labelBn}" ধরণ ও রেডিমেড টেমপ্লেট আপডেট হয়েছে!`
+      )
+    } catch (e: any) {
+      setMsg("❌ " + (e?.message || "ধরণ সংরক্ষণ করা যায়নি"))
+    }
+    setBusy(false)
+  }
+
+  async function handleDeletePreset(targetType: string) {
+    const target = presets.find((p) => p.type === targetType)
+    if (!target) return
+    if (presets.length <= 1) {
+      setMsg("❌ অন্তত একটি ধরণ রাখতে হবে")
+      return
+    }
+    if (!confirm(`"${target.labelBn}" ধরণটি তালিকা থেকে মুছে ফেলতে চান?`)) return
+    setBusy(true)
+    try {
+      const nextList = presets.filter((p) => p.type !== targetType)
+      await saveOfficialPresets(token, nextList)
+      setPresets(nextList)
+      applyPreset(nextList[0].type, nextList)
+      setPresetModalMode(null)
+      setMsg("✅ ধরণটি মুছে ফেলা হয়েছে")
+    } catch (e: any) {
+      setMsg("❌ " + (e?.message || "মুছা যায়নি"))
+    }
+    setBusy(false)
+  }
+
+  async function handleResetAllPresets() {
+    if (!confirm("সকল ধরণ ও রেডিমেড টেমপ্লেটকে মূল ডিফল্ট অবস্থায় ফিরিয়ে আনতে চান?")) return
+    setBusy(true)
+    try {
+      await saveOfficialPresets(token, OFFICIAL_POST_PRESETS)
+      setPresets(OFFICIAL_POST_PRESETS)
+      applyPreset(OFFICIAL_POST_PRESETS[0].type, OFFICIAL_POST_PRESETS)
+      setPresetModalMode(null)
+      setMsg("✅ সকল ধরণ ডিফল্ট অবস্থায় ফিরে এসেছে")
+    } catch (e: any) {
+      setMsg("❌ " + (e?.message || "রিসেট করা যায়নি"))
+    }
+    setBusy(false)
+  }
+
+  const activePreset = getOfficialPreset(postType, presets)
+
   const liveDraft: OfficialCardDraft = {
     post_type: postType,
     design_id: designId,
+    layout_id: layoutId,
+    font_family: fontFamily,
+    custom_type_label: activePreset.labelBn,
+    custom_badge_text: activePreset.badgeText,
     title: title || "শিরোনাম লিখুন",
     subtitle: subtitle || null,
     ref_number: refNumber || null,
@@ -187,6 +353,7 @@ export default function OfficialPostManager({
     recipient_name: recipientName || null,
     recipient_designation: recipientDesignation || null,
     photo_url: photoFilePreview || photoUrl.trim() || null,
+    photo_caption: photoCaption.trim() || null,
     card_image_url: null,
     signatory_mode: signatoryMode,
     custom_signatory_name: customSigName || null,
@@ -229,12 +396,17 @@ export default function OfficialPostManager({
       const a4Blob = await generateOfficialPostA4Jpeg(draftForCanvas, settings, {
         quality: 0.92,
         localPhotoSrc: photoFilePreview,
+        presets,
       })
       const cardImageUrl = await uploadImage(token, a4Blob)
 
       const payload: Omit<OfficialPostItem, "id" | "post_id" | "created_at" | "updated_at"> = {
         post_type: postType,
         design_id: designId,
+        layout_id: layoutId,
+        font_family: fontFamily,
+        custom_type_label: activePreset.labelBn,
+        custom_badge_text: activePreset.badgeText,
         title: title.trim(),
         subtitle: subtitle.trim() || null,
         ref_number: refNumber.trim() || null,
@@ -243,6 +415,7 @@ export default function OfficialPostManager({
         recipient_name: recipientName.trim() || null,
         recipient_designation: recipientDesignation.trim() || null,
         photo_url: finalPhotoUrl,
+        photo_caption: photoCaption.trim() || null,
         card_image_url: cardImageUrl,
         signatory_mode: signatoryMode,
         custom_signatory_name: customSigName.trim() || null,
@@ -310,7 +483,10 @@ export default function OfficialPostManager({
   async function handleDownloadItem(item: OfficialPostItem) {
     setBusy(true)
     try {
-      const blob = await generateOfficialPostA4Jpeg(item, settings, { quality: 0.96 })
+      const blob = await generateOfficialPostA4Jpeg(item, settings, {
+        quality: 0.96,
+        presets,
+      })
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       const cleanRef = (item.ref_number || item.id).replace(/[^a-zA-Z0-9-_]/g, "-").toLowerCase()
@@ -325,8 +501,6 @@ export default function OfficialPostManager({
     }
     setBusy(false)
   }
-
-  const activePreset = getOfficialPreset(postType)
 
   return (
     <div className="space-y-5 text-slate-800">
@@ -386,14 +560,35 @@ export default function OfficialPostManager({
           )}
         </div>
 
-        {/* ১. রেডিমেড টেমপ্লেট বাটন (১-ক্লিক ডিফল্ট সেটআপ) */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-            <Sparkles className="size-3.5 text-amber-600" />
-            <span>১. ধরন ও রেডিমেড ডিফল্ট লেখা বাছাই করুন (১ ক্লিক):</span>
-          </label>
+        {/* ১. রেডিমেড ধরন ও টেমপ্লেট (নতুন যোগ ও এডিট সহ) */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <Sparkles className="size-3.5 text-amber-600" />
+              <span>১. ধরন ও রেডিমেড ডিফল্ট লেখা বাছাই করুন:</span>
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={openEditPreset}
+                className="inline-flex items-center gap-1 rounded-lg border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 px-2.5 py-1 cursor-pointer"
+              >
+                <Pencil className="size-3" />
+                <span>এই ধরণ এডিট</span>
+              </button>
+              <button
+                type="button"
+                onClick={openAddPreset}
+                className="inline-flex items-center gap-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white px-2.5 py-1 cursor-pointer"
+              >
+                <Plus className="size-3" />
+                <span>নতুন ধরণ যোগ</span>
+              </button>
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-1.5">
-            {OFFICIAL_POST_PRESETS.map((p) => {
+            {presets.map((p) => {
               const active = postType === p.type
               return (
                 <button
@@ -411,13 +606,207 @@ export default function OfficialPostManager({
               )
             })}
           </div>
+
+          {/* ইনলাইন ধরণ এডিট / নতুন ধরণ যোগ করার বক্স */}
+          {presetModalMode && (
+            <div className="rounded-2xl border-2 border-cyan-300 bg-cyan-50/50 p-3.5 space-y-2.5 text-xs animate-in fade-in">
+              <div className="flex items-center justify-between border-b border-cyan-200 pb-2">
+                <span className="font-bold text-cyan-950">
+                  {presetModalMode === "add"
+                    ? "➕ নতুন দাপ্তরিক ধরন ও রেডিমেড টেমপ্লেট যোগ করুন"
+                    : `✏️ "${pLabelBn || activePreset.labelBn}" ধরণ ও ডিফল্ট লেখা এডিট করুন`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPresetModalMode(null)}
+                  className="text-rose-600 font-bold flex items-center gap-0.5 cursor-pointer"
+                >
+                  <X className="size-3.5" /> বন্ধ
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-0.5">
+                    ধরনের নাম (বাংলা) *
+                  </label>
+                  <input
+                    className={inp}
+                    placeholder="যেমন: জরুরি নোটিশ / শোক প্রস্তাব"
+                    value={pLabelBn}
+                    onChange={(e) => setPLabelBn(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-0.5">
+                    Name (English):
+                  </label>
+                  <input
+                    className={inp}
+                    placeholder="e.g. Urgent Notice"
+                    value={pLabelEn}
+                    onChange={(e) => setPLabelEn(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-slate-700 block mb-0.5">
+                  কার্ডের ব্যাজ লেখা * (কার্ডের উপরে দেখাবে):
+                </label>
+                <input
+                  className={inp}
+                  placeholder="যেমন: জরুরি বিজ্ঞপ্তি • URGENT NOTICE"
+                  value={pBadgeText}
+                  onChange={(e) => setPBadgeText(e.target.value)}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select
+                  className={inp}
+                  value={pDefaultLayout}
+                  onChange={(e) => setPDefaultLayout(e.target.value as OfficialLayoutId)}
+                >
+                  {OFFICIAL_LAYOUTS.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.nameBn}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className={inp}
+                  value={pDefaultDesign}
+                  onChange={(e) => setPDefaultDesign(e.target.value as OfficialDesignId)}
+                >
+                  {OFFICIAL_DESIGNS.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.nameBn}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className={inp}
+                  value={pDefaultFont}
+                  onChange={(e) => setPDefaultFont(e.target.value)}
+                >
+                  {OFFICIAL_FONTS.map((f) => (
+                    <option key={f.id} value={f.cssFont}>
+                      {f.labelBn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <input
+                className={inp}
+                placeholder="ডিফল্ট শিরোনাম"
+                value={pDefaultTitle}
+                onChange={(e) => setPDefaultTitle(e.target.value)}
+              />
+              <input
+                className={inp}
+                placeholder="ডিফল্ট উপশিরোনাম (ঐচ্ছিক)"
+                value={pDefaultSubtitle}
+                onChange={(e) => setPDefaultSubtitle(e.target.value)}
+              />
+              <textarea
+                rows={3}
+                className={inp}
+                placeholder="ডিফল্ট মূল লেখা / টেমপ্লেট"
+                value={pDefaultBody}
+                onChange={(e) => setPDefaultBody(e.target.value)}
+              />
+
+              <label className="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pShowRecipient}
+                  onChange={(e) => setPShowRecipient(e.target.checked)}
+                  className="size-4 accent-cyan-700"
+                />
+                <span>এই ধরনে "প্রাপক / সম্মানিত ব্যক্তি" বক্স দেখাবে</span>
+              </label>
+
+              {pShowRecipient && (
+                <input
+                  className={inp}
+                  placeholder="প্রাপক বক্সের প্লেসহোল্ডার"
+                  value={pRecipientPlaceholder}
+                  onChange={(e) => setPRecipientPlaceholder(e.target.value)}
+                />
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleSavePreset}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white px-4 py-2 font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="size-3.5" />
+                  <span>{busy ? "সেভ হচ্ছে..." : "ধরণ সংরক্ষণ করুন"}</span>
+                </button>
+
+                {presetModalMode === "edit" && presets.length > 1 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleDeletePreset(pTypeKey)}
+                    className="inline-flex items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2 font-bold cursor-pointer"
+                  >
+                    <Trash2 className="size-3.5" />
+                    <span>মুছুন</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleResetAllPresets}
+                  className="ml-auto inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white text-slate-600 px-3 py-2 font-bold cursor-pointer"
+                >
+                  <RotateCcw className="size-3.5" />
+                  <span>সব ডিফল্ট রিসেট</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* ২. কার্ডের ডিজাইন নির্বাচন (১টি ডিফল্ট সহ ৫টি ডিজাইন) */}
+        {/* ২. ৪টি লেটারহেড ডিজাইন নির্বাচন */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <LayoutGrid className="size-3.5 text-indigo-700" />
+            <span>২. লেটারহেড ডিজাইন বেছে নিন (৪টি আলাদা স্টাইল):</span>
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {OFFICIAL_LAYOUTS.map((l) => {
+              const active = layoutId === l.id
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => setLayoutId(l.id)}
+                  className={`p-2.5 rounded-xl border text-left cursor-pointer transition space-y-0.5 ${
+                    active
+                      ? "border-indigo-600 bg-indigo-50 text-indigo-950 ring-1 ring-indigo-500"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  <p className="text-xs font-bold">{l.nameBn}</p>
+                  <p className="text-[10px] opacity-80">{l.descBn}</p>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* ৩. কার্ডের রঙের প্যালেট নির্বাচন */}
         <div className="space-y-1.5">
           <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
             <Palette className="size-3.5 text-cyan-700" />
-            <span>২. A4 কার্ডের ডিজাইন বেছে নিন:</span>
+            <span>৩. কার্ডের রঙের প্যালেট বেছে নিন:</span>
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {OFFICIAL_DESIGNS.map((d) => {
@@ -446,7 +835,26 @@ export default function OfficialPostManager({
           </div>
         </div>
 
-        {/* ৩. স্মারক ও তারিখ */}
+        {/* ৪. রেডিমেড ফন্ট নির্বাচন */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <Type className="size-3.5 text-emerald-700" />
+            <span>৪. রেডিমেড ফন্ট নির্বাচন করুন:</span>
+          </label>
+          <select
+            className={inp}
+            value={fontFamily}
+            onChange={(e) => setFontFamily(e.target.value)}
+          >
+            {OFFICIAL_FONTS.map((f) => (
+              <option key={f.id} value={f.cssFont}>
+                {f.labelBn}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* ৫. স্মারক ও তারিখ */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className="text-[11px] font-bold text-slate-600 block mb-1">
@@ -472,7 +880,7 @@ export default function OfficialPostManager({
           </div>
         </div>
 
-        {/* ৪. শিরোনাম ও মূল বক্তব্য */}
+        {/* ৬. শিরোনাম ও মূল বক্তব্য */}
         <div className="space-y-2.5">
           <div>
             <label className="text-[11px] font-bold text-slate-600 block mb-1">
@@ -529,11 +937,11 @@ export default function OfficialPostManager({
           </div>
         </div>
 
-        {/* ৫. ছবি যুক্ত করা (সরাসরি ফাইল অথবা লিংক) */}
+        {/* ৭. ছবি ও ছবির ক্যাপশন যুক্ত করা */}
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-800">
-              🖼️ কার্ডে ছবি যুক্ত করুন (ঐচ্ছিক — ফাইল অথবা লিংক):
+              🖼️ কার্ডে ছবি ও ছবির ক্যাপশন যুক্ত করুন (ঐচ্ছিক):
             </span>
             <div className="flex gap-1.5 text-xs font-bold">
               <button
@@ -595,28 +1003,42 @@ export default function OfficialPostManager({
           )}
 
           {(photoFilePreview || photoUrl) && (
-            <div className="flex items-center gap-3 pt-1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photoFilePreview || photoUrl}
-                alt="Preview"
-                className="h-16 w-20 rounded-xl object-cover border bg-white"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setPhotoFile(null)
-                  setPhotoUrl("")
-                }}
-                className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
-              >
-                ✕ ছবি সরান
-              </button>
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photoFilePreview || photoUrl}
+                  alt="Preview"
+                  className="h-16 w-20 rounded-xl object-cover border bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhotoFile(null)
+                    setPhotoUrl("")
+                    setPhotoCaption("")
+                  }}
+                  className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                >
+                  ✕ ছবি সরান
+                </button>
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                  ছবির ক্যাপশন (ঐচ্ছিক — কার্ডে ছবির নিচে দেখাবে):
+                </label>
+                <input
+                  className={inp}
+                  placeholder="যেমন: সংবর্ধনা অনুষ্ঠানে অতিথিদের সাথে সদস্যবৃন্দ"
+                  value={photoCaption}
+                  onChange={(e) => setPhotoCaption(e.target.value)}
+                />
+              </div>
             </div>
           )}
         </div>
 
-        {/* ৬. স্বাক্ষর, লোগো, সিল ও পিন অপশন */}
+        {/* ৮. স্বাক্ষর, লোগো, সিল ও পিন অপশন */}
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
           <div>
             <label className="text-xs font-bold text-slate-700 block mb-1">
@@ -705,7 +1127,7 @@ export default function OfficialPostManager({
           )}
         </div>
 
-        {/* ৭. লাইভ A4 প্রিভিউ সুইচ ও প্রকাশ বাটন */}
+        {/* ৯. লাইভ A4 প্রিভিউ সুইচ ও প্রকাশ বাটন */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <button
             type="button"
@@ -740,7 +1162,12 @@ export default function OfficialPostManager({
           <div className="flex items-center justify-between text-xs text-cyan-300 font-bold">
             <span>👁️ লাইভ A4 প্রিভিউ (ডাউনলোডে 300 DPI JPEG হিসেবে পাবেন)</span>
           </div>
-          <OfficialPostCard item={liveDraft} settings={settings} previewOnly />
+          <OfficialPostCard
+            item={liveDraft}
+            settings={settings}
+            presets={presets}
+            previewOnly
+          />
         </div>
       )}
 
@@ -758,7 +1185,8 @@ export default function OfficialPostManager({
 
         {!loading &&
           list.map((item) => {
-            const preset = getOfficialPreset(item.post_type)
+            const preset = getOfficialPreset(item.post_type, presets)
+            const typeBadge = item.custom_type_label || preset.labelBn
             return (
               <div
                 key={item.id}
@@ -775,7 +1203,7 @@ export default function OfficialPostManager({
                         </span>
                       )}
                       <span className="rounded-full bg-cyan-50 text-cyan-800 border border-cyan-200 px-2.5 py-0.5 text-[10px] font-bold">
-                        {preset.labelBn}
+                        {typeBadge}
                       </span>
                       {item.ref_number && (
                         <span className="font-mono text-[10px] text-slate-500">
@@ -810,7 +1238,6 @@ export default function OfficialPostManager({
                     </Link>
                   )}
 
-                  {/* শুধুমাত্র অ্যাডমিন এডিট, পিন ও ডিলিট করতে পারবেন */}
                   {isAdmin && (
                     <div className="ml-auto flex items-center gap-3">
                       <button
