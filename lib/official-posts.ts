@@ -1,13 +1,6 @@
 import { SB_URL, SB_KEY, createPostReturningId, deletePost } from "./sb"
 
-export type OfficialPostType =
-  | "press_release"
-  | "press_briefing"
-  | "statement"
-  | "greeting"
-  | "reception"
-  | "congratulation"
-  | "condolence"
+export type OfficialPostType = string
 
 export type OfficialDesignId =
   | "classic_pad"
@@ -16,6 +9,12 @@ export type OfficialDesignId =
   | "crimson_briefing"
   | "minimal_cream"
 
+export type OfficialLayoutId =
+  | "band_pad"
+  | "classic_seal_ruled"
+  | "corner_crest_frame"
+  | "modern_sidebar_press"
+
 export type SignatoryMode = "both" | "president" | "gs" | "custom" | "none"
 
 export interface OfficialPostItem {
@@ -23,6 +22,12 @@ export interface OfficialPostItem {
   post_id: string | null
   post_type: OfficialPostType
   design_id: OfficialDesignId
+  layout_id?: OfficialLayoutId
+  font_family?: string
+  photo_caption?: string | null
+  custom_type_id?: string | null
+  custom_type_label?: string | null
+  custom_badge_text?: string | null
   title: string
   subtitle: string | null
   ref_number: string | null
@@ -48,17 +53,97 @@ export interface OfficialPostItem {
 }
 
 export interface OfficialPreset {
-  type: OfficialPostType
+  type: string
   labelBn: string
   labelEn: string
   badgeText: string
   defaultDesign: OfficialDesignId
+  defaultLayout?: OfficialLayoutId
+  defaultFont?: string
   defaultTitle: string
   defaultSubtitle: string
   defaultBody: string
   showRecipientFields: boolean
   recipientPlaceholder: string
+  isCustom?: boolean
 }
+
+export interface OfficialLayoutTheme {
+  id: OfficialLayoutId
+  nameBn: string
+  descBn: string
+}
+
+export interface OfficialFontOption {
+  id: string
+  labelBn: string
+  cssFont: string
+}
+
+export interface OfficialPostMetaExtra {
+  layout_id?: OfficialLayoutId
+  font_family?: string
+  photo_caption?: string | null
+  custom_type_id?: string | null
+  custom_type_label?: string | null
+  custom_badge_text?: string | null
+}
+
+export const OFFICIAL_LAYOUTS: OfficialLayoutTheme[] = [
+  {
+    id: "band_pad",
+    nameBn: "১. ক্লাসিক হেডার ব্যান্ড (বিদ্যমান)",
+    descBn: "পুরো প্রস্থের রঙিন হেডার, দুই পাশে লোগো ও দ্বিস্তর বর্ডার",
+  },
+  {
+    id: "classic_seal_ruled",
+    nameBn: "২. প্রাতিষ্ঠানিক ডাবল-রুল ও কেন্দ্রীয় লোগো",
+    descBn: "সাদা/ক্রিম হেডারে কেন্দ্রীয় লোগো, ডাবল ডিভাইডার ও বাম মার্জিন স্ট্রিপ",
+  },
+  {
+    id: "corner_crest_frame",
+    nameBn: "৩. রাজকীয় কর্নার-বর্ডার ও সনদ ফ্রেম",
+    descBn: "চার কোণায় L-আকৃতির কর্নার ব্র্যাকেট ও প্রাতিষ্ঠানিক স্মারক লেআউট",
+  },
+  {
+    id: "modern_sidebar_press",
+    nameBn: "৪. আধুনিক সাইড-স্পাইন ও প্রেস প্যাড",
+    descBn: "বাম পাশে গাঢ় রঙিন স্পাইন, আধুনিক হেডার ব্লক ও পরিচ্ছন্ন ফুটার",
+  },
+]
+
+export const OFFICIAL_FONTS: OfficialFontOption[] = [
+  {
+    id: "solaiman",
+    labelBn: "১. সোলাইমান লিপি (ডিফল্ট বাংলা)",
+    cssFont: "'SolaimanLipi', ui-sans-serif, system-ui, sans-serif",
+  },
+  {
+    id: "noto_serif",
+    labelBn: "২. নোটো সেরিফ বাংলা (প্রাতিষ্ঠানিক)",
+    cssFont: "'Noto Serif Bengali', Georgia, 'SolaimanLipi', serif",
+  },
+  {
+    id: "hind_siliguri",
+    labelBn: "৩. হিন্দ শিলিগুড়ি (আধুনিক)",
+    cssFont: "'Hind Siliguri', 'SolaimanLipi', sans-serif",
+  },
+  {
+    id: "kalpurush",
+    labelBn: "৪. কালপুরুষ (দাপ্তরিক)",
+    cssFont: "'Kalpurush', 'SolaimanLipi', sans-serif",
+  },
+  {
+    id: "tiro_bangla",
+    labelBn: "৫. তিরো বাংলা (স্মারক ও সনদ)",
+    cssFont: "'Tiro Bangla', 'SolaimanLipi', serif",
+  },
+  {
+    id: "system_sans",
+    labelBn: "৬. ক্লিন স্যান্স (বাংলা ও ইংরেজি)",
+    cssFont: "ui-sans-serif, system-ui, -apple-system, 'SolaimanLipi', sans-serif",
+  },
+]
 
 export const OFFICIAL_POST_PRESETS: OfficialPreset[] = [
   {
@@ -67,6 +152,8 @@ export const OFFICIAL_POST_PRESETS: OfficialPreset[] = [
     labelEn: "Press Release",
     badgeText: "প্রেস বিজ্ঞপ্তি • PRESS RELEASE",
     defaultDesign: "classic_pad",
+    defaultLayout: "band_pad",
+    defaultFont: OFFICIAL_FONTS[0].cssFont,
     defaultTitle: "মাভাবিপ্রবি রিপোর্টার্স ইউনিটির আনুষ্ঠানিক প্রেস বিজ্ঞপ্তি",
     defaultSubtitle: "সকল গণমাধ্যম ও সংশ্লিষ্ট সকলের অবগতির জন্য",
     defaultBody:
@@ -80,6 +167,8 @@ export const OFFICIAL_POST_PRESETS: OfficialPreset[] = [
     labelEn: "Press Briefing",
     badgeText: "প্রেস ব্রিফিং • PRESS BRIEFING",
     defaultDesign: "crimson_briefing",
+    defaultLayout: "modern_sidebar_press",
+    defaultFont: OFFICIAL_FONTS[0].cssFont,
     defaultTitle: "জরুরি প্রেস ব্রিফিং আহ্বান সংক্রান্ত বিজ্ঞপ্তি",
     defaultSubtitle: "ক্যাম্পাসের সাম্প্রতিক পরিস্থিতি ও সাংবাদিকদের করণীয়",
     defaultBody:
@@ -93,6 +182,8 @@ export const OFFICIAL_POST_PRESETS: OfficialPreset[] = [
     labelEn: "Official Statement",
     badgeText: "আনুষ্ঠানিক বিবৃতি • STATEMENT",
     defaultDesign: "minimal_cream",
+    defaultLayout: "classic_seal_ruled",
+    defaultFont: OFFICIAL_FONTS[0].cssFont,
     defaultTitle: "সাম্প্রতিক ঘটনায় মাভাবিপ্রবি রিপোর্টার্স ইউনিটির আনুষ্ঠানিক বিবৃতি",
     defaultSubtitle: "সত্য ও ন্যায়ের পক্ষে দৃঢ় অবস্থান",
     defaultBody:
@@ -106,6 +197,8 @@ export const OFFICIAL_POST_PRESETS: OfficialPreset[] = [
     labelEn: "Congratulation Card",
     badgeText: "অভিনন্দন বার্তা • CONGRATULATIONS",
     defaultDesign: "emerald_gold",
+    defaultLayout: "corner_crest_frame",
+    defaultFont: OFFICIAL_FONTS[0].cssFont,
     defaultTitle: "আন্তরিক শুভেচ্ছা ও প্রাণঢালা অভিনন্দন",
     defaultSubtitle: "অসামান্য সাফল্য ও গৌরবময় অর্জনে মাভাবিপ্রবি রিপোর্টার্স ইউনিটির পক্ষ থেকে অভিনন্দন",
     defaultBody:
@@ -119,6 +212,8 @@ export const OFFICIAL_POST_PRESETS: OfficialPreset[] = [
     labelEn: "Reception Card",
     badgeText: "সংবর্ধনা • FELICITATION",
     defaultDesign: "emerald_gold",
+    defaultLayout: "corner_crest_frame",
+    defaultFont: OFFICIAL_FONTS[0].cssFont,
     defaultTitle: "শ্রদ্ধা, ভালোবাসা ও আন্তরিক সংবর্ধনা",
     defaultSubtitle: "বরেণ্য অতিথি ও গুণীজনের সম্মানে বিশেষ সংবর্ধনা স্মারক",
     defaultBody:
@@ -132,6 +227,8 @@ export const OFFICIAL_POST_PRESETS: OfficialPreset[] = [
     labelEn: "Greetings",
     badgeText: "শুভেচ্ছা ও অভিবাদন • GREETINGS",
     defaultDesign: "royal_blue",
+    defaultLayout: "band_pad",
+    defaultFont: OFFICIAL_FONTS[0].cssFont,
     defaultTitle: "আন্তরিক শুভেচ্ছা ও অভিবাদন",
     defaultSubtitle: "মাভাবিপ্রবি পরিবার ও দেশবাসীর প্রতি শুভেচ্ছা বার্তা",
     defaultBody:
@@ -145,6 +242,8 @@ export const OFFICIAL_POST_PRESETS: OfficialPreset[] = [
     labelEn: "Condolence / Notice",
     badgeText: "শোকবার্তা • CONDOLENCE",
     defaultDesign: "classic_pad",
+    defaultLayout: "classic_seal_ruled",
+    defaultFont: OFFICIAL_FONTS[0].cssFont,
     defaultTitle: "গভীর শোক ও সমবেদনা জ্ঞাপন",
     defaultSubtitle: "মাভাবিপ্রবি রিপোর্টার্স ইউনিটির শোক বিবৃতি",
     defaultBody:
@@ -172,7 +271,7 @@ export interface OfficialDesignTheme {
 export const OFFICIAL_DESIGNS: OfficialDesignTheme[] = [
   {
     id: "classic_pad",
-    nameBn: "১. ক্লাসিক অফিশিয়াল প্যাড (ডিফল্ট)",
+    nameBn: "১. ক্লাসিক টিল (ডিফল্ট)",
     paperBg: "#ffffff",
     headerBg: "#f8fafc",
     headerText: "#0f172a",
@@ -186,7 +285,7 @@ export const OFFICIAL_DESIGNS: OfficialDesignTheme[] = [
   },
   {
     id: "royal_blue",
-    nameBn: "২. রয়েল ব্লু প্রেস কার্ড",
+    nameBn: "২. রয়েল ব্লু",
     paperBg: "#f8fafc",
     headerBg: "#0b1e4d",
     headerText: "#ffffff",
@@ -200,7 +299,7 @@ export const OFFICIAL_DESIGNS: OfficialDesignTheme[] = [
   },
   {
     id: "emerald_gold",
-    nameBn: "৩. গোল্ডেন-এমারেল্ড (সংবর্ধনা/অভিনন্দন)",
+    nameBn: "৩. গোল্ডেন-এমারেল্ড",
     paperBg: "#fffdf7",
     headerBg: "#064e3b",
     headerText: "#ffffff",
@@ -214,7 +313,7 @@ export const OFFICIAL_DESIGNS: OfficialDesignTheme[] = [
   },
   {
     id: "crimson_briefing",
-    nameBn: "৪. রেড-অ্যালার্ট প্রেস ব্রিফিং",
+    nameBn: "৪. ক্রিমসন রেড",
     paperBg: "#ffffff",
     headerBg: "#9f1239",
     headerText: "#ffffff",
@@ -228,7 +327,7 @@ export const OFFICIAL_DESIGNS: OfficialDesignTheme[] = [
   },
   {
     id: "minimal_cream",
-    nameBn: "৫. মিনিমাল এডিটোরিয়াল ক্রিম",
+    nameBn: "৫. এডিটোরিয়াল ক্রিম",
     paperBg: "#faf8f3",
     headerBg: "#f1ede4",
     headerText: "#1e293b",
@@ -242,12 +341,37 @@ export const OFFICIAL_DESIGNS: OfficialDesignTheme[] = [
   },
 ]
 
-export function getOfficialPreset(type: OfficialPostType): OfficialPreset {
-  return OFFICIAL_POST_PRESETS.find((p) => p.type === type) || OFFICIAL_POST_PRESETS[0]
+const PRESETS_CONFIG_KEY = "official_post_presets_v1"
+const EXTRA_META_CONFIG_KEY = "official_posts_meta_v1"
+const KNOWN_SQL_TYPES = new Set([
+  "press_release",
+  "press_briefing",
+  "statement",
+  "greeting",
+  "reception",
+  "congratulation",
+  "condolence",
+])
+
+export function getOfficialPreset(
+  type: OfficialPostType,
+  presetsList?: OfficialPreset[]
+): OfficialPreset {
+  const source = presetsList && presetsList.length > 0 ? presetsList : OFFICIAL_POST_PRESETS
+  return (
+    source.find((p) => p.type === type) ||
+    OFFICIAL_POST_PRESETS.find((p) => p.type === type) ||
+    source[0] ||
+    OFFICIAL_POST_PRESETS[0]
+  )
 }
 
 export function getOfficialDesign(id?: string | null): OfficialDesignTheme {
   return OFFICIAL_DESIGNS.find((d) => d.id === id) || OFFICIAL_DESIGNS[0]
+}
+
+export function getOfficialLayout(id?: string | null): OfficialLayoutTheme {
+  return OFFICIAL_LAYOUTS.find((l) => l.id === id) || OFFICIAL_LAYOUTS[0]
 }
 
 export function todayBanglaDate(): string {
@@ -282,22 +406,177 @@ async function ok(res: Response): Promise<Response> {
   throw new Error(msg)
 }
 
-export async function getOfficialPosts(includeInactive = false, token?: string): Promise<OfficialPostItem[]> {
+export async function getOfficialPresets(): Promise<OfficialPreset[]> {
   try {
-    const filter = includeInactive ? "" : "&is_active=eq.true"
     const res = await fetch(
-      `${SB_URL}/rest/v1/official_posts?select=*${filter}&order=is_pinned.desc,created_at.desc&limit=150`,
+      `${SB_URL}/rest/v1/app_config?select=value&key=eq.${PRESETS_CONFIG_KEY}`,
+      { headers: hdr(), cache: "no-store" }
+    )
+    if (!res.ok) return OFFICIAL_POST_PRESETS
+    const rows: Array<{ value?: string }> = await res.json()
+    if (!rows[0]?.value) return OFFICIAL_POST_PRESETS
+    const parsed = JSON.parse(rows[0].value)
+    if (!Array.isArray(parsed) || parsed.length === 0) return OFFICIAL_POST_PRESETS
+    return parsed.map((p: OfficialPreset) => ({
+      ...p,
+      defaultLayout: p.defaultLayout || "band_pad",
+      defaultFont: p.defaultFont || OFFICIAL_FONTS[0].cssFont,
+    }))
+  } catch {
+    return OFFICIAL_POST_PRESETS
+  }
+}
+
+export async function saveOfficialPresets(
+  token: string,
+  presets: OfficialPreset[]
+): Promise<void> {
+  await ok(
+    await fetch(`${SB_URL}/rest/v1/app_config`, {
+      method: "POST",
+      headers: {
+        ...hdr(token, true),
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify({
+        key: PRESETS_CONFIG_KEY,
+        value: JSON.stringify(presets),
+      }),
+    })
+  )
+}
+
+async function getOfficialPostsMetaMap(
+  token?: string
+): Promise<Record<string, OfficialPostMetaExtra>> {
+  try {
+    const res = await fetch(
+      `${SB_URL}/rest/v1/app_config?select=value&key=eq.${EXTRA_META_CONFIG_KEY}`,
       { headers: hdr(token), cache: "no-store" }
     )
+    if (!res.ok) return {}
+    const rows: Array<{ value?: string }> = await res.json()
+    if (!rows[0]?.value) return {}
+    const parsed = JSON.parse(rows[0].value)
+    return parsed && typeof parsed === "object" ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+async function saveOfficialPostMeta(
+  token: string,
+  id: string,
+  meta: OfficialPostMetaExtra
+): Promise<void> {
+  const map = await getOfficialPostsMetaMap(token)
+  map[id] = meta
+  await ok(
+    await fetch(`${SB_URL}/rest/v1/app_config`, {
+      method: "POST",
+      headers: {
+        ...hdr(token, true),
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify({
+        key: EXTRA_META_CONFIG_KEY,
+        value: JSON.stringify(map),
+      }),
+    })
+  )
+}
+
+async function deleteOfficialPostMeta(token: string, id: string): Promise<void> {
+  try {
+    const map = await getOfficialPostsMetaMap(token)
+    if (!(id in map)) return
+    delete map[id]
+    await fetch(`${SB_URL}/rest/v1/app_config`, {
+      method: "POST",
+      headers: {
+        ...hdr(token, true),
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify({
+        key: EXTRA_META_CONFIG_KEY,
+        value: JSON.stringify(map),
+      }),
+    })
+  } catch {}
+}
+
+function hydrateOfficialItem(
+  row: OfficialPostItem,
+  metaMap: Record<string, OfficialPostMetaExtra>
+): OfficialPostItem {
+  const extra = metaMap[row.id]
+  if (!extra) {
+    return {
+      ...row,
+      layout_id: row.layout_id || "band_pad",
+      font_family: row.font_family || OFFICIAL_FONTS[0].cssFont,
+    }
+  }
+  return {
+    ...row,
+    post_type: extra.custom_type_id || row.post_type,
+    layout_id: extra.layout_id || row.layout_id || "band_pad",
+    font_family: extra.font_family || row.font_family || OFFICIAL_FONTS[0].cssFont,
+    photo_caption: extra.photo_caption ?? row.photo_caption ?? null,
+    custom_type_id: extra.custom_type_id ?? null,
+    custom_type_label: extra.custom_type_label ?? null,
+    custom_badge_text: extra.custom_badge_text ?? null,
+  }
+}
+
+export async function getOfficialPosts(
+  includeInactive = false,
+  token?: string
+): Promise<OfficialPostItem[]> {
+  try {
+    const filter = includeInactive ? "" : "&is_active=eq.true"
+    const [res, metaMap] = await Promise.all([
+      fetch(
+        `${SB_URL}/rest/v1/official_posts?select=*${filter}&order=is_pinned.desc,created_at.desc&limit=150`,
+        { headers: hdr(token), cache: "no-store" }
+      ),
+      getOfficialPostsMetaMap(token),
+    ])
     if (!res.ok) return []
     const rows: OfficialPostItem[] = await res.json()
-    return Array.isArray(rows) ? rows : []
+    return Array.isArray(rows) ? rows.map((r) => hydrateOfficialItem(r, metaMap)) : []
   } catch {
     return []
   }
 }
 
-function buildNewsSummary(item: Pick<OfficialPostItem, "ref_number" | "issue_date" | "body" | "recipient_name">): string {
+export async function getOfficialPostByPostId(
+  postId: string,
+  officialPostId?: string | null
+): Promise<OfficialPostItem | null> {
+  try {
+    const query = officialPostId
+      ? `id=eq.${encodeURIComponent(officialPostId)}`
+      : `post_id=eq.${encodeURIComponent(postId)}`
+    const [res, metaMap] = await Promise.all([
+      fetch(`${SB_URL}/rest/v1/official_posts?select=*&${query}&limit=1`, {
+        headers: hdr(),
+        cache: "no-store",
+      }),
+      getOfficialPostsMetaMap(),
+    ])
+    if (!res.ok) return null
+    const rows: OfficialPostItem[] = await res.json()
+    if (!rows[0]) return null
+    return hydrateOfficialItem(rows[0], metaMap)
+  } catch {
+    return null
+  }
+}
+
+function buildNewsSummary(
+  item: Pick<OfficialPostItem, "ref_number" | "issue_date" | "body" | "recipient_name">
+): string {
   const parts: string[] = []
   if (item.ref_number) parts.push(`স্মারক নং: ${item.ref_number}`)
   if (item.issue_date) parts.push(`তারিখ: ${item.issue_date}`)
@@ -308,7 +587,12 @@ function buildNewsSummary(item: Pick<OfficialPostItem, "ref_number" | "issue_dat
   return full.length > 220 ? full.slice(0, 217) + "..." : full
 }
 
-function buildNewsBody(item: Pick<OfficialPostItem, "ref_number" | "issue_date" | "recipient_name" | "recipient_designation" | "body">): string {
+function buildNewsBody(
+  item: Pick<
+    OfficialPostItem,
+    "ref_number" | "issue_date" | "recipient_name" | "recipient_designation" | "photo_caption" | "body"
+  >
+): string {
   const lines: string[] = []
   if (item.ref_number) lines.push(`স্মারক নং: ${item.ref_number}`)
   if (item.issue_date) lines.push(`তারিখ: ${item.issue_date}`)
@@ -319,21 +603,65 @@ function buildNewsBody(item: Pick<OfficialPostItem, "ref_number" | "issue_date" 
       }`
     )
   }
+  if (item.photo_caption?.trim()) {
+    lines.push(`ছবির ক্যাপশন: ${item.photo_caption.trim()}`)
+  }
   if (lines.length > 0) lines.push("")
   lines.push(item.body.trim())
   return lines.join("\n")
+}
+
+function extractDbColumns(
+  input: Partial<OfficialPostItem>
+): Record<string, unknown> {
+  const allowedKeys = [
+    "post_id",
+    "post_type",
+    "design_id",
+    "title",
+    "subtitle",
+    "ref_number",
+    "issue_date",
+    "body",
+    "recipient_name",
+    "recipient_designation",
+    "photo_url",
+    "card_image_url",
+    "signatory_mode",
+    "custom_signatory_name",
+    "custom_signatory_title",
+    "show_org_logo",
+    "show_univ_logo",
+    "show_seal",
+    "show_address",
+    "is_pinned",
+    "is_active",
+    "author_id",
+    "author_name",
+    "updated_at",
+  ] as const
+
+  const out: Record<string, unknown> = {}
+  for (const k of allowedKeys) {
+    if (k in input && input[k] !== undefined) {
+      out[k] = input[k]
+    }
+  }
+  return out
 }
 
 export async function createOfficialPost(
   token: string,
   input: Omit<OfficialPostItem, "id" | "post_id" | "created_at" | "updated_at">
 ): Promise<OfficialPostItem> {
-  const preset = getOfficialPreset(input.post_type)
+  const presets = await getOfficialPresets()
+  const preset = getOfficialPreset(input.post_type, presets)
+  const badgeLabel = input.custom_type_label || preset.labelBn
 
   // ১. হোমপেজের মূল সংবাদ ফিডে (posts টেবিলে) তাৎক্ষণিক প্রকাশ
   const linkedPostId = await createPostReturningId(token, {
     title: input.title.trim(),
-    heading: input.subtitle?.trim() || preset.labelBn,
+    heading: input.subtitle?.trim() || badgeLabel,
     body: buildNewsBody(input),
     category: "দাপ্তরিক পোস্ট",
     author: input.author_name || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি",
@@ -346,25 +674,50 @@ export async function createOfficialPost(
     hidden: !input.is_active,
     is_featured: input.is_pinned,
     summary: buildNewsSummary(input),
-    tags: ["দাপ্তরিক পোস্ট", preset.labelBn],
+    tags: ["দাপ্তরিক পোস্ট", badgeLabel],
     is_pinned: input.is_pinned,
   } as any)
 
-  // ২. official_posts টেবিলে সেভ
-  const res = await ok(
-    await fetch(`${SB_URL}/rest/v1/official_posts?select=*`, {
-      method: "POST",
-      headers: { ...hdr(token, true), Prefer: "return=representation" },
-      body: JSON.stringify({
-        ...input,
-        post_id: linkedPostId,
-      }),
-    })
-  )
+  // ২. official_posts টেবিলে সেভ (কাস্টম post_type চেক-কনস্ট্রেইন্ট থাকলে ফলব্যাক সহ)
+  const dbPayload = extractDbColumns({
+    ...input,
+    post_id: linkedPostId,
+    post_type: KNOWN_SQL_TYPES.has(input.post_type) ? input.post_type : "press_release",
+  })
+
+  let res = await fetch(`${SB_URL}/rest/v1/official_posts?select=*`, {
+    method: "POST",
+    headers: { ...hdr(token, true), Prefer: "return=representation" },
+    body: JSON.stringify({ ...dbPayload, post_type: input.post_type }),
+  })
+
+  if (!res.ok) {
+    res = await ok(
+      await fetch(`${SB_URL}/rest/v1/official_posts?select=*`, {
+        method: "POST",
+        headers: { ...hdr(token, true), Prefer: "return=representation" },
+        body: JSON.stringify(dbPayload),
+      })
+    )
+  }
+
   const rows: OfficialPostItem[] = await res.json()
   const created = rows[0]
 
-  // ৩. posts টেবিলে official_post_id রেফারেন্স আপডেট (ঐচ্ছিক)
+  // ৩. অতিরিক্ত মেটা (লেটারহেড লেআউট, ফন্ট, ছবির ক্যাপশন, কাস্টম ধরণ) সংরক্ষণ
+  if (created?.id) {
+    const extraMeta: OfficialPostMetaExtra = {
+      layout_id: input.layout_id || "band_pad",
+      font_family: input.font_family || OFFICIAL_FONTS[0].cssFont,
+      photo_caption: input.photo_caption?.trim() || null,
+      custom_type_id: input.post_type,
+      custom_type_label: input.custom_type_label || preset.labelBn,
+      custom_badge_text: input.custom_badge_text || preset.badgeText,
+    }
+    await saveOfficialPostMeta(token, created.id, extraMeta).catch(() => {})
+  }
+
+  // ৪. posts টেবিলে official_post_id রেফারেন্স আপডেট
   if (linkedPostId && created?.id) {
     await fetch(`${SB_URL}/rest/v1/posts?id=eq.${encodeURIComponent(linkedPostId)}`, {
       method: "PATCH",
@@ -373,7 +726,15 @@ export async function createOfficialPost(
     }).catch(() => {})
   }
 
-  return created
+  return {
+    ...created,
+    post_type: input.post_type,
+    layout_id: input.layout_id || "band_pad",
+    font_family: input.font_family || OFFICIAL_FONTS[0].cssFont,
+    photo_caption: input.photo_caption || null,
+    custom_type_label: input.custom_type_label || preset.labelBn,
+    custom_badge_text: input.custom_badge_text || preset.badgeText,
+  }
 }
 
 export async function updateOfficialPost(
@@ -382,21 +743,54 @@ export async function updateOfficialPost(
   updates: Partial<OfficialPostItem>
 ): Promise<void> {
   const merged = { ...existing, ...updates, updated_at: new Date().toISOString() }
-  const preset = getOfficialPreset(merged.post_type)
+  const presets = await getOfficialPresets()
+  const preset = getOfficialPreset(merged.post_type, presets)
+  const badgeLabel = merged.custom_type_label || preset.labelBn
 
-  await ok(
-    await fetch(
+  const dbPayload = extractDbColumns({
+    ...updates,
+    updated_at: merged.updated_at,
+  })
+  if ("post_type" in dbPayload && !KNOWN_SQL_TYPES.has(String(dbPayload.post_type))) {
+    dbPayload.post_type = "press_release"
+  }
+
+  if (Object.keys(dbPayload).length > 0) {
+    let res = await fetch(
       `${SB_URL}/rest/v1/official_posts?id=eq.${encodeURIComponent(existing.id)}`,
       {
         method: "PATCH",
         headers: { ...hdr(token, true), Prefer: "return=minimal" },
         body: JSON.stringify({
-          ...updates,
-          updated_at: merged.updated_at,
+          ...dbPayload,
+          ...(updates.post_type ? { post_type: updates.post_type } : {}),
         }),
       }
     )
-  )
+
+    if (!res.ok) {
+      await ok(
+        await fetch(
+          `${SB_URL}/rest/v1/official_posts?id=eq.${encodeURIComponent(existing.id)}`,
+          {
+            method: "PATCH",
+            headers: { ...hdr(token, true), Prefer: "return=minimal" },
+            body: JSON.stringify(dbPayload),
+          }
+        )
+      )
+    }
+  }
+
+  const extraMeta: OfficialPostMetaExtra = {
+    layout_id: merged.layout_id || "band_pad",
+    font_family: merged.font_family || OFFICIAL_FONTS[0].cssFont,
+    photo_caption: merged.photo_caption?.trim() || null,
+    custom_type_id: merged.post_type,
+    custom_type_label: merged.custom_type_label || preset.labelBn,
+    custom_badge_text: merged.custom_badge_text || preset.badgeText,
+  }
+  await saveOfficialPostMeta(token, existing.id, extraMeta).catch(() => {})
 
   if (existing.post_id) {
     await fetch(
@@ -406,14 +800,14 @@ export async function updateOfficialPost(
         headers: { ...hdr(token, true), Prefer: "return=minimal" },
         body: JSON.stringify({
           title: merged.title.trim(),
-          heading: merged.subtitle?.trim() || preset.labelBn,
+          heading: merged.subtitle?.trim() || badgeLabel,
           body: buildNewsBody(merged),
           image_url: merged.card_image_url || merged.photo_url || null,
           hidden: !merged.is_active,
           is_featured: merged.is_pinned,
           is_pinned: merged.is_pinned,
           summary: buildNewsSummary(merged),
-          tags: ["দাপ্তরিক পোস্ট", preset.labelBn],
+          tags: ["দাপ্তরিক পোস্ট", badgeLabel],
           updated_at: merged.updated_at,
         }),
       }
@@ -437,6 +831,7 @@ export async function deleteOfficialPost(
   if (item.post_id) {
     await deletePost(token, item.post_id).catch(() => {})
   }
+  await deleteOfficialPostMeta(token, item.id)
   await ok(
     await fetch(
       `${SB_URL}/rest/v1/official_posts?id=eq.${encodeURIComponent(item.id)}`,
