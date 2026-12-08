@@ -9,9 +9,11 @@ import { BackToTop } from "@/components/portal/back-to-top"
 import { BackNavigation } from "@/components/portal/back-navigation"
 import {
   getOfficialPosts,
+  getOfficialPresets,
   OFFICIAL_POST_PRESETS,
   type OfficialPostItem,
   type OfficialPostType,
+  type OfficialPreset,
 } from "@/lib/official-posts"
 import { OfficialPostCard } from "@/components/portal/official-post-card"
 import { useLang } from "@/lib/i18n"
@@ -19,14 +21,19 @@ import { useLang } from "@/lib/i18n"
 export default function OfficialPostsPage() {
   const { pick } = useLang()
   const [items, setItems] = useState<OfficialPostItem[]>([])
+  const [presets, setPresets] = useState<OfficialPreset[]>(OFFICIAL_POST_PRESETS)
   const [loading, setLoading] = useState(true)
   const [typeFilter, setTypeFilter] = useState<"all" | OfficialPostType>("all")
   const [search, setSearch] = useState("")
 
   async function load() {
     setLoading(true)
-    const rows = await getOfficialPosts(false)
+    const [rows, presetRows] = await Promise.all([
+      getOfficialPosts(false),
+      getOfficialPresets(),
+    ])
     setItems(rows)
+    setPresets(presetRows)
     setLoading(false)
   }
 
@@ -45,6 +52,7 @@ export default function OfficialPostsPage() {
         item.body,
         item.ref_number,
         item.recipient_name,
+        item.photo_caption,
         item.issue_date,
       ]
         .filter(Boolean)
@@ -133,7 +141,7 @@ export default function OfficialPostsPage() {
                 {pick("সকল পোস্ট", "All")} ({items.length})
               </button>
 
-              {OFFICIAL_POST_PRESETS.map((p) => {
+              {presets.map((p) => {
                 const count = items.filter((x) => x.post_type === p.type).length
                 const active = typeFilter === p.type
                 return (
@@ -174,7 +182,7 @@ export default function OfficialPostsPage() {
                       <span>{pick("পিন করা দাপ্তরিক পোস্ট", "Pinned Official Post")}</span>
                     </div>
                   )}
-                  <OfficialPostCard item={item} />
+                  <OfficialPostCard item={item} presets={presets} />
                 </div>
               ))}
             </div>
