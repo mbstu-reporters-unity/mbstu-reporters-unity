@@ -14,6 +14,10 @@ export type OfficialLayoutId =
   | "classic_seal_ruled"
   | "corner_crest_frame"
   | "modern_sidebar_press"
+  | "split_banner_ribbon"
+  | "top_bottom_accent_bar"
+  | "arch_crest_certificate"
+  | "minimal_editorial_grid"
 
 export type SignatoryMode = "both" | "president" | "gs" | "custom" | "none"
 
@@ -98,7 +102,7 @@ export const OFFICIAL_LAYOUTS: OfficialLayoutTheme[] = [
   {
     id: "classic_seal_ruled",
     nameBn: "২. প্রাতিষ্ঠানিক ডাবল-রুল ও কেন্দ্রীয় লোগো",
-    descBn: "সাদা/ক্রিম হেডারে কেন্দ্রীয় লোগো, ডাবল ডিভাইডার ও বাম মার্জিন স্ট্রিপ",
+    descBn: "সাদা হেডারে কেন্দ্রীয় লোগো, ডাবল ডিভাইডার ও বাম মার্জিন স্ট্রিপ",
   },
   {
     id: "corner_crest_frame",
@@ -109,6 +113,26 @@ export const OFFICIAL_LAYOUTS: OfficialLayoutTheme[] = [
     id: "modern_sidebar_press",
     nameBn: "৪. আধুনিক সাইড-স্পাইন ও প্রেস প্যাড",
     descBn: "বাম পাশে গাঢ় রঙিন স্পাইন, আধুনিক হেডার ব্লক ও পরিচ্ছন্ন ফুটার",
+  },
+  {
+    id: "split_banner_ribbon",
+    nameBn: "৫. ডুয়াল-টোন স্প্লিট ব্যানার ও রিবন প্যাড (নতুন)",
+    descBn: "বামে রঙিন ব্র্যান্ড প্যানেল ও ডানে যোগাযোগ কার্ডসহ রিবন লেআউট",
+  },
+  {
+    id: "top_bottom_accent_bar",
+    nameBn: "৬. টপ-বটম সলিড বার ও বুলেটিন প্যাড (নতুন)",
+    descBn: "উপরে ও নিচে শক্তিশালী রঙিন বার, দুই পাশে লোগো ও পরিচ্ছন্ন মেটা সারি",
+  },
+  {
+    id: "arch_crest_certificate",
+    nameBn: "৭. আর্চ-ক্রেস্ট ও বক্সড স্মারক প্যাড (নতুন)",
+    descBn: "শীর্ষে খিলান-শৈলীর ক্রেস্ট হেডার ও মূল বক্তব্য ঘিরে মার্জিত বর্ডার বক্স",
+  },
+  {
+    id: "minimal_editorial_grid",
+    nameBn: "৮. মিনিমাল নিউজরুম ও গ্রিড হেডার প্যাড (নতুন)",
+    descBn: "বামে বড় শিরোনাম, ডানে জোড়া লোগো ও বক্স-আকৃতির স্মারক-তারিখ গ্রিড",
   },
 ]
 
@@ -658,7 +682,6 @@ export async function createOfficialPost(
   const preset = getOfficialPreset(input.post_type, presets)
   const badgeLabel = input.custom_type_label || preset.labelBn
 
-  // ১. হোমপেজের মূল সংবাদ ফিডে (posts টেবিলে) তাৎক্ষণিক প্রকাশ
   const linkedPostId = await createPostReturningId(token, {
     title: input.title.trim(),
     heading: input.subtitle?.trim() || badgeLabel,
@@ -678,7 +701,6 @@ export async function createOfficialPost(
     is_pinned: input.is_pinned,
   } as any)
 
-  // ২. official_posts টেবিলে সেভ (কাস্টম post_type চেক-কনস্ট্রেইন্ট থাকলে ফলব্যাক সহ)
   const dbPayload = extractDbColumns({
     ...input,
     post_id: linkedPostId,
@@ -704,7 +726,6 @@ export async function createOfficialPost(
   const rows: OfficialPostItem[] = await res.json()
   const created = rows[0]
 
-  // ৩. অতিরিক্ত মেটা (লেটারহেড লেআউট, ফন্ট, ছবির ক্যাপশন, কাস্টম ধরণ) সংরক্ষণ
   if (created?.id) {
     const extraMeta: OfficialPostMetaExtra = {
       layout_id: input.layout_id || "band_pad",
@@ -717,7 +738,6 @@ export async function createOfficialPost(
     await saveOfficialPostMeta(token, created.id, extraMeta).catch(() => {})
   }
 
-  // ৪. posts টেবিলে official_post_id রেফারেন্স আপডেট
   if (linkedPostId && created?.id) {
     await fetch(`${SB_URL}/rest/v1/posts?id=eq.${encodeURIComponent(linkedPostId)}`, {
       method: "PATCH",
