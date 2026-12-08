@@ -55,6 +55,7 @@ import NewsroomWorkflow from "./newsroom-workflow"
 import CouncilArchiveManager from "./council-archive-manager"
 import AlumniOpportunityManager from "./alumni-opportunity-manager"
 import AdManager from "./ad-manager"
+import OfficialPostManager from "./official-post-manager"
 import ImageSection, { useImageSection } from "../../components/portal/image-section"
 import { GlobalTextStudio } from "../../components/portal/global-text-studio"
 import FbPostComposer from "../../components/admin/fb-post-composer"
@@ -63,7 +64,7 @@ import { BackNavigation } from "../../components/portal/back-navigation"
 import {
   Menu, X, ExternalLink, LogOut, Newspaper, Bell, Radio, MessageSquare, Megaphone,
   Sparkles, Sliders, Layers, Building2, GraduationCap, Users, UserCheck,
-  Star, FileText, BookOpen, Globe2, ShieldCheck, User, Settings, Upload, Trash2,
+  Star, FileText, FileCheck2, BookOpen, Globe2, ShieldCheck, User, Settings, Upload, Trash2,
   Camera, Eye, EyeOff, Film, Briefcase, Inbox, Send, Feather, CreditCard, UserPlus,
   CalendarDays, Mail, BarChart3, Database, Search, FileEdit, History,
 } from "lucide-react"
@@ -79,7 +80,7 @@ const lbl = "text-[11px] font-semibold text-cyan-200/90 block mb-1"
 const profileLbl = "text-xs font-bold text-slate-700 block mb-1"
 
 type Tab =
-  | "posts" | "stories" | "comments" | "profile" | "leaders" | "notices"
+  | "posts" | "official_posts" | "stories" | "comments" | "profile" | "leaders" | "notices"
   | "hero" | "hero_banner" | "ticker" | "students" | "limits" | "site_settings"
   | "directors" | "categories" | "clubs" | "faculties" | "associations"
   | "social_sites" | "administration" | "community_pages" | "send_submission"
@@ -981,6 +982,7 @@ export default function AdminPage() {
         { id: "membership_apps", label: "সদস্যপদ আবেদন", icon: UserPlus, badge: appInboxCount, adminOnly: true },
         { id: "teacher_columns", label: "শিক্ষকদের কলাম মনিটরিং", icon: Feather, adminOnly: true },
         { id: "posts", label: "সংবাদ ও পোস্ট", icon: Newspaper, modOrAdmin: true },
+        { id: "official_posts", label: "দাপ্তরিক পোস্ট / Official post", icon: FileCheck2, modOrAdmin: true },
         { id: "stories", label: "ফেসবুক স্টোরিজ ও রিলস", icon: Film, modOrAdmin: true },
         { id: "notices", label: "ডিজিটাল নোটিশ", icon: Bell, noticeAccess: true },
         { id: "ticker", label: "ব্রেকিং টিকার", icon: Radio, adminOnly: true },
@@ -1243,6 +1245,16 @@ export default function AdminPage() {
 
         {tab === "backup_export" && isAdmin && (
           <BackupExportManager token={token} />
+        )}
+
+        {tab === "official_posts" && canPublishMain && (
+          <OfficialPostManager
+            token={token}
+            isAdmin={!!isAdmin}
+            authorName={me.full_name}
+            shrink={shrink}
+            onChanged={() => refresh(token, me)}
+          />
         )}
 
         {tab === "posts" && canPublishMain && (
