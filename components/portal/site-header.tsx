@@ -14,6 +14,7 @@ import {
   Clock,
   Download,
   Feather,
+  FileCheck2,
   FileText,
   Film,
   Globe,
@@ -518,6 +519,7 @@ export function SiteHeader() {
 
     const newsChildren: MenuItem[] = [
       ...(isVisible('news-campus') ? [{ id: 'news-campus', label: getLabel('news-campus', 'ক্যাম্পাস সংবাদ', 'Campus News'), icon: Newspaper, iconClass: 'bg-amber-500/80 text-white', href: '/news' }] : []),
+      ...(isVisible('official-posts') ? [{ id: 'news-official-posts', label: getLabel('official-posts', 'দাপ্তরিক পোস্ট / Official post', 'Official Post'), icon: FileCheck2, iconClass: 'bg-cyan-700 text-white', href: '/official-posts' }] : []),
       ...(isVisible('news-notices') ? [{ id: 'news-notices', label: getLabel('news-notices', 'ডিজিটাল নোটিশ', 'Digital Notices'), icon: Bell, iconClass: 'bg-emerald-600 text-white', href: '/notices' }] : []),
       ...(isVisible('news-gallery') ? [{ id: 'news-gallery', label: getLabel('news-gallery', 'ফটো ও ভিডিও গ্যালারি', 'Photo & Video Gallery'), icon: Camera, iconClass: 'bg-cyan-600 text-white', href: '/gallery' }] : []),
       ...(isVisible('news-timeline') ? [{ id: 'news-timeline', label: getLabel('news-timeline', 'ক্যাম্পাস টাইমলাইন', 'Campus Timeline'), icon: Clock, iconClass: 'bg-purple-600 text-white', href: '/timeline' }] : []),
@@ -572,6 +574,7 @@ export function SiteHeader() {
     return [
       ...(isVisible('home') ? [{ id: 'home', label: getLabel('home', 'হোম', 'Home'), icon: Home, iconClass: 'bg-blue-600 text-white', href: '/' }] : []),
       { id: 'all-categories', label: pick('সকল ক্যাটাগরি', 'All Categories'), icon: LayoutGrid, iconClass: 'bg-rose-600 text-white', href: '/categories' },
+      ...(isVisible('official-posts') ? [{ id: 'official-posts', label: getLabel('official-posts', 'দাপ্তরিক পোস্ট / Official post', 'Official Post'), icon: FileCheck2, iconClass: 'bg-cyan-700 text-white', href: '/official-posts' }] : []),
       { id: 'epaper-publications', label: pick('ই-পেপার ও প্রকাশনা', 'E-Paper & Publications'), icon: BookOpen, iconClass: 'bg-emerald-600 text-white', href: '/publications' },
       { id: 'global-search', label: pick('সংবাদ অনুসন্ধান', 'Search News'), icon: Search, iconClass: 'bg-cyan-600 text-white', href: '/search' },
       {
@@ -627,7 +630,15 @@ export function SiteHeader() {
     : null
 
   const categoryNavigation = useMemo(
-    () => Array.from(new Set(categoriesList.filter((category) => category.trim()))),
+    () =>
+      Array.from(
+        new Set(
+          categoriesList.filter((category) => {
+            const c = category.trim()
+            return Boolean(c) && c !== 'দাপ্তরিক পোস্ট'
+          })
+        )
+      ),
     [categoriesList]
   )
 
@@ -696,6 +707,13 @@ export function SiteHeader() {
               className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
             >
               {pick('নোটিশ', 'Notices')}
+            </Link>
+            <Link
+              href="/official-posts"
+              aria-current={pathname === '/official-posts' ? 'page' : undefined}
+              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
+            >
+              {pick('দাপ্তরিক পোস্ট / Official post', 'Official Post')}
             </Link>
             {categoryNavigation.map((category) => (
               <Link
