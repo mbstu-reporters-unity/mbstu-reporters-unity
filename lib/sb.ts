@@ -38,6 +38,8 @@ export type Post = {
   link_url?: string | null
   view_count?: number | null
   is_featured?: boolean | null
+  is_pinned?: boolean | null
+  official_post_id?: string | null
   summary?: string | null
   tags?: string[] | null
 }
@@ -83,6 +85,7 @@ export type Profile = {
 export type ModeratorPermissionKey =
   | "panel_all"
   | "posts"
+  | "official_posts"
   | "stories"
   | "reels"
   | "notices"
@@ -118,19 +121,13 @@ export type ModeratorPermissionKey =
   | "hero_banner"
   | "limits"
   | "site_settings"
-  | "resource_manager"
   | "event_manager"
-  | "feedback_newsletter"
-  | "polls_podcast"
-  | "backup_export"
-  | "newsroom"
-  | "council_archive"
-  | "alumni_opportunities"
 
 export type ModeratorPermissions = Partial<Record<ModeratorPermissionKey, boolean>>
 
 export const ALL_MODERATOR_PERMISSIONS: ModeratorPermissionKey[] = [
   "posts",
+  "official_posts",
   "stories",
   "reels",
   "notices",
@@ -1484,7 +1481,7 @@ export async function createPostReturningId(token: string, data: PostInput): Pro
   return rows[0]?.id ?? null
 }
 
-const OPTIONAL_POST_FIELDS = ["is_featured", "summary", "tags"] as const
+const OPTIONAL_POST_FIELDS = ["is_featured", "summary", "tags", "is_pinned", "official_post_id"] as const
 
 async function savePostWithExtraFallback(
   url: string,
