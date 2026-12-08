@@ -279,6 +279,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     items: [
       { id: "home", defaultLabel: "হোম", labelBn: "হোম", labelEn: "Home", visible: true },
       { id: "editorial", defaultLabel: "সম্পাদকীয় ও মতামত", labelBn: "সম্পাদকীয় ও মতামত", labelEn: "Editorial & Opinion", visible: true },
+      { id: "official-posts", defaultLabel: "দাপ্তরিক পোস্ট / Official post", labelBn: "দাপ্তরিক পোস্ট / Official post", labelEn: "Official Post", visible: true },
       { id: "university", defaultLabel: "বিশ্ববিদ্যালয়", labelBn: "বিশ্ববিদ্যালয়", labelEn: "University", visible: true },
       { id: "univ-admin", defaultLabel: "প্রশাসন ও দপ্তর", labelBn: "প্রশাসন ও দপ্তর", labelEn: "Administration", visible: true },
       { id: "univ-faculties", defaultLabel: "অনুষদ ও বিভাগ", labelBn: "অনুষদ ও বিভাগ", labelEn: "Faculties & Depts", visible: true },
