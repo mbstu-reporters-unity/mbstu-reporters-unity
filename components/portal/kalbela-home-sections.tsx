@@ -8,11 +8,13 @@ import { CommunityPagesSection } from "@/components/portal/community-pages-secti
 import { FbReelsSection } from "@/components/portal/fb-reels-section"
 import { LeadershipSection } from "@/components/portal/leadership-section"
 import { NoticeBoard } from "@/components/portal/notice-board"
+import { OfficialPostCard } from "@/components/portal/official-post-card"
 import { PollWidget } from "@/components/portal/poll-widget"
 import { StudentCorner } from "@/components/portal/student-corner"
 import { HomepageTransitionSection } from "@/components/portal/homepage-transition-sections"
 import type { AdBannerItem } from "@/lib/ads"
 import type { FacultyWithDepartments } from "@/lib/faculties"
+import type { OfficialPostItem, OfficialPreset } from "@/lib/official-posts"
 import type { HomeSectionConfig, SiteSettings } from "@/lib/site-settings"
 import type { Notice } from "@/lib/notices"
 import { CAT_CLUB, CAT_STUDENT, type Post } from "@/lib/sb"
@@ -29,6 +31,19 @@ function isSectionVisible(sections: HomeSectionConfig[], key: string): boolean {
 
 function isOfficialNewsPost(post: Post): boolean {
   return Boolean(post.official_post_id) || post.category === "দাপ্তরিক পোস্ট"
+}
+
+function findMatchedOfficialPost(
+  post: Post,
+  officialPosts: OfficialPostItem[]
+): OfficialPostItem | null {
+  return (
+    officialPosts.find(
+      (op) =>
+        (post.official_post_id && op.id === post.official_post_id) ||
+        op.post_id === post.id
+    ) || null
+  )
 }
 
 function postExcerpt(post: Post, max = 165): string {
@@ -64,7 +79,81 @@ function formatRelativeBn(iso: string, nowMs: number): string {
   return formatBanglaDate(iso)
 }
 
-/* আমার দেশ স্টাইল হরাইজন্টাল লিস্ট কার্ড (বামে অথবা ডানে ১৬:১০ কভার ছবি + পূর্ণ শিরোনাম + নিচে ডানে সময়) */
+/* দাপ্তরিক পোস্টের পূর্ণ A4 প্রিভিউ রেন্ডারার (হোমপেজ ও ক্যাটাগরি ব্লকের জন্য) */
+function OfficialPostHomePreview({
+  post,
+  officialPost,
+  settings,
+  presets,
+  nowMs,
+  showMetaHeader = false,
+}: {
+  post: Post
+  officialPost: OfficialPostItem | null
+  settings: SiteSettings
+  presets: OfficialPreset[]
+  nowMs: number
+  showMetaHeader?: boolean
+}) {
+  return (
+    <div className="space-y-3">
+      {showMetaHeader && (
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {post.is_pinned && (
+              <span className="inline-flex items-center gap-1 bg-amber-500 text-slate-950 px-2.5 py-0.5 text-[11px] font-extrabold">
+                <Pin className="size-3" aria-hidden="true" /> পিন করা
+              </span>
+            )}
+            {post.category && (
+              <span className="inline-block bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/25 px-2.5 py-0.5 text-[11px] font-bold text-[var(--theme-brand)]">
+                {post.category}
+              </span>
+            )}
+          </div>
+          <Link href={`/post/${post.id}`} className="group block">
+            <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-extrabold leading-[1.32] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+              {post.title}
+            </h2>
+          </Link>
+        </div>
+      )}
+
+      {officialPost ? (
+        <OfficialPostCard
+          item={officialPost}
+          settings={settings}
+          presets={presets}
+          cardHref={`/post/${post.id}`}
+        />
+      ) : (
+        <Link href={`/post/${post.id}`} className="block">
+          <div className="mx-auto w-full max-w-[680px] aspect-[210/297] overflow-hidden bg-white shadow-lg border border-[var(--theme-card-border)]">
+            <KalbelaPostImage
+              src={post.image_url}
+              alt={post.title}
+              className="size-full"
+              fit="contain"
+            />
+          </div>
+        </Link>
+      )}
+
+      {showMetaHeader && postExcerpt(post, 220) && (
+        <p className="text-sm sm:text-base leading-relaxed text-[var(--theme-text-body)]">
+          {postExcerpt(post, 220)}
+        </p>
+      )}
+
+      <div className="flex items-center justify-end gap-1.5 text-xs font-medium text-[var(--theme-text-muted)]">
+        <Clock3 className="size-3.5" aria-hidden="true" />
+        <span>{formatRelativeBn(post.created_at, nowMs)}</span>
+      </div>
+    </div>
+  )
+}
+
+/* হরাইজন্টাল লিস্ট কার্ড */
 function AmarDeshListRow({
   post,
   nowMs,
@@ -74,6 +163,7 @@ function AmarDeshListRow({
   nowMs: number
   thumbSide?: "left" | "right"
 }) {
+  const isOfficial = isOfficialNewsPost(post)
   return (
     <Link
       href={`/post/${post.id}`}
@@ -81,12 +171,16 @@ function AmarDeshListRow({
         thumbSide === "right" ? "flex-row-reverse" : "flex-row"
       }`}
     >
-      <div className="aspect-[16/10] w-28 sm:w-36 shrink-0 overflow-hidden bg-[var(--theme-media-bg)]">
+      <div
+        className={`${
+          isOfficial ? "aspect-[210/297] w-20 sm:w-24 bg-white border border-[var(--theme-card-border)]" : "aspect-[16/10] w-28 sm:w-36 bg-[var(--theme-media-bg)]"
+        } shrink-0 overflow-hidden`}
+      >
         <KalbelaPostImage
           src={post.image_url}
           alt={post.title}
           className="size-full transition-transform duration-300 group-hover:scale-105"
-          fit={isOfficialNewsPost(post) ? "contain" : "cover"}
+          fit={isOfficial ? "contain" : "cover"}
         />
       </div>
 
@@ -108,7 +202,7 @@ function AmarDeshListRow({
   )
 }
 
-/* প্যাটার্ন খ: ছবির নিচে ডার্ক গ্রেডিয়েন্টে সাদা শিরোনাম + উপরে ডানে সময় পিল (আমার দেশের প্রবাস/শিক্ষা/স্বাস্থ্য স্টাইল) */
+/* প্যাটার্ন খ: ছবির নিচে ডার্ক গ্রেডিয়েন্টে সাদা শিরোনাম + উপরে ডানে সময় পিল */
 function OverlayLeadCard({ post, nowMs }: { post: Post; nowMs: number }) {
   return (
     <Link
@@ -120,7 +214,7 @@ function OverlayLeadCard({ post, nowMs }: { post: Post; nowMs: number }) {
           src={post.image_url}
           alt={post.title}
           className="size-full transition-transform duration-300 group-hover:scale-105"
-          fit={isOfficialNewsPost(post) ? "contain" : "cover"}
+          fit="cover"
         />
       </div>
 
@@ -147,7 +241,7 @@ function OverlayLeadCard({ post, nowMs }: { post: Post; nowMs: number }) {
   )
 }
 
-/* প্যাটার্ন ক: ছবির নিচে শিরোনাম + ২ লাইন সারাংশ + সময় (আমার দেশের স্পেশাল/আইন-আদালত/রাজনীতি স্টাইল) */
+/* প্যাটার্ন ক: ছবির নিচে শিরোনাম + ২ লাইন সারাংশ + সময় */
 function ClassicCategoryLeadCard({ post, nowMs }: { post: Post; nowMs: number }) {
   const excerpt = postExcerpt(post, 150)
   return (
@@ -157,7 +251,7 @@ function ClassicCategoryLeadCard({ post, nowMs }: { post: Post; nowMs: number })
           src={post.image_url}
           alt={post.title}
           className="size-full transition-transform duration-300 group-hover:scale-102"
-          fit={isOfficialNewsPost(post) ? "contain" : "cover"}
+          fit="cover"
         />
       </div>
       <div className="pt-3 pb-2 space-y-1.5">
@@ -188,15 +282,22 @@ function CategoryBlock({
   posts,
   patternIndex,
   nowMs,
+  officialPosts,
+  officialPresets,
+  settings,
 }: {
   category: string
   posts: Post[]
   patternIndex: number
   nowMs: number
+  officialPosts: OfficialPostItem[]
+  officialPresets: OfficialPreset[]
+  settings: SiteSettings
 }) {
   const pattern = patternIndex % 3
   const lead = posts[0]
   const rest = posts.slice(1, 4)
+  const isOfficialBlock = category === "দাপ্তরিক পোস্ট" || (lead && isOfficialNewsPost(lead))
 
   return (
     <section
@@ -204,16 +305,23 @@ function CategoryBlock({
       aria-label={`${category} বিভাগ`}
     >
       <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 space-y-3.5">
-        {/* আমার দেশের মতো সেকশন শিরোনাম (নিচে গাঢ় দাগ ও ডানে → লিংক) */}
         <div className="flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2">
           <Link
-            href={`/category/${encodeURIComponent(category)}`}
+            href={
+              category === "দাপ্তরিক পোস্ট"
+                ? "/official-posts"
+                : `/category/${encodeURIComponent(category)}`
+            }
             className="inline-block border-b-2 border-[var(--theme-brand)] pb-1 -mb-[9px] font-serif text-lg sm:text-xl font-extrabold text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] transition-colors"
           >
             {category}
           </Link>
           <Link
-            href={`/category/${encodeURIComponent(category)}`}
+            href={
+              category === "দাপ্তরিক পোস্ট"
+                ? "/official-posts"
+                : `/category/${encodeURIComponent(category)}`
+            }
             aria-label={`${category} বিভাগের সব সংবাদ`}
             className="flex size-7.5 items-center justify-center border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] transition"
           >
@@ -221,44 +329,64 @@ function CategoryBlock({
           </Link>
         </div>
 
-        {/* ৩টি ভিন্ন প্যাটার্নে রেন্ডারিং */}
-        {pattern === 0 && lead && (
-          <div>
-            <ClassicCategoryLeadCard post={lead} nowMs={nowMs} />
+        {isOfficialBlock && lead ? (
+          <div className="space-y-4">
+            <OfficialPostHomePreview
+              post={lead}
+              officialPost={findMatchedOfficialPost(lead, officialPosts)}
+              settings={settings}
+              presets={officialPresets}
+              nowMs={nowMs}
+            />
             {rest.length > 0 && (
-              <div className="mt-1 divide-y divide-[var(--theme-card-border)] border-t border-[var(--theme-card-border)]">
+              <div className="divide-y divide-[var(--theme-card-border)] border-t border-[var(--theme-card-border)]">
                 {rest.map((post) => (
                   <AmarDeshListRow key={post.id} post={post} nowMs={nowMs} thumbSide="left" />
                 ))}
               </div>
             )}
           </div>
-        )}
+        ) : (
+          <>
+            {pattern === 0 && lead && (
+              <div>
+                <ClassicCategoryLeadCard post={lead} nowMs={nowMs} />
+                {rest.length > 0 && (
+                  <div className="mt-1 divide-y divide-[var(--theme-card-border)] border-t border-[var(--theme-card-border)]">
+                    {rest.map((post) => (
+                      <AmarDeshListRow key={post.id} post={post} nowMs={nowMs} thumbSide="left" />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
-        {pattern === 1 && lead && (
-          <div>
-            <OverlayLeadCard post={lead} nowMs={nowMs} />
-            {rest.length > 0 && (
-              <div className="mt-2 divide-y divide-[var(--theme-card-border)]">
-                {rest.map((post) => (
-                  <AmarDeshListRow key={post.id} post={post} nowMs={nowMs} thumbSide="left" />
+            {pattern === 1 && lead && (
+              <div>
+                <OverlayLeadCard post={lead} nowMs={nowMs} />
+                {rest.length > 0 && (
+                  <div className="mt-2 divide-y divide-[var(--theme-card-border)]">
+                    {rest.map((post) => (
+                      <AmarDeshListRow key={post.id} post={post} nowMs={nowMs} thumbSide="left" />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {pattern === 2 && (
+              <div className="divide-y divide-[var(--theme-card-border)]">
+                {posts.slice(0, 4).map((post, i) => (
+                  <AmarDeshListRow
+                    key={post.id}
+                    post={post}
+                    nowMs={nowMs}
+                    thumbSide={i % 2 === 1 ? "right" : "left"}
+                  />
                 ))}
               </div>
             )}
-          </div>
-        )}
-
-        {pattern === 2 && (
-          <div className="divide-y divide-[var(--theme-card-border)]">
-            {posts.slice(0, 4).map((post, i) => (
-              <AmarDeshListRow
-                key={post.id}
-                post={post}
-                nowMs={nowMs}
-                thumbSide={i % 2 === 1 ? "right" : "left"}
-              />
-            ))}
-          </div>
+          </>
         )}
       </div>
     </section>
@@ -276,6 +404,8 @@ export function KalbelaHomeSections({
   reels,
   adBanners,
   limits,
+  officialPosts = [],
+  officialPresets = [],
 }: {
   settings: SiteSettings
   posts: Post[]
@@ -287,6 +417,8 @@ export function KalbelaHomeSections({
   reels: ReelItem[]
   adBanners: AdBannerItem[]
   limits: Record<string, number>
+  officialPosts?: OfficialPostItem[]
+  officialPresets?: OfficialPreset[]
 }) {
   const sections = settings.homeSections.sections
   const visiblePosts = posts.filter((post) => !post.hidden && !post.page_id)
@@ -336,87 +468,112 @@ export function KalbelaHomeSections({
 
   return (
     <div className="bg-transparent text-[var(--theme-text-body)] overflow-x-hidden">
-      {/* ১. প্রধান সংবাদ ও আমার দেশ স্টাইলের অল্টারনেটিং নিউজ ফিড */}
+      {/* ১. প্রধান সংবাদ ও নিউজ ফিড */}
       {isSectionVisible(sections, "general_news") && leadPost && (
         <section id="general-news" className="border-b border-[var(--theme-card-border)] py-4 sm:py-6 bg-transparent">
           <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 space-y-5">
-            {/* লিড নিউজ #১: শিরোনাম উপরে, বড় ছবি মাঝে, সারাংশ ও সময় নিচে (আমার দেশ স্টাইল) */}
-            <Link href={`/post/${leadPost.id}`} className="group block space-y-3 border-b border-[var(--theme-card-border)] pb-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  {leadPost.is_pinned && (
-                    <span className="inline-flex items-center gap-1 bg-amber-500 text-slate-950 px-2.5 py-0.5 text-[11px] font-extrabold">
-                      <Pin className="size-3" aria-hidden="true" /> পিন করা
-                    </span>
-                  )}
-                  {leadPost.category && (
-                    <span className="inline-block bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/25 px-2.5 py-0.5 text-[11px] font-bold text-[var(--theme-brand)]">
-                      {leadPost.category}
-                    </span>
-                  )}
-                </div>
-                <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-extrabold leading-[1.32] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
-                  {leadPost.title}
-                </h2>
-              </div>
-
-              <div className="aspect-[16/9] max-h-[520px] w-full overflow-hidden bg-[var(--theme-media-bg)]">
-                <KalbelaPostImage
-                  src={leadPost.image_url}
-                  alt={leadPost.title}
-                  className="size-full transition-transform duration-300 group-hover:scale-101"
-                  fit={isOfficialNewsPost(leadPost) ? "contain" : "cover"}
+            {isOfficialNewsPost(leadPost) ? (
+              <div className="border-b border-[var(--theme-card-border)] pb-5">
+                <OfficialPostHomePreview
+                  post={leadPost}
+                  officialPost={findMatchedOfficialPost(leadPost, officialPosts)}
+                  settings={settings}
+                  presets={officialPresets}
+                  nowMs={initialNow}
+                  showMetaHeader
                 />
               </div>
-
-              {postExcerpt(leadPost, 220) && (
-                <p className="text-sm sm:text-base leading-relaxed text-[var(--theme-text-body)]">
-                  {postExcerpt(leadPost, 220)}
-                </p>
-              )}
-
-              <div className="flex items-center justify-end gap-1.5 text-xs font-medium text-[var(--theme-text-muted)]">
-                <Clock3 className="size-3.5" aria-hidden="true" />
-                <span>{formatRelativeBn(leadPost.created_at, initialNow)}</span>
-              </div>
-            </Link>
-
-            <AdSlot slot="home_mid_1" prefetchedAds={adBanners} />
-
-            {/* দ্বিতীয় বড় সংবাদ (ভিডিও হলে প্লে বাটন সহ) */}
-            {secondFeaturedPost && (
-              <Link href={`/post/${secondFeaturedPost.id}`} className="group block border-b border-[var(--theme-card-border)] pb-4">
-                <div className="relative aspect-[16/9] max-h-80 w-full overflow-hidden bg-[var(--theme-media-bg)]">
-                  <KalbelaPostImage
-                    src={secondFeaturedPost.image_url}
-                    alt={secondFeaturedPost.title}
-                    className="size-full transition-transform duration-300 group-hover:scale-102"
-                    fit={isOfficialNewsPost(secondFeaturedPost) ? "contain" : "cover"}
-                  />
-                  {secondFeaturedPost.video_url && (
-                    <span className="hero-daylight-dark-surface absolute right-3 top-3 flex size-9 items-center justify-center rounded bg-[#c8102e] text-white shadow">
-                      <Play className="size-4 fill-current ml-0.5" aria-hidden="true" />
-                    </span>
-                  )}
-                </div>
-                <div className="pt-2.5 space-y-1.5">
-                  <h3 className="font-serif text-lg sm:text-2xl font-bold leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
-                    {secondFeaturedPost.is_pinned && (
-                      <span className="mr-1.5 inline-flex items-center gap-0.5 bg-amber-500 text-slate-950 px-2 py-0.5 text-[10px] font-extrabold align-middle">
+            ) : (
+              <Link href={`/post/${leadPost.id}`} className="group block space-y-3 border-b border-[var(--theme-card-border)] pb-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {leadPost.is_pinned && (
+                      <span className="inline-flex items-center gap-1 bg-amber-500 text-slate-950 px-2.5 py-0.5 text-[11px] font-extrabold">
                         <Pin className="size-3" aria-hidden="true" /> পিন করা
                       </span>
                     )}
-                    {secondFeaturedPost.title}
-                  </h3>
-                  <div className="flex items-center justify-end gap-1 text-[11px] font-medium text-[var(--theme-text-muted)]">
-                    <Clock3 className="size-3" aria-hidden="true" />
-                    <span>{formatRelativeBn(secondFeaturedPost.created_at, initialNow)}</span>
+                    {leadPost.category && (
+                      <span className="inline-block bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/25 px-2.5 py-0.5 text-[11px] font-bold text-[var(--theme-brand)]">
+                        {leadPost.category}
+                      </span>
+                    )}
                   </div>
+                  <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-extrabold leading-[1.32] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+                    {leadPost.title}
+                  </h2>
+                </div>
+
+                <div className="aspect-[16/9] max-h-[520px] w-full overflow-hidden bg-[var(--theme-media-bg)]">
+                  <KalbelaPostImage
+                    src={leadPost.image_url}
+                    alt={leadPost.title}
+                    className="size-full transition-transform duration-300 group-hover:scale-101"
+                    fit="cover"
+                  />
+                </div>
+
+                {postExcerpt(leadPost, 220) && (
+                  <p className="text-sm sm:text-base leading-relaxed text-[var(--theme-text-body)]">
+                    {postExcerpt(leadPost, 220)}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-end gap-1.5 text-xs font-medium text-[var(--theme-text-muted)]">
+                  <Clock3 className="size-3.5" aria-hidden="true" />
+                  <span>{formatRelativeBn(leadPost.created_at, initialNow)}</span>
                 </div>
               </Link>
             )}
 
-            {/* লিস্ট গ্রুপ ১: বামে ছবি, ডানে শিরোনাম ও সময় */}
+            <AdSlot slot="home_mid_1" prefetchedAds={adBanners} />
+
+            {/* দ্বিতীয় বড় সংবাদ */}
+            {secondFeaturedPost && (
+              isOfficialNewsPost(secondFeaturedPost) ? (
+                <div className="border-b border-[var(--theme-card-border)] pb-5">
+                  <OfficialPostHomePreview
+                    post={secondFeaturedPost}
+                    officialPost={findMatchedOfficialPost(secondFeaturedPost, officialPosts)}
+                    settings={settings}
+                    presets={officialPresets}
+                    nowMs={initialNow}
+                    showMetaHeader
+                  />
+                </div>
+              ) : (
+                <Link href={`/post/${secondFeaturedPost.id}`} className="group block border-b border-[var(--theme-card-border)] pb-4">
+                  <div className="relative aspect-[16/9] max-h-80 w-full overflow-hidden bg-[var(--theme-media-bg)]">
+                    <KalbelaPostImage
+                      src={secondFeaturedPost.image_url}
+                      alt={secondFeaturedPost.title}
+                      className="size-full transition-transform duration-300 group-hover:scale-102"
+                      fit="cover"
+                    />
+                    {secondFeaturedPost.video_url && (
+                      <span className="hero-daylight-dark-surface absolute right-3 top-3 flex size-9 items-center justify-center rounded bg-[#c8102e] text-white shadow">
+                        <Play className="size-4 fill-current ml-0.5" aria-hidden="true" />
+                      </span>
+                    )}
+                  </div>
+                  <div className="pt-2.5 space-y-1.5">
+                    <h3 className="font-serif text-lg sm:text-2xl font-bold leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
+                      {secondFeaturedPost.is_pinned && (
+                        <span className="mr-1.5 inline-flex items-center gap-0.5 bg-amber-500 text-slate-950 px-2 py-0.5 text-[10px] font-extrabold align-middle">
+                          <Pin className="size-3" aria-hidden="true" /> পিন করা
+                        </span>
+                      )}
+                      {secondFeaturedPost.title}
+                    </h3>
+                    <div className="flex items-center justify-end gap-1 text-[11px] font-medium text-[var(--theme-text-muted)]">
+                      <Clock3 className="size-3" aria-hidden="true" />
+                      <span>{formatRelativeBn(secondFeaturedPost.created_at, initialNow)}</span>
+                    </div>
+                  </div>
+                </Link>
+              )
+            )}
+
+            {/* লিস্ট গ্রুপ ১ */}
             {firstListGroup.length > 0 && (
               <div className="divide-y divide-[var(--theme-card-border)]">
                 {firstListGroup.map((post) => (
@@ -427,7 +584,7 @@ export function KalbelaHomeSections({
 
             <AdSlot slot="home_mid_2" prefetchedAds={adBanners} />
 
-            {/* লিস্ট গ্রুপ ২: বামে শিরোনাম ও সময়, ডানে ছবি (অল্টারনেটিং রিদম) */}
+            {/* লিস্ট গ্রুপ ২ */}
             {secondListGroup.length > 0 && (
               <div className="divide-y divide-[var(--theme-card-border)] border-t border-[var(--theme-card-border)]">
                 {secondListGroup.map((post) => (
@@ -444,7 +601,7 @@ export function KalbelaHomeSections({
         <NumberedHeadlines latestPosts={latestPosts} popularPosts={popular} />
       )}
 
-      {/* ৩. ক্যাম্পাস স্টোরিজ (যদি আলাদা স্টোরি থাকে; রিলসের সাথে ডুপ্লিকেট হবে না) */}
+      {/* ৩. ক্যাম্পাস স্টোরিজ */}
       {isSectionVisible(sections, "stories") && (
         <StoryMediaTabs
           stories={storiesWithViews}
@@ -452,7 +609,7 @@ export function KalbelaHomeSections({
         />
       )}
 
-      {/* ৪. অনুষদ ও বিভাগ দ্রুত খুঁজুন (উইজেট আকারে, ডুপ্লিকেট পোস্ট ছাড়া) */}
+      {/* ৪. অনুষদ ও বিভাগ দ্রুত খুঁজুন */}
       {isSectionVisible(sections, "departments") && (
         <section className="border-b border-[var(--theme-card-border)] py-5 bg-transparent" aria-labelledby="department-quick-filter-title">
           <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
@@ -478,7 +635,7 @@ export function KalbelaHomeSections({
         <NoticeBoard prefetchedNotices={notices} initialNow={initialNow} />
       )}
 
-      {/* ৬. অনলাইন জরিপ + ভিডিও সেকশন (একবারই দেখাবে) */}
+      {/* ৬. অনলাইন জরিপ + ভিডিও সেকশন */}
       {(isSectionVisible(sections, "polls") || isSectionVisible(sections, "reels")) && (
         <section className="border-b border-[var(--theme-card-border)] py-5 sm:py-7 bg-transparent">
           <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-3 sm:px-6 lg:grid-cols-2 lg:px-8 items-start">
@@ -503,7 +660,7 @@ export function KalbelaHomeSections({
         </section>
       )}
 
-      {/* ৭. বৈচিত্র্যময় ক্যাটাগরি ব্লকসমূহ (৩টি আলাদা আমার দেশ প্যাটার্নে) */}
+      {/* ৭. বৈচিত্র্যময় ক্যাটাগরি ব্লকসমূহ */}
       {isSectionVisible(sections, "category_sections") &&
         categoryBlocks.map((entry, idx) => (
           <CategoryBlock
@@ -512,6 +669,9 @@ export function KalbelaHomeSections({
             posts={entry.posts}
             patternIndex={idx}
             nowMs={initialNow}
+            officialPosts={officialPosts}
+            officialPresets={officialPresets}
+            settings={settings}
           />
         ))}
 
@@ -520,7 +680,7 @@ export function KalbelaHomeSections({
         <KalbelaPhotoGallery posts={photoPosts} />
       )}
 
-      {/* অ্যাডমিন প্যানেল থেকে ঐচ্ছিকভাবে চালু করা গেলে নিচের সেকশনগুলো দেখাবে */}
+      {/* ঐচ্ছিক সেকশনসমূহ */}
       {isSectionVisible(sections, "community_feed") && <CommunityFeed />}
       {isSectionVisible(sections, "student_corner") && <StudentCorner />}
       {isSectionVisible(sections, "club_news") && <ClubNews allowFallback={false} />}
