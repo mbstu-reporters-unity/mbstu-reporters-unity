@@ -17,6 +17,9 @@ import RichGallery from '@/components/portal/rich-gallery'
 import { FormattedText } from '@/components/portal/formatted-text'
 import { ArticleReaderControls } from '@/components/portal/article-reader-controls'
 import { KalbelaPostImage } from '@/components/portal/kalbela-post-image'
+import { OfficialPostCard } from '@/components/portal/official-post-card'
+import { getOfficialPostByPostId, getOfficialPresets } from '@/lib/official-posts'
+import { getSiteSettings } from '@/lib/site-settings'
 import { TopBar } from '@/components/portal/top-bar'
 import { SiteHeader } from '@/components/portal/site-header'
 import { SiteFooter } from '@/components/portal/site-footer'
@@ -65,7 +68,6 @@ function formatBanglaDateTime(val?: string | null): string {
 function splitBodyIntoParagraphs(body?: string | null): string[] {
   if (!body?.trim()) return []
 
-  // ১. যদি এইচটিএমএল প্যারাগ্রাফ <p> থাকে, তবে প্রতিটি <p> কে আলাদা প্যারাগ্রাফ করা
   if (/<\/p\s*>/i.test(body)) {
     const paragraphs = body.match(/<p\b[^>]*>[\s\S]*?<\/p\s*>/gi) || []
     const remainder = body.replace(/<p\b[^>]*>[\s\S]*?<\/p\s*>/gi, '').trim()
@@ -79,13 +81,11 @@ function splitBodyIntoParagraphs(body?: string | null): string[] {
     return [body]
   }
 
-  // ২. নতুন লাইন (\n) দিয়ে বিভক্ত করা
   const rawLines = body
     .split(/\r?\n+/)
     .map((l) => l.trim())
     .filter(Boolean)
 
-  // ৩. প্রতি ২-৩ বাক্যে সুন্দর সংবাদপত্র প্যারাগ্রাফে রূপান্তর
   const finalParagraphs: string[] = []
 
   for (const line of rawLines) {
@@ -167,12 +167,19 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const post = await loadPost(id)
   if (!post) notFound()
 
-  const [comments, rows, relatedPosts, adBanners] = await Promise.all([
-    getApprovedComments(id),
-    getImagesMeta('post', id),
-    getRelatedPosts(id, post.category),
-    getAdBanners(),
-  ])
+  const isOfficial = Boolean(post.official_post_id) || post.category === 'দাপ্তরিক পোস্ট'
+
+  const [comments, rows, relatedPosts, adBanners, officialPost, siteSettings, officialPresets] =
+    await Promise.all([
+      getApprovedComments(id),
+      getImagesMeta('post', id),
+      getRelatedPosts(id, post.category),
+      getAdBanners(),
+      isOfficial ? getOfficialPostByPostId(id, post.official_post_id) : Promise.resolve(null),
+      isOfficial ? getSiteSettings() : Promise.resolve(undefined),
+      isOfficial ? getOfficialPresets() : Promise.resolve(undefined),
+    ])
+
   const layout = rows.length > 0 ? await getLayout('post', id) : 'grid'
   const items =
     rows.length > 0
@@ -197,7 +204,11 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const subheading =
     post.heading?.trim() && post.heading.trim() !== post.title.trim() ? post.heading.trim() : null
   const safeExternalLink =
-    post.link_url && /^https?:\/\//i.test(post.link_url.trim()) ? post.link_url.trim() : null
+    post.link_url && /^https?:\/\//i.test(post.link_url.trim())
+      ? post.link_url.trim()
+      : post.link_url?.startsWith('/')
+        ? post.link_url.trim()
+        : null
   const bodyParagraphs = splitBodyIntoParagraphs(post.body)
   const insertAfter = bodyParagraphs.length >= 3 ? 3 : 0
   const inlineRelated = insertAfter > 0 ? relatedPosts[0] || null : null
@@ -238,7 +249,6 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           dangerouslySetInnerHTML={{ __html: jsonLd }}
         />
 
-        {/* কন্টেইনার — খোলামেলা ও পূর্ণাঙ্গ পড়ার ক্যানভাস */}
         <article
           className="mx-auto max-w-4xl space-y-4 rounded-none px-4 py-3.5 sm:space-y-6 sm:px-6 sm:py-6 md:border"
           style={{
@@ -257,7 +267,13 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             </Link>
             <ChevronRight className="size-3.5 text-[var(--theme-text-muted)] opacity-70" aria-hidden="true" />
             <Link
-              href={pageInfo ? `/p/${pageInfo.slug}` : `/category/${encodeURIComponent(category)}`}
+              href={
+                isOfficial
+                  ? '/official-posts'
+                  : pageInfo
+                    ? `/p/${pageInfo.slug}`
+                    : `/category/${encodeURIComponent(category)}`
+              }
               className="font-bold text-sky-700 [html:not([data-theme='daylight-light']):not([data-theme='pure-frost'])_&]:text-sky-300 hover:underline"
             >
               {pageInfo?.name || category}
@@ -275,7 +291,6 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               </p>
             )}
 
-            {/* ৪ নং মেটা সারি — ১০০% পূর্বের মতো রাখা হয়েছে */}
             <div
               className="space-y-2 border-t border-[var(--theme-card-border)] pt-3 text-[13.5px] sm:text-sm font-normal text-[var(--theme-text-body)]"
               style={{ fontWeight: 400, textShadow: 'none' }}
@@ -310,7 +325,6 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             </div>
           </header>
 
-          {/* ৪ নং সোশ্যাল শেয়ার ও ফন্ট সাইজ কন্ট্রোল — ১০০% পূর্বের মতো রাখা হয়েছে */}
           <ArticleReaderControls
             postId={id}
             title={post.title}
@@ -321,40 +335,64 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             canonicalUrl={`${BASE}/post/${id}`}
           >
             <div className="space-y-4">
-              {/* ৫ নং সমাধান: মূল ফিচার ছবি ও ক্যাপশনের পর আরামদায়ক স্পেস */}
-              {items.length === 1 && (
-                <div className="-mx-4 sm:mx-0">
-                  <KalbelaPostImage
-                    src={items[0].url}
-                    alt={items[0].caption || post.title}
-                    className="aspect-[16/10] sm:aspect-video max-h-[520px] w-full"
-                    fit="cover"
-                    caption={items[0].caption || 'ছবি : সংগৃহীত'}
-                    credit={items[0].credit}
-                  />
-                </div>
+              {/* দাপ্তরিক পোস্ট হলে সম্পূর্ণ A4 প্রিভিউ ও 300 DPI ডাউনলোড কার্ড দেখানো হবে */}
+              {isOfficial ? (
+                officialPost ? (
+                  <div className="py-1">
+                    <OfficialPostCard
+                      item={officialPost}
+                      settings={siteSettings}
+                      presets={officialPresets}
+                      hideReadLink
+                    />
+                  </div>
+                ) : items.length > 0 ? (
+                  <div className="mx-auto w-full max-w-[680px]">
+                    <KalbelaPostImage
+                      src={items[0].url}
+                      alt={items[0].caption || post.title}
+                      className="aspect-[210/297] w-full bg-white border border-[var(--theme-card-border)] shadow-lg"
+                      fit="contain"
+                      caption={items[0].caption || 'দাপ্তরিক পোস্ট (A4)'}
+                      credit={items[0].credit}
+                    />
+                  </div>
+                ) : null
+              ) : (
+                <>
+                  {items.length === 1 && (
+                    <div className="-mx-4 sm:mx-0">
+                      <KalbelaPostImage
+                        src={items[0].url}
+                        alt={items[0].caption || post.title}
+                        className="aspect-[16/10] sm:aspect-video max-h-[520px] w-full"
+                        fit="cover"
+                        caption={items[0].caption || 'ছবি : সংগৃহীত'}
+                        credit={items[0].credit}
+                      />
+                    </div>
+                  )}
+
+                  {items.length > 1 && (
+                    <figure className="-mx-4 sm:mx-0 overflow-hidden bg-transparent mb-5">
+                      <RichGallery
+                        items={items}
+                        layout={layout}
+                        postTitle={post.title}
+                        postDate={post.created_at}
+                        compact
+                      />
+                      <figcaption className="pt-2.5 pb-1 text-center text-xs sm:text-sm font-normal text-[var(--theme-text-muted)] opacity-85">
+                        ছবি : {items[0].caption || 'মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
+                        {items[0].credit ? ` · ${items[0].credit}` : ''}
+                      </figcaption>
+                    </figure>
+                  )}
+                </>
               )}
 
-              {items.length > 1 && (
-                <figure className="-mx-4 sm:mx-0 overflow-hidden bg-transparent mb-5">
-                  <RichGallery
-                    items={items}
-                    layout={layout}
-                    postTitle={post.title}
-                    postDate={post.created_at}
-                    compact
-                  />
-                  <figcaption className="pt-2.5 pb-1 text-center text-xs sm:text-sm font-normal text-[var(--theme-text-muted)] opacity-85">
-                    ছবি : {items[0].caption || 'মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
-                    {items[0].credit ? ` · ${items[0].credit}` : ''}
-                  </figcaption>
-                </figure>
-              )}
-
-              {/* ছবির নিচের বিজ্ঞাপন */}
               <AdSlot slot="post_top" prefetchedAds={adBanners} />
 
-              {/* ১ ও ৩ নং সমাধান: স্বস্তিদায়ক লেফ্ট-অ্যালাইনড প্যারাগ্রাফ ও শব্দের স্বাভাবিক দূরত্ব */}
               {bodyParagraphs.length > 0 && (
                 <div className="space-y-5 sm:space-y-6 pt-1">
                   {bodyParagraphs.map((paragraph, index) => (
@@ -364,7 +402,6 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                         className="article-body-content text-[var(--theme-text-body)] leading-[1.85]"
                       />
 
-                      {/* প্যারাগ্রাফের মাঝে 'আরও পড়ুন' এবং বিজ্ঞাপন */}
                       {insertAfter > 0 && index + 1 === insertAfter && (
                         <div className="my-5 space-y-4">
                           <AdSlot slot="post_middle" prefetchedAds={adBanners} />
@@ -394,7 +431,6 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                 </div>
               )}
 
-              {/* ২ নং সমাধান: মার্জিত ও পরিচ্ছন্ন হোয়াটসঅ্যাপ বক্স (কালবেলার গুগল নিউজ বক্সের স্টাইলে) */}
               <div className="my-6 rounded-none border border-emerald-600/30 bg-emerald-500/[0.08] p-3 text-center transition hover:bg-emerald-500/[0.12]">
                 <a
                   href="https://whatsapp.com/channel/0029VbEwqTZ3wtbHH3hyaG2a"
@@ -408,22 +444,31 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               </div>
 
               {safeExternalLink && (
-                <a
-                  href={safeExternalLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] px-3.5 py-2 text-xs sm:text-sm font-black text-[var(--theme-brand)] hover:bg-[var(--theme-brand)] hover:text-white transition"
-                >
-                  <ExternalLink className="size-4" aria-hidden="true" />
-                  <span>সংযুক্ত মূল সূত্র / ওয়েবসাইট দেখুন</span>
-                </a>
+                safeExternalLink.startsWith('/') ? (
+                  <Link
+                    href={safeExternalLink}
+                    className="inline-flex items-center gap-1.5 rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] px-3.5 py-2 text-xs sm:text-sm font-black text-[var(--theme-brand)] hover:bg-[var(--theme-brand)] hover:text-white transition"
+                  >
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                    <span>{isOfficial ? 'সকল দাপ্তরিক পোস্ট দেখুন' : 'সংযুক্ত পাতা দেখুন'}</span>
+                  </Link>
+                ) : (
+                  <a
+                    href={safeExternalLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-none border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] px-3.5 py-2 text-xs sm:text-sm font-black text-[var(--theme-brand)] hover:bg-[var(--theme-brand)] hover:text-white transition"
+                  >
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                    <span>সংযুক্ত মূল সূত্র / ওয়েবসাইট দেখুন</span>
+                  </a>
+                )
               )}
 
               <AdSlot slot="post_bottom" prefetchedAds={adBanners} />
             </div>
           </ArticleReaderControls>
 
-          {/* ট্যাগ ও কমেন্টস */}
           <footer className="space-y-4 border-t border-[var(--theme-card-border)] pt-4">
             {tags.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
@@ -450,7 +495,6 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           </footer>
         </article>
 
-        {/* এ সম্পর্কিত আরও খবর */}
         {remainingRelated.length > 0 && (
           <section aria-labelledby="related-posts-title" className="mx-auto mt-6 max-w-4xl px-2 sm:px-6">
             <div className="mb-3.5 flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-2">
