@@ -45,9 +45,13 @@ export default async function Page() {
   ])
   const allPublishedPosts = postRows.filter((post) => !post.hidden)
   const visibleCategoryNames = new Set(categories)
-  const homepagePosts = allPublishedPosts.filter(
-    (post) => !post.category || visibleCategoryNames.has(post.category)
-  )
+  const isAllowedOnHome = (post: (typeof allPublishedPosts)[number]) =>
+    Boolean(post.official_post_id) ||
+    post.category === "দাপ্তরিক পোস্ট" ||
+    !post.category ||
+    visibleCategoryNames.has(post.category)
+
+  const homepagePosts = allPublishedPosts.filter(isAllowedOnHome)
   const heroSection = settings.homeSections.sections.find((section) => section.key === "hero")
 
   return (
@@ -68,9 +72,7 @@ export default async function Page() {
         <KalbelaHomeSections
           settings={settings}
           posts={homepagePosts}
-          popularPosts={popularPosts.filter(
-            (post) => !post.category || visibleCategoryNames.has(post.category)
-          )}
+          popularPosts={popularPosts.filter(isAllowedOnHome)}
           categories={categories}
           notices={notices}
           faculties={faculties}
