@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Building2, ChevronRight, Clock3, Play } from "lucide-react"
+import { Building2, ChevronRight, Clock3, Pin, Play } from "lucide-react"
 import { AdSlot } from "@/components/portal/ad-slot"
 import { ClubNews } from "@/components/portal/club-news"
 import { ClubPosts } from "@/components/portal/club-posts"
@@ -25,6 +25,10 @@ import { KalbelaPostImage } from "./kalbela-post-image"
 
 function isSectionVisible(sections: HomeSectionConfig[], key: string): boolean {
   return sections.find((section) => section.key === key)?.visible ?? false
+}
+
+function isOfficialNewsPost(post: Post): boolean {
+  return Boolean(post.official_post_id) || post.category === "দাপ্তরিক পোস্ট"
 }
 
 function postExcerpt(post: Post, max = 165): string {
@@ -81,13 +85,18 @@ function AmarDeshListRow({
         <KalbelaPostImage
           src={post.image_url}
           alt={post.title}
-          className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-          fit="cover"
+          className="size-full transition-transform duration-300 group-hover:scale-105"
+          fit={isOfficialNewsPost(post) ? "contain" : "cover"}
         />
       </div>
 
       <div className="min-w-0 flex-1 flex flex-col justify-between min-h-[70px]">
         <h3 className="line-clamp-3 font-sans text-[15.5px] sm:text-[17px] font-bold leading-[1.38] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+          {post.is_pinned && (
+            <span className="mr-1.5 inline-flex items-center gap-0.5 bg-amber-500 text-slate-950 px-1.5 py-0.5 text-[10px] font-extrabold align-middle">
+              <Pin className="size-2.5" aria-hidden="true" /> পিন
+            </span>
+          )}
           {post.title}
         </h3>
         <span className="mt-1.5 flex items-center justify-end gap-1 text-[11px] font-medium text-[var(--theme-text-muted)]">
@@ -110,12 +119,19 @@ function OverlayLeadCard({ post, nowMs }: { post: Post; nowMs: number }) {
         <KalbelaPostImage
           src={post.image_url}
           alt={post.title}
-          className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-          fit="cover"
+          className="size-full transition-transform duration-300 group-hover:scale-105"
+          fit={isOfficialNewsPost(post) ? "contain" : "cover"}
         />
       </div>
 
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+
+      {post.is_pinned && (
+        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-extrabold text-slate-950 shadow">
+          <Pin className="size-3" aria-hidden="true" />
+          <span>পিন করা</span>
+        </span>
+      )}
 
       <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-xs">
         <Clock3 className="size-3" aria-hidden="true" />
@@ -140,12 +156,17 @@ function ClassicCategoryLeadCard({ post, nowMs }: { post: Post; nowMs: number })
         <KalbelaPostImage
           src={post.image_url}
           alt={post.title}
-          className="size-full object-cover transition-transform duration-300 group-hover:scale-102"
-          fit="cover"
+          className="size-full transition-transform duration-300 group-hover:scale-102"
+          fit={isOfficialNewsPost(post) ? "contain" : "cover"}
         />
       </div>
       <div className="pt-3 pb-2 space-y-1.5">
         <h3 className="font-serif text-lg sm:text-xl font-bold leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
+          {post.is_pinned && (
+            <span className="mr-1.5 inline-flex items-center gap-0.5 bg-amber-500 text-slate-950 px-2 py-0.5 text-[10px] font-extrabold align-middle">
+              <Pin className="size-3" aria-hidden="true" /> পিন করা
+            </span>
+          )}
           {post.title}
         </h3>
         {excerpt && (
@@ -269,9 +290,11 @@ export function KalbelaHomeSections({
 }) {
   const sections = settings.homeSections.sections
   const visiblePosts = posts.filter((post) => !post.hidden && !post.page_id)
-  const latestPosts = [...visiblePosts].sort(
-    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)
-  )
+  const latestPosts = [...visiblePosts].sort((a, b) => {
+    const pinDiff = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
+    if (pinDiff !== 0) return pinDiff
+    return Date.parse(b.created_at) - Date.parse(a.created_at)
+  })
 
   const postViews = latestPosts.reduce((views, post) => {
     if (typeof post.view_count === "number") views.set(post.id, post.view_count)
@@ -290,7 +313,10 @@ export function KalbelaHomeSections({
 
   const popular = popularPosts.filter((post) => !post.hidden && !post.page_id)
 
-  const leadPost = latestPosts.find((post) => post.is_featured) || latestPosts[0]
+  const leadPost =
+    latestPosts.find((post) => post.is_pinned) ||
+    latestPosts.find((post) => post.is_featured) ||
+    latestPosts[0]
   const remainingPosts = leadPost ? latestPosts.filter((post) => post.id !== leadPost.id) : []
 
   const secondFeaturedPost = remainingPosts[0] || null
@@ -317,22 +343,29 @@ export function KalbelaHomeSections({
             {/* লিড নিউজ #১: শিরোনাম উপরে, বড় ছবি মাঝে, সারাংশ ও সময় নিচে (আমার দেশ স্টাইল) */}
             <Link href={`/post/${leadPost.id}`} className="group block space-y-3 border-b border-[var(--theme-card-border)] pb-4">
               <div className="space-y-1.5">
-                {leadPost.category && (
-                  <span className="inline-block bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/25 px-2.5 py-0.5 text-[11px] font-bold text-[var(--theme-brand)]">
-                    {leadPost.category}
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {leadPost.is_pinned && (
+                    <span className="inline-flex items-center gap-1 bg-amber-500 text-slate-950 px-2.5 py-0.5 text-[11px] font-extrabold">
+                      <Pin className="size-3" aria-hidden="true" /> পিন করা
+                    </span>
+                  )}
+                  {leadPost.category && (
+                    <span className="inline-block bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/25 px-2.5 py-0.5 text-[11px] font-bold text-[var(--theme-brand)]">
+                      {leadPost.category}
+                    </span>
+                  )}
+                </div>
                 <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-extrabold leading-[1.32] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
                   {leadPost.title}
                 </h2>
               </div>
 
-              <div className="aspect-[16/9] max-h-[440px] w-full overflow-hidden bg-[var(--theme-media-bg)]">
+              <div className="aspect-[16/9] max-h-[520px] w-full overflow-hidden bg-[var(--theme-media-bg)]">
                 <KalbelaPostImage
                   src={leadPost.image_url}
                   alt={leadPost.title}
-                  className="size-full object-cover transition-transform duration-300 group-hover:scale-101"
-                  fit="cover"
+                  className="size-full transition-transform duration-300 group-hover:scale-101"
+                  fit={isOfficialNewsPost(leadPost) ? "contain" : "cover"}
                 />
               </div>
 
@@ -357,8 +390,8 @@ export function KalbelaHomeSections({
                   <KalbelaPostImage
                     src={secondFeaturedPost.image_url}
                     alt={secondFeaturedPost.title}
-                    className="size-full object-cover transition-transform duration-300 group-hover:scale-102"
-                    fit="cover"
+                    className="size-full transition-transform duration-300 group-hover:scale-102"
+                    fit={isOfficialNewsPost(secondFeaturedPost) ? "contain" : "cover"}
                   />
                   {secondFeaturedPost.video_url && (
                     <span className="hero-daylight-dark-surface absolute right-3 top-3 flex size-9 items-center justify-center rounded bg-[#c8102e] text-white shadow">
@@ -368,6 +401,11 @@ export function KalbelaHomeSections({
                 </div>
                 <div className="pt-2.5 space-y-1.5">
                   <h3 className="font-serif text-lg sm:text-2xl font-bold leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
+                    {secondFeaturedPost.is_pinned && (
+                      <span className="mr-1.5 inline-flex items-center gap-0.5 bg-amber-500 text-slate-950 px-2 py-0.5 text-[10px] font-extrabold align-middle">
+                        <Pin className="size-3" aria-hidden="true" /> পিন করা
+                      </span>
+                    )}
                     {secondFeaturedPost.title}
                   </h3>
                   <div className="flex items-center justify-end gap-1 text-[11px] font-medium text-[var(--theme-text-muted)]">
