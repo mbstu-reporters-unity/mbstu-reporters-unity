@@ -14,6 +14,7 @@ import { getAdBanners } from "@/lib/ads"
 import { getActiveStories } from "@/lib/stories"
 import { getLiveReels } from "@/lib/reels"
 import { getSiteSettings } from "@/lib/site-settings"
+import { getOfficialPosts, getOfficialPresets } from "@/lib/official-posts"
 import { getLimits, getTopPopularPosts, getVisiblePosts } from "@/lib/sb"
 
 export const revalidate = 60
@@ -31,6 +32,8 @@ export default async function Page() {
     stories,
     reels,
     limits,
+    officialPosts,
+    officialPresets,
   ] = await Promise.all([
     getSiteSettings(),
     getVisiblePosts(200),
@@ -42,6 +45,8 @@ export default async function Page() {
     getActiveStories(),
     getLiveReels(),
     getLimits(),
+    getOfficialPosts(false),
+    getOfficialPresets(),
   ])
   const allPublishedPosts = postRows.filter((post) => !post.hidden)
   const visibleCategoryNames = new Set(categories)
@@ -80,6 +85,8 @@ export default async function Page() {
           reels={reels}
           adBanners={adBanners}
           limits={limits}
+          officialPosts={officialPosts}
+          officialPresets={officialPresets}
         />
       </main>
       <SiteFooter />
