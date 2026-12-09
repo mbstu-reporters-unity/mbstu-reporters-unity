@@ -44,6 +44,13 @@ export interface OfficialPostItem {
   signatory_mode: SignatoryMode
   custom_signatory_name: string | null
   custom_signatory_title: string | null
+  custom_signatory_signature?: string | null
+  president_name_override?: string | null
+  president_title_override?: string | null
+  president_signature_override?: string | null
+  gs_name_override?: string | null
+  gs_title_override?: string | null
+  gs_signature_override?: string | null
   show_org_logo: boolean
   show_univ_logo: boolean
   show_seal: boolean
@@ -91,6 +98,13 @@ export interface OfficialPostMetaExtra {
   custom_type_id?: string | null
   custom_type_label?: string | null
   custom_badge_text?: string | null
+  custom_signatory_signature?: string | null
+  president_name_override?: string | null
+  president_title_override?: string | null
+  president_signature_override?: string | null
+  gs_name_override?: string | null
+  gs_title_override?: string | null
+  gs_signature_override?: string | null
 }
 
 export const OFFICIAL_LAYOUTS: OfficialLayoutTheme[] = [
@@ -550,6 +564,13 @@ function hydrateOfficialItem(
     custom_type_id: extra.custom_type_id ?? null,
     custom_type_label: extra.custom_type_label ?? null,
     custom_badge_text: extra.custom_badge_text ?? null,
+    custom_signatory_signature: extra.custom_signatory_signature ?? null,
+    president_name_override: extra.president_name_override ?? null,
+    president_title_override: extra.president_title_override ?? null,
+    president_signature_override: extra.president_signature_override ?? null,
+    gs_name_override: extra.gs_name_override ?? null,
+    gs_title_override: extra.gs_title_override ?? null,
+    gs_signature_override: extra.gs_signature_override ?? null,
   }
 }
 
@@ -734,6 +755,13 @@ export async function createOfficialPost(
       custom_type_id: input.post_type,
       custom_type_label: input.custom_type_label || preset.labelBn,
       custom_badge_text: input.custom_badge_text || preset.badgeText,
+      custom_signatory_signature: input.custom_signatory_signature ?? null,
+      president_name_override: input.president_name_override ?? null,
+      president_title_override: input.president_title_override ?? null,
+      president_signature_override: input.president_signature_override ?? null,
+      gs_name_override: input.gs_name_override ?? null,
+      gs_title_override: input.gs_title_override ?? null,
+      gs_signature_override: input.gs_signature_override ?? null,
     }
     await saveOfficialPostMeta(token, created.id, extraMeta).catch(() => {})
   }
@@ -754,6 +782,13 @@ export async function createOfficialPost(
     photo_caption: input.photo_caption || null,
     custom_type_label: input.custom_type_label || preset.labelBn,
     custom_badge_text: input.custom_badge_text || preset.badgeText,
+    custom_signatory_signature: input.custom_signatory_signature ?? null,
+    president_name_override: input.president_name_override ?? null,
+    president_title_override: input.president_title_override ?? null,
+    president_signature_override: input.president_signature_override ?? null,
+    gs_name_override: input.gs_name_override ?? null,
+    gs_title_override: input.gs_title_override ?? null,
+    gs_signature_override: input.gs_signature_override ?? null,
   }
 }
 
@@ -809,6 +844,13 @@ export async function updateOfficialPost(
     custom_type_id: merged.post_type,
     custom_type_label: merged.custom_type_label || preset.labelBn,
     custom_badge_text: merged.custom_badge_text || preset.badgeText,
+    custom_signatory_signature: merged.custom_signatory_signature ?? null,
+    president_name_override: merged.president_name_override ?? null,
+    president_title_override: merged.president_title_override ?? null,
+    president_signature_override: merged.president_signature_override ?? null,
+    gs_name_override: merged.gs_name_override ?? null,
+    gs_title_override: merged.gs_title_override ?? null,
+    gs_signature_override: merged.gs_signature_override ?? null,
   }
   await saveOfficialPostMeta(token, existing.id, extraMeta).catch(() => {})
 
