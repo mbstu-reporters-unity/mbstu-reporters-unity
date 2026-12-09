@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
   FileCheck2,
@@ -21,6 +21,9 @@ import {
   Plus,
   RotateCcw,
   Save,
+  PenTool,
+  RotateLeft,
+  Check,
 } from "lucide-react"
 import { uploadImage } from "@/lib/sb"
 import { getSiteSettings, DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-settings"
@@ -55,6 +58,229 @@ import {
 const inp =
   "w-full border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600 transition"
 
+function HandSignaturePad({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value?: string | null
+  onChange: (dataUrl: string | null) => void
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const [drawing, setDrawing] = useState(false)
+  const [penColor, setPenColor] = useState<string>("#0b1e4d")
+  const [penWidth, setPenWidth] = useState<number>(3)
+  const [history, setHistory] = useState<ImageData[]>([])
+  const [hasStroke, setHasStroke] = useState(false)
+
+  const redrawSavedSignature = (dataUrl?: string | null) => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    setHistory([])
+    setHasStroke(false)
+
+    if (dataUrl && dataUrl.startsWith("data:image")) {
+      const img = new Image()
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        setHasStroke(true)
+      }
+      img.src = dataUrl
+    }
+  }
+
+  useEffect(() => {
+    redrawSavedSignature(value)
+  }, [value])
+
+  const saveCanvasState = () => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+    const current = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    setHistory((prev) => [...prev.slice(-15), current])
+  }
+
+  const getCoordinates = (e: React.MouseEvent | React.TouchEvent) => {
+    const canvas = canvasRef.current
+    if (!canvas) return { x: 0, y: 0 }
+    const rect = canvas.getBoundingClientRect()
+    const clientX = "touches" in e ? e.touches[0].clientX : e.clientX
+    const clientY = "touches" in e ? e.touches[0].clientY : e.clientY
+    const scaleX = canvas.width / rect.width
+    const scaleY = canvas.height / rect.height
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    }
+  }
+
+  const startDraw = (e: React.MouseEvent | React.TouchEvent) => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+    e.preventDefault()
+
+    saveCanvasState()
+    const { x, y } = getCoordinates(e)
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineCap = "round"
+    ctx.lineJoin = "round"
+    ctx.strokeStyle = penColor
+    ctx.lineWidth = penWidth
+    setDrawing(true)
+  }
+
+  const draw = (e: React.MouseEvent | React.TouchEvent) => {
+    if (!drawing) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+    e.preventDefault()
+
+    const { x, y } = getCoordinates(e)
+    ctx.lineTo(x, y)
+    ctx.stroke()
+    setHasStroke(true)
+  }
+
+  const endDraw = () => {
+    if (!drawing) return
+    setDrawing(false)
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const dataUrl = canvas.toDataURL("image/png")
+    onChange(dataUrl)
+  }
+
+  const handleClear = () => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    setHistory([])
+    setHasStroke(false)
+    onChange(null)
+  }
+
+  const handleUndo = () => {
+    const canvas = canvasRef.current
+    if (!canvas || history.length === 0) return
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+    const newHistory = [...history]
+    const prevState = newHistory.pop()
+    if (prevState) {
+      ctx.putImageData(prevState, 0, 0)
+      setHistory(newHistory)
+      const dataUrl = canvas.toDataURL("image/png")
+      onChange(dataUrl)
+    } else {
+      handleClear()
+    }
+  }
+
+  return (
+    <div className="rounded-2xl border border-slate-300 bg-white p-3 space-y-2 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+        <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+          <PenTool className="size-3.5 text-cyan-700" />
+          <span>{label}</span>
+        </label>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={history.length === 0}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+          >
+            <RotateLeft className="size-3" />
+            <span>আগের রূপ (Undo)</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleClear}
+            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+          >
+            <Trash2 className="size-3" />
+            <span>মুছুন (Clear)</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600">
+        <div className="flex items-center gap-2">
+          <span>কালির রঙ:</span>
+          {[
+            { c: "#0b1e4d", title: "গাঢ় নীল (Royal Blue)" },
+            { c: "#000000", title: "কালো (Black)" },
+            { c: "#0b6e7d", title: "টিল গ্রিন (Teal)" },
+            { c: "#9f1239", title: "লাল (Crimson)" },
+          ].map(({ c, title }) => (
+            <button
+              key={c}
+              type="button"
+              title={title}
+              onClick={() => setPenColor(c)}
+              className={`size-5 rounded-full border border-slate-300 transition-transform ${
+                penColor === c ? "scale-125 ring-2 ring-cyan-500 ring-offset-1" : ""
+              }`}
+              style={{ backgroundColor: c }}
+            />
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span>পুরুত্ব:</span>
+          {[2, 3, 5].map((w) => (
+            <button
+              key={w}
+              type="button"
+              onClick={() => setPenWidth(w)}
+              className={`px-2 py-0.5 rounded border text-[10px] ${
+                penWidth === w ? "bg-cyan-700 text-white border-cyan-700" : "bg-slate-50 text-slate-700"
+              }`}
+            >
+              {w === 2 ? "চিকন" : w === 3 ? "মাঝারি" : "মোটা"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="relative w-full aspect-[4/1] min-h-[96px] rounded-xl border border-dashed border-cyan-400 bg-slate-50/70 overflow-hidden flex items-center justify-center">
+        <canvas
+          ref={canvasRef}
+          width={560}
+          height={140}
+          onMouseDown={startDraw}
+          onMouseMove={draw}
+          onMouseUp={endDraw}
+          onMouseLeave={endDraw}
+          onTouchStart={startDraw}
+          onTouchMove={draw}
+          onTouchEnd={endDraw}
+          className="size-full touch-none cursor-crosshair"
+        />
+        {!hasStroke && (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-slate-400 text-xs">
+            <PenTool className="size-5 mb-1 opacity-60" />
+            <span>এখানে আঙুল বা মাউস দিয়ে স্বাক্ষর করুন</span>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function OfficialPostManager({
   token,
   isAdmin,
@@ -78,7 +304,6 @@ export default function OfficialPostManager({
   const [editItem, setEditItem] = useState<OfficialPostItem | null>(null)
   const [showLivePreview, setShowLivePreview] = useState(true)
 
-  // ফর্ম ফিল্ডসমূহ (ডিফল্ট প্রিসেট দিয়ে শুরু)
   const initPreset = OFFICIAL_POST_PRESETS[0]
   const [postType, setPostType] = useState<OfficialPostType>(initPreset.type)
   const [layoutId, setLayoutId] = useState<OfficialLayoutId>(
@@ -96,23 +321,32 @@ export default function OfficialPostManager({
   const [recipientName, setRecipientName] = useState("")
   const [recipientDesignation, setRecipientDesignation] = useState("")
 
-  // ছবি ও ছবির ক্যাপশন
   const [photoMode, setPhotoMode] = useState<"file" | "url">("file")
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoUrl, setPhotoUrl] = useState("")
   const [photoCaption, setPhotoCaption] = useState("")
 
-  // স্বাক্ষর ও ব্র্যান্ডিং অপশন
+  // স্বাক্ষর ও ব্র্যান্ডিং
   const [signatoryMode, setSignatoryMode] = useState<SignatoryMode>("both")
   const [customSigName, setCustomSigName] = useState("")
   const [customSigTitle, setCustomSigTitle] = useState("")
+  const [customSigData, setCustomSigData] = useState<string | null>(null)
+
+  const [presNameOverride, setPresNameOverride] = useState<string>("")
+  const [presTitleOverride, setPresTitleOverride] = useState<string>("")
+  const [presSigData, setPresSigData] = useState<string | null>(null)
+
+  const [gsNameOverride, setGsNameOverride] = useState<string>("")
+  const [gsTitleOverride, setGsTitleOverride] = useState<string>("")
+  const [gsSigData, setGsSigData] = useState<string | null>(null)
+
   const [showOrgLogo, setShowOrgLogo] = useState(true)
   const [showUnivLogo, setShowUnivLogo] = useState(true)
   const [showSeal, setShowSeal] = useState(true)
   const [showAddress, setShowAddress] = useState(true)
   const [isPinned, setIsPinned] = useState(false)
 
-  // ধরণ ও রেডিমেড টেমপ্লেট এডিটর / নতুন যোগ করার স্টেট
+  // ধরণ ব্যবস্থাপনা
   const [presetModalMode, setPresetModalMode] = useState<null | "add" | "edit">(null)
   const [pTypeKey, setPTypeKey] = useState("")
   const [pLabelBn, setPLabelBn] = useState("")
@@ -148,6 +382,16 @@ export default function OfficialPostManager({
     setSettings(cfg)
     setList(items)
     setPresets(presetRows)
+
+    const orgName = cfg.branding.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"
+    const defPresName = cfg.signatures?.presidentNameBn || "মো. আলিফ হোসেন"
+    const defGsName = cfg.signatures?.gsNameBn || "সাধারণ সম্পাদক"
+
+    setPresNameOverride((prev) => prev || defPresName)
+    setPresTitleOverride((prev) => prev || `সভাপতি, ${orgName}`)
+    setGsNameOverride((prev) => prev || defGsName)
+    setGsTitleOverride((prev) => prev || `সাধারণ সম্পাদক, ${orgName}`)
+
     setLoading(false)
   }
 
@@ -180,8 +424,20 @@ export default function OfficialPostManager({
     setPhotoUrl("")
     setPhotoCaption("")
     setSignatoryMode("both")
+
+    const orgName = settings.branding.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"
+    setPresNameOverride(settings.signatures?.presidentNameBn || "মো. আলিফ হোসেন")
+    setPresTitleOverride(`সভাপতি, ${orgName}`)
+    setPresSigData(null)
+
+    setGsNameOverride(settings.signatures?.gsNameBn || "সাধারণ সম্পাদক")
+    setGsTitleOverride(`সাধারণ সম্পাদক, ${orgName}`)
+    setGsSigData(null)
+
     setCustomSigName("")
     setCustomSigTitle("")
+    setCustomSigData(null)
+
     setShowOrgLogo(true)
     setShowUnivLogo(true)
     setShowSeal(true)
@@ -208,8 +464,24 @@ export default function OfficialPostManager({
     setPhotoCaption(item.photo_caption || "")
     setPhotoMode(item.photo_url ? "url" : "file")
     setSignatoryMode(item.signatory_mode || "both")
+
+    const orgName = settings.branding.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"
+    setPresNameOverride(
+      item.president_name_override ?? (settings.signatures?.presidentNameBn || "মো. আলিফ হোসেন")
+    )
+    setPresTitleOverride(item.president_title_override ?? `সভাপতি, ${orgName}`)
+    setPresSigData(item.president_signature_override ?? null)
+
+    setGsNameOverride(
+      item.gs_name_override ?? (settings.signatures?.gsNameBn || "সাধারণ সম্পাদক")
+    )
+    setGsTitleOverride(item.gs_title_override ?? `সাধারণ সম্পাদক, ${orgName}`)
+    setGsSigData(item.gs_signature_override ?? null)
+
     setCustomSigName(item.custom_signatory_name || "")
     setCustomSigTitle(item.custom_signatory_title || "")
+    setCustomSigData(item.custom_signatory_signature ?? null)
+
     setShowOrgLogo(item.show_org_logo !== false)
     setShowUnivLogo(item.show_univ_logo !== false)
     setShowSeal(item.show_seal !== false)
@@ -218,7 +490,6 @@ export default function OfficialPostManager({
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
-  /* ==================== ধরণ ও রেডিমেড টেমপ্লেট যোগ / এডিট ==================== */
   function openAddPreset() {
     setPresetModalMode("add")
     setPTypeKey(`custom_${Date.now()}`)
@@ -356,8 +627,19 @@ export default function OfficialPostManager({
     photo_caption: photoCaption.trim() || null,
     card_image_url: null,
     signatory_mode: signatoryMode,
-    custom_signatory_name: customSigName || null,
-    custom_signatory_title: customSigTitle || null,
+
+    president_name_override: presNameOverride.trim() || null,
+    president_title_override: presTitleOverride.trim() || null,
+    president_signature_override: presSigData || null,
+
+    gs_name_override: gsNameOverride.trim() || null,
+    gs_title_override: gsTitleOverride.trim() || null,
+    gs_signature_override: gsSigData || null,
+
+    custom_signatory_name: customSigName.trim() || null,
+    custom_signatory_title: customSigTitle.trim() || null,
+    custom_signatory_signature: customSigData || null,
+
     show_org_logo: showOrgLogo,
     show_univ_logo: showUnivLogo,
     show_seal: showSeal,
@@ -418,8 +700,19 @@ export default function OfficialPostManager({
         photo_caption: photoCaption.trim() || null,
         card_image_url: cardImageUrl,
         signatory_mode: signatoryMode,
+
+        president_name_override: presNameOverride.trim() || null,
+        president_title_override: presTitleOverride.trim() || null,
+        president_signature_override: presSigData || null,
+
+        gs_name_override: gsNameOverride.trim() || null,
+        gs_title_override: gsTitleOverride.trim() || null,
+        gs_signature_override: gsSigData || null,
+
         custom_signatory_name: customSigName.trim() || null,
         custom_signatory_title: customSigTitle.trim() || null,
+        custom_signatory_signature: customSigData || null,
+
         show_org_logo: showOrgLogo,
         show_univ_logo: showUnivLogo,
         show_seal: showSeal,
@@ -502,6 +795,10 @@ export default function OfficialPostManager({
     setBusy(false)
   }
 
+  const defaultPresName = settings.signatures?.presidentNameBn || "মো. আলিফ হোসেন"
+  const defaultOrgName = settings.branding.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"
+  const defaultGsName = settings.signatures?.gsNameBn || "সাধারণ সম্পাদক"
+
   return (
     <div className="space-y-5 text-slate-800">
       {/* হেডার ও ভূমিকা নির্দেশিকা */}
@@ -513,7 +810,7 @@ export default function OfficialPostManager({
               <span>দাপ্তরিক পোস্ট / Official post</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              ১-ক্লিকে রেডিমেড প্রেস বিজ্ঞপ্তি, ব্রিফিং, বিবৃতি, অভিনন্দন ও সংবর্ধনা A4 কার্ড তৈরি ও হোমপেজে প্রকাশ করুন।
+              ১-ক্লিকে রেডিমেড প্রেস বিজ্ঞপ্তি, ব্রিফিং, বিবৃতি, অভিনন্দন ও সংবর্ধনা A4 কার্ড তৈরি, ডিজিটাল ও হাতে করা স্বাক্ষর এবং হোমপেজে প্রকাশ করুন।
             </p>
           </div>
 
@@ -560,7 +857,7 @@ export default function OfficialPostManager({
           )}
         </div>
 
-        {/* ১. রেডিমেড ধরন ও টেমপ্লেট (নতুন যোগ ও এডিট সহ) */}
+        {/* ১. রেডিমেড ধরন ও টেমপ্লেট */}
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
@@ -607,7 +904,6 @@ export default function OfficialPostManager({
             })}
           </div>
 
-          {/* ইনলাইন ধরণ এডিট / নতুন ধরণ যোগ করার বক্স */}
           {presetModalMode && (
             <div className="rounded-2xl border-2 border-cyan-300 bg-cyan-50/50 p-3.5 space-y-2.5 text-xs animate-in fade-in">
               <div className="flex items-center justify-between border-b border-cyan-200 pb-2">
@@ -1038,43 +1334,179 @@ export default function OfficialPostManager({
           )}
         </div>
 
-        {/* ৮. স্বাক্ষর, লোগো, সিল ও পিন অপশন */}
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
+        {/* ৮. স্বাক্ষরকারী (নাম, পদবি ও হাতে আঁকা স্বাক্ষর) */}
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-3.5">
           <div>
             <label className="text-xs font-bold text-slate-700 block mb-1">
-              স্বাক্ষরকারী (সাইট সেটিংসের স্বাক্ষর ও সিল ব্যবহার হবে):
+              স্বাক্ষরকারীর ধরন নির্ধারণ করুন:
             </label>
             <select
               className={inp}
               value={signatoryMode}
               onChange={(e) => setSignatoryMode(e.target.value as SignatoryMode)}
             >
-              <option value="both">সভাপতি ও সাধারণ সম্পাদক (উভয়ের স্বাক্ষর)</option>
-              <option value="president">শুধু সভাপতি</option>
-              <option value="gs">শুধু সাধারণ সম্পাদক</option>
-              <option value="custom">কাস্টম নাম ও পদবি</option>
+              <option value="both">সভাপতি ও সাধারণ সম্পাদক (উভয়ের স্বাক্ষর ও নাম-পদবি)</option>
+              <option value="president">শুধু সভাপতি (বা ১ম স্বাক্ষরকারী)</option>
+              <option value="gs">শুধু সাধারণ সম্পাদক (বা ২য় স্বাক্ষরকারী)</option>
+              <option value="custom">কাস্টম স্বাক্ষরকারী (যেকোনো ব্যক্তি/প্রতিবেদক)</option>
               <option value="none">কোনো স্বাক্ষর নয়</option>
             </select>
           </div>
 
-          {signatoryMode === "custom" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                className={inp}
-                placeholder="স্বাক্ষরকারীর নাম"
-                value={customSigName}
-                onChange={(e) => setCustomSigName(e.target.value)}
+          {/* সভাপতি / ১ম স্বাক্ষরকারীর নাম, পদবি ও হাতের স্বাক্ষর */}
+          {(signatoryMode === "both" || signatoryMode === "president") && (
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-3">
+              <div className="flex items-center justify-between border-b border-blue-200/60 pb-1.5">
+                <span className="font-bold text-xs text-blue-950">
+                  ১. ১ম স্বাক্ষরকারী (সভাপতি):
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPresNameOverride(defaultPresName)
+                    setPresTitleOverride(`সভাপতি, ${defaultOrgName}`)
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-800 hover:underline cursor-pointer"
+                >
+                  <RotateCcw className="size-3" />
+                  <span>ডিফল্ট নাম-পদবি</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    ১ম স্বাক্ষরকারীর নাম:
+                  </label>
+                  <input
+                    className={inp}
+                    value={presNameOverride}
+                    onChange={(e) => setPresNameOverride(e.target.value)}
+                    placeholder="যেমন: মো. আলিফ হোসেন"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    ১ম স্বাক্ষরকারীর পদবি:
+                  </label>
+                  <input
+                    className={inp}
+                    value={presTitleOverride}
+                    onChange={(e) => setPresTitleOverride(e.target.value)}
+                    placeholder={`যেমন: সভাপতি, ${defaultOrgName}`}
+                  />
+                </div>
+              </div>
+
+              <HandSignaturePad
+                label="১ম স্বাক্ষরকারীর হাতের স্বাক্ষর (আঙুল/মাউস দিয়ে আঁকুন):"
+                value={presSigData}
+                onChange={setPresSigData}
               />
-              <input
-                className={inp}
-                placeholder="পদবি"
-                value={customSigTitle}
-                onChange={(e) => setCustomSigTitle(e.target.value)}
+              <p className="text-[10px] text-slate-500">
+                💡 হাতের স্বাক্ষর ফাঁকা রাখলে সাইট সেটিংসের ডিফল্ট পিএনজি স্বাক্ষরটি ব্যবহার হবে।
+              </p>
+            </div>
+          )}
+
+          {/* সাধারণ সম্পাদক / ২য় স্বাক্ষরকারীর নাম, পদবি ও হাতের স্বাক্ষর */}
+          {(signatoryMode === "both" || signatoryMode === "gs") && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-3">
+              <div className="flex items-center justify-between border-b border-emerald-200/60 pb-1.5">
+                <span className="font-bold text-xs text-emerald-950">
+                  ২. ২য় স্বাক্ষরকারী (সাধারণ সম্পাদক):
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGsNameOverride(defaultGsName)
+                    setGsTitleOverride(`সাধারণ সম্পাদক, ${defaultOrgName}`)
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 hover:underline cursor-pointer"
+                >
+                  <RotateCcw className="size-3" />
+                  <span>ডিফল্ট নাম-পদবি</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    ২য় স্বাক্ষরকারীর নাম:
+                  </label>
+                  <input
+                    className={inp}
+                    value={gsNameOverride}
+                    onChange={(e) => setGsNameOverride(e.target.value)}
+                    placeholder="যেমন: সাধারণ সম্পাদক / নাম"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    ২য় স্বাক্ষরকারীর পদবি:
+                  </label>
+                  <input
+                    className={inp}
+                    value={gsTitleOverride}
+                    onChange={(e) => setGsTitleOverride(e.target.value)}
+                    placeholder={`যেমন: সাধারণ সম্পাদক, ${defaultOrgName}`}
+                  />
+                </div>
+              </div>
+
+              <HandSignaturePad
+                label="২য় স্বাক্ষরকারীর হাতের স্বাক্ষর (আঙুল/মাউস দিয়ে আঁকুন):"
+                value={gsSigData}
+                onChange={setGsSigData}
+              />
+              <p className="text-[10px] text-slate-500">
+                💡 হাতের স্বাক্ষর ফাঁকা রাখলে সাইট সেটিংসের ডিফল্ট পিএনজি স্বাক্ষরটি ব্যবহার হবে।
+              </p>
+            </div>
+          )}
+
+          {/* কাস্টম স্বাক্ষরকারী */}
+          {signatoryMode === "custom" && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-3 space-y-3">
+              <span className="font-bold text-xs text-amber-950 block border-b border-amber-200/60 pb-1.5">
+                কাস্টম স্বাক্ষরকারীর বিবরণ ও স্বাক্ষর:
+              </span>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    স্বাক্ষরকারীর নাম:
+                  </label>
+                  <input
+                    className={inp}
+                    placeholder="যেমন: তানভীর আহমেদ"
+                    value={customSigName}
+                    onChange={(e) => setCustomSigName(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    স্বাক্ষরকারীর পদবি:
+                  </label>
+                  <input
+                    className={inp}
+                    placeholder={`যেমন: প্রচার ও প্রকাশনা সম্পাদক, ${defaultOrgName}`}
+                    value={customSigTitle}
+                    onChange={(e) => setCustomSigTitle(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <HandSignaturePad
+                label="কাস্টম স্বাক্ষর (আঙুল বা মাউস দিয়ে আঁকুন):"
+                value={customSigData}
+                onChange={setCustomSigData}
               />
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-bold">
+          {/* অন্যান্য চেকবক্স */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-bold pt-1">
             <label className="flex items-center gap-1.5 bg-white p-2 rounded-xl border cursor-pointer">
               <input
                 type="checkbox"
@@ -1160,7 +1592,7 @@ export default function OfficialPostManager({
       {showLivePreview && (
         <div className="bg-slate-900 rounded-2xl p-3 sm:p-5 space-y-3 border border-slate-800">
           <div className="flex items-center justify-between text-xs text-cyan-300 font-bold">
-            <span>👁️ লাইভ A4 প্রিভিউ (ডাউনলোডে 300 DPI JPEG হিসেবে পাবেন)</span>
+            <span>👁️ লাইভ A4 প্রিভিউ (স্বাক্ষর ও নাম-পদবি তাৎক্ষণিকভাবে আপডেট হবে)</span>
           </div>
           <OfficialPostCard
             item={liveDraft}
