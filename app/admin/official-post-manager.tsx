@@ -774,11 +774,11 @@ export default function OfficialPostManager({
           )}
         </div>
 
-        {/* ২. ৪টি লেটারহেড ডিজাইন নির্বাচন */}
+        {/* ২. ৮টি লেটারহেড ডিজাইন নির্বাচন */}
         <div className="space-y-1.5">
           <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
             <LayoutGrid className="size-3.5 text-indigo-700" />
-            <span>২. লেটারহেড ডিজাইন বেছে নিন (৪টি আলাদা স্টাইল):</span>
+            <span>২. লেটারহেড ডিজাইন বেছে নিন (৮টি আলাদা স্টাইল):</span>
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {OFFICIAL_LAYOUTS.map((l) => {
