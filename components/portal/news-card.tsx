@@ -243,7 +243,7 @@ export function NewsCard({ p }: { p: Post }) {
                   onClick={(e) => e.stopPropagation()}
                   className="inline-block text-xs sm:text-sm font-extrabold text-[var(--theme-brand)] hover:underline pt-1"
                 >
-                  আলাদা পেজে দেখুন →
+                  বিস্তারিত
                 </Link>
               </div>
             ) : (
