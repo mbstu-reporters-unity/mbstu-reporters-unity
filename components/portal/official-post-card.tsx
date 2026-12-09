@@ -23,6 +23,53 @@ export const A4_300DPI_WIDTH = 2480
 export const A4_300DPI_HEIGHT = 3508
 const CARD_WEBSITE_URL = "https://mbsturu.me/official-posts"
 
+function resolveSignatories(item: OfficialCardDraft, settings: SiteSettings) {
+  const orgNameBn = settings.branding.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"
+  const s = settings.signatures || {}
+
+  const presName =
+    item.president_name_override !== undefined && item.president_name_override !== null
+      ? item.president_name_override.trim()
+      : s.presidentNameBn || "সভাপতি"
+  const presTitle =
+    item.president_title_override !== undefined && item.president_title_override !== null
+      ? item.president_title_override.trim()
+      : `সভাপতি, ${orgNameBn}`
+  const presSig =
+    item.president_signature_override !== undefined && item.president_signature_override !== null
+      ? item.president_signature_override
+      : s.presidentSignatureUrl || ""
+
+  const gsName =
+    item.gs_name_override !== undefined && item.gs_name_override !== null
+      ? item.gs_name_override.trim()
+      : s.gsNameBn || "সাধারণ সম্পাদক"
+  const gsTitle =
+    item.gs_title_override !== undefined && item.gs_title_override !== null
+      ? item.gs_title_override.trim()
+      : `সাধারণ সম্পাদক, ${orgNameBn}`
+  const gsSig =
+    item.gs_signature_override !== undefined && item.gs_signature_override !== null
+      ? item.gs_signature_override
+      : s.gsSignatureUrl || ""
+
+  const customName = item.custom_signatory_name?.trim() || ""
+  const customTitle = item.custom_signatory_title?.trim() || orgNameBn
+  const customSig = item.custom_signatory_signature || ""
+
+  return {
+    presName,
+    presTitle,
+    presSig,
+    gsName,
+    gsTitle,
+    gsSig,
+    customName,
+    customTitle,
+    customSig,
+  }
+}
+
 function resolveSafePhotoUrl(src?: string | null): string {
   const t = (src || "").trim()
   if (!t) return ""
@@ -244,21 +291,25 @@ export async function generateOfficialPostA4Jpeg(
   const b = settings.branding
   const f = settings.footer
   const s = settings.signatures || {}
+  const sig = resolveSignatories(item, settings)
 
   const W = A4_300DPI_WIDTH
   const H = A4_300DPI_HEIGHT
   const photoToLoad = options?.localPhotoSrc || item.photo_url
 
-  const [orgLogoImg, univLogoImg, postPhotoImg, presSigImg, gsSigImg, sealImg] =
+  const [orgLogoImg, univLogoImg, postPhotoImg, presSigImg, gsSigImg, customSigImg, sealImg] =
     await Promise.all([
       item.show_org_logo ? loadSafeCanvasImage(b.orgLogoUrl || "/logo.png") : Promise.resolve(null),
       item.show_univ_logo ? loadSafeCanvasImage(b.univLogoUrl) : Promise.resolve(null),
       photoToLoad ? loadSafeCanvasImage(photoToLoad) : Promise.resolve(null),
-      item.signatory_mode === "both" || item.signatory_mode === "president"
-        ? loadSafeCanvasImage(s.presidentSignatureUrl)
+      (item.signatory_mode === "both" || item.signatory_mode === "president") && sig.presSig
+        ? loadSafeCanvasImage(sig.presSig)
         : Promise.resolve(null),
-      item.signatory_mode === "both" || item.signatory_mode === "gs"
-        ? loadSafeCanvasImage(s.gsSignatureUrl)
+      (item.signatory_mode === "both" || item.signatory_mode === "gs") && sig.gsSig
+        ? loadSafeCanvasImage(sig.gsSig)
+        : Promise.resolve(null),
+      item.signatory_mode === "custom" && sig.customSig
+        ? loadSafeCanvasImage(sig.customSig)
         : Promise.resolve(null),
       item.show_seal ? loadSafeCanvasImage(s.sealUrl) : Promise.resolve(null),
     ])
@@ -819,7 +870,10 @@ export async function generateOfficialPostA4Jpeg(
       roleTitle: string
     ) => {
       if (allowExternalImages && sigImg) {
-        ctx.drawImage(sigImg, cx - 150, sigBaseY - 135, 300, 100)
+        const ratio = Math.min(320 / sigImg.width, 108 / sigImg.height)
+        const sw = Math.round(sigImg.width * ratio)
+        const sh = Math.round(sigImg.height * ratio)
+        ctx.drawImage(sigImg, cx - sw / 2, sigBaseY - 34 - sh, sw, sh)
       }
       ctx.strokeStyle = theme.textMuted
       ctx.lineWidth = 3
@@ -828,27 +882,28 @@ export async function generateOfficialPostA4Jpeg(
       ctx.lineTo(cx + 220, sigBaseY - 30)
       ctx.stroke()
 
-      ctx.textAlign = "center"
-      ctx.fillStyle = theme.textMain
-      ctx.font = `bold 35px ${fontStack}`
-      ctx.fillText(name, cx, sigBaseY + 12)
-      ctx.fillStyle = theme.textMuted
-      ctx.font = `27px ${fontStack}`
-      ctx.fillText(roleTitle, cx, sigBaseY + 48)
+      if (name) {
+        ctx.fillStyle = theme.textMain
+        drawFittedSingleLine(ctx, name, cx, sigBaseY + 12, 460, 35, "bold", fontStack, "center")
+      }
+      if (roleTitle) {
+        ctx.fillStyle = theme.textMuted
+        drawFittedSingleLine(ctx, roleTitle, cx, sigBaseY + 48, 460, 27, "normal", fontStack, "center")
+      }
     }
 
     const leftSigX = leftMargin + 330
     const rightSigX = rightMargin - 330
 
     if (item.signatory_mode === "both") {
-      drawSigBlock(leftSigX, presSigImg, s.presidentNameBn || "সভাপতি", `সভাপতি, ${orgNameBn}`)
-      drawSigBlock(rightSigX, gsSigImg, s.gsNameBn || "সাধারণ সম্পাদক", `সাধারণ সম্পাদক, ${orgNameBn}`)
+      drawSigBlock(leftSigX, presSigImg, sig.presName, sig.presTitle)
+      drawSigBlock(rightSigX, gsSigImg, sig.gsName, sig.gsTitle)
     } else if (item.signatory_mode === "president") {
-      drawSigBlock(rightSigX, presSigImg, s.presidentNameBn || "সভাপতি", `সভাপতি, ${orgNameBn}`)
+      drawSigBlock(rightSigX, presSigImg, sig.presName, sig.presTitle)
     } else if (item.signatory_mode === "gs") {
-      drawSigBlock(rightSigX, gsSigImg, s.gsNameBn || "সাধারণ সম্পাদক", `সাধারণ সম্পাদক, ${orgNameBn}`)
-    } else if (item.signatory_mode === "custom" && item.custom_signatory_name?.trim()) {
-      drawSigBlock(rightSigX, null, item.custom_signatory_name.trim(), item.custom_signatory_title?.trim() || orgNameBn)
+      drawSigBlock(rightSigX, gsSigImg, sig.gsName, sig.gsTitle)
+    } else if (item.signatory_mode === "custom" && (sig.customName || sig.customTitle || customSigImg)) {
+      drawSigBlock(rightSigX, customSigImg, sig.customName, sig.customTitle)
     }
 
     if (allowExternalImages && sealImg && item.signatory_mode !== "none") {
@@ -936,6 +991,7 @@ export function OfficialPostCard({
   const b = settings.branding
   const f = settings.footer
   const s = settings.signatures || {}
+  const sig = resolveSignatories(item, settings)
 
   const [downloading, setDownloading] = useState(false)
   const [dlError, setDlError] = useState("")
@@ -1577,21 +1633,21 @@ export function OfficialPostCard({
             {item.signatory_mode === "both" || item.signatory_mode === "president" ? (
               <div className="flex-1 min-w-0 space-y-[0.35cqw]">
                 <div className="h-[5.2cqw] flex items-center justify-center">
-                  {s.presidentSignatureUrl && (
+                  {sig.presSig && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={s.presidentSignatureUrl}
-                      alt="President Signature"
+                      src={sig.presSig}
+                      alt={sig.presName}
                       className="max-h-full max-w-[18cqw] object-contain"
                     />
                   )}
                 </div>
                 <div className="mx-auto w-[22cqw] border-t-[0.22cqw]" style={{ borderColor: theme.textMuted }} />
                 <p className="text-[1.75cqw] font-bold truncate" style={{ color: theme.textMain }}>
-                  {s.presidentNameBn || "সভাপতি"}
+                  {sig.presName}
                 </p>
                 <p className="text-[1.35cqw] truncate" style={{ color: theme.textMuted }}>
-                  সভাপতি, {b.orgNameBn}
+                  {sig.presTitle}
                 </p>
               </div>
             ) : (
@@ -1612,32 +1668,41 @@ export function OfficialPostCard({
             {item.signatory_mode === "both" || item.signatory_mode === "gs" ? (
               <div className="flex-1 min-w-0 space-y-[0.35cqw]">
                 <div className="h-[5.2cqw] flex items-center justify-center">
-                  {s.gsSignatureUrl && (
+                  {sig.gsSig && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={s.gsSignatureUrl}
-                      alt="GS Signature"
+                      src={sig.gsSig}
+                      alt={sig.gsName}
                       className="max-h-full max-w-[18cqw] object-contain"
                     />
                   )}
                 </div>
                 <div className="mx-auto w-[22cqw] border-t-[0.22cqw]" style={{ borderColor: theme.textMuted }} />
                 <p className="text-[1.75cqw] font-bold truncate" style={{ color: theme.textMain }}>
-                  {s.gsNameBn || "সাধারণ সম্পাদক"}
+                  {sig.gsName}
                 </p>
                 <p className="text-[1.35cqw] truncate" style={{ color: theme.textMuted }}>
-                  সাধারণ সম্পাদক, {b.orgNameBn}
+                  {sig.gsTitle}
                 </p>
               </div>
-            ) : item.signatory_mode === "custom" && item.custom_signatory_name ? (
+            ) : item.signatory_mode === "custom" && (sig.customName || sig.customTitle || sig.customSig) ? (
               <div className="flex-1 min-w-0 space-y-[0.35cqw]">
-                <div className="h-[5.2cqw]" />
+                <div className="h-[5.2cqw] flex items-center justify-center">
+                  {sig.customSig && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={sig.customSig}
+                      alt={sig.customName}
+                      className="max-h-full max-w-[18cqw] object-contain"
+                    />
+                  )}
+                </div>
                 <div className="mx-auto w-[22cqw] border-t-[0.22cqw]" style={{ borderColor: theme.textMuted }} />
                 <p className="text-[1.75cqw] font-bold truncate" style={{ color: theme.textMain }}>
-                  {item.custom_signatory_name}
+                  {sig.customName}
                 </p>
                 <p className="text-[1.35cqw] truncate" style={{ color: theme.textMuted }}>
-                  {item.custom_signatory_title || b.orgNameBn}
+                  {sig.customTitle}
                 </p>
               </div>
             ) : (
@@ -1647,7 +1712,7 @@ export function OfficialPostCard({
         )}
       </div>
 
-      {/* ==================== ৪. ফুটার বার (সংগঠনের নাম + ওয়েবসাইট ঠিকানা) ==================== */}
+      {/* ==================== ৪. ফুটার বার ==================== */}
       <footer
         className={`relative z-10 py-[1.1cqw] ${
           isSidebarLayout ? "pl-[6cqw] pr-[3.5cqw]" : "px-[3.5cqw]"
