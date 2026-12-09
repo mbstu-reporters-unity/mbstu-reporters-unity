@@ -21,6 +21,7 @@ export type OfficialCardDraft = Omit<
 
 export const A4_300DPI_WIDTH = 2480
 export const A4_300DPI_HEIGHT = 3508
+const CARD_WEBSITE_URL = "https://mbsturu.me/official-posts"
 
 function resolveSafePhotoUrl(src?: string | null): string {
   const t = (src || "").trim()
@@ -176,6 +177,27 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return out
 }
 
+function drawFittedSingleLine(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  baseSize: number,
+  fontWeight: string,
+  fontStack: string,
+  align: CanvasTextAlign = "center"
+) {
+  let size = baseSize
+  while (size > 16) {
+    ctx.font = `${fontWeight} ${size}px ${fontStack}`
+    if (ctx.measureText(text).width <= maxWidth) break
+    size -= 2
+  }
+  ctx.textAlign = align
+  ctx.fillText(text, x, y)
+}
+
 function drawUnclippedLogo(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -276,35 +298,48 @@ export async function generateOfficialPostA4Jpeg(
       rightMargin = W - 150
 
       if (allowExternalImages && orgLogoImg) {
-        drawUnclippedLogo(ctx, orgLogoImg, W / 2, 175, 185, theme.accent)
+        drawUnclippedLogo(ctx, orgLogoImg, W / 2, 175, 190, theme.accent)
       }
       if (allowExternalImages && univLogoImg) {
-        drawUnclippedLogo(ctx, univLogoImg, W - 220, 175, 145, theme.border)
+        drawUnclippedLogo(ctx, univLogoImg, rightMargin - 85, 175, 145, theme.border)
       }
 
-      ctx.textAlign = "center"
       ctx.fillStyle = theme.textMain
-      ctx.font = `bold 68px ${fontStack}`
-      ctx.fillText(orgNameBn, W / 2, 315)
+      drawFittedSingleLine(ctx, orgNameBn, W / 2, 332, W - 400, 68, "bold", fontStack, "center")
 
       ctx.fillStyle = theme.accent
-      ctx.font = "bold 30px sans-serif"
-      ctx.fillText(orgNameEn, W / 2, 360)
+      drawFittedSingleLine(ctx, orgNameEn, W / 2, 382, W - 400, 30, "bold", "sans-serif", "center")
 
       if (item.show_address) {
         ctx.fillStyle = theme.textMuted
-        ctx.font = `26px ${fontStack}`
-        ctx.fillText(`${addrLine}  ·  ${contactLine}`, W / 2, 405)
+        drawFittedSingleLine(
+          ctx,
+          `${addrLine}  ·  ${contactLine}`,
+          W / 2,
+          428,
+          W - 380,
+          25,
+          "normal",
+          fontStack,
+          "center"
+        )
       }
 
       ctx.strokeStyle = theme.border
       ctx.lineWidth = 6
       ctx.beginPath()
-      ctx.moveTo(leftMargin, 435)
-      ctx.lineTo(rightMargin, 435)
+      ctx.moveTo(leftMargin, 460)
+      ctx.lineTo(rightMargin, 460)
       ctx.stroke()
 
-      headerBottomY = 470
+      ctx.strokeStyle = theme.accent
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(leftMargin, 472)
+      ctx.lineTo(rightMargin, 472)
+      ctx.stroke()
+
+      headerBottomY = 500
     } else if (layoutId === "corner_crest_frame") {
       ctx.strokeStyle = theme.border
       ctx.lineWidth = 5
@@ -341,20 +376,16 @@ export async function generateOfficialPostA4Jpeg(
         drawUnclippedLogo(ctx, univLogoImg, W - 250, 275, 175, theme.accent)
       }
 
-      ctx.textAlign = "center"
       ctx.fillStyle = theme.accent
-      ctx.font = "bold 28px sans-serif"
-      ctx.fillText(orgNameEn, W / 2, 180)
+      drawFittedSingleLine(ctx, orgNameEn, W / 2, 180, W - 780, 28, "bold", "sans-serif", "center")
 
       ctx.fillStyle = theme.textMain
-      ctx.font = `bold 70px ${fontStack}`
-      ctx.fillText(orgNameBn, W / 2, 260)
+      drawFittedSingleLine(ctx, orgNameBn, W / 2, 260, W - 780, 70, "bold", fontStack, "center")
 
       if (item.show_address) {
         ctx.fillStyle = theme.textMuted
-        ctx.font = `26px ${fontStack}`
-        ctx.fillText(addrLine, W / 2, 320)
-        ctx.fillText(contactLine, W / 2, 365)
+        drawFittedSingleLine(ctx, addrLine, W / 2, 320, W - 760, 26, "normal", fontStack, "center")
+        drawFittedSingleLine(ctx, contactLine, W / 2, 365, W - 760, 25, "normal", fontStack, "center")
       }
       headerBottomY = 485
     } else if (layoutId === "modern_sidebar_press") {
@@ -371,17 +402,15 @@ export async function generateOfficialPostA4Jpeg(
       let textStartX = 175
       if (allowExternalImages && orgLogoImg) {
         drawUnclippedLogo(ctx, orgLogoImg, 260, 205, 185, spineColor)
-        textStartX = 380
+        textStartX = 385
       }
+      const textMaxW = W - textStartX - 310
 
-      ctx.textAlign = "left"
       ctx.fillStyle = theme.textMain
-      ctx.font = `bold 64px ${fontStack}`
-      ctx.fillText(orgNameBn, textStartX, 190)
+      drawFittedSingleLine(ctx, orgNameBn, textStartX, 190, textMaxW, 64, "bold", fontStack, "left")
 
       ctx.fillStyle = theme.accent
-      ctx.font = "bold 28px sans-serif"
-      ctx.fillText(orgNameEn, textStartX, 238)
+      drawFittedSingleLine(ctx, orgNameEn, textStartX, 238, textMaxW, 28, "bold", "sans-serif", "left")
 
       if (allowExternalImages && univLogoImg) {
         drawUnclippedLogo(ctx, univLogoImg, W - 190, 195, 150, theme.border)
@@ -389,43 +418,70 @@ export async function generateOfficialPostA4Jpeg(
 
       if (item.show_address) {
         ctx.fillStyle = theme.textMuted
-        ctx.font = `25px ${fontStack}`
-        ctx.fillText(`${addrLine}   ·   ${contactLine}`, textStartX, 290)
+        drawFittedSingleLine(
+          ctx,
+          `${addrLine}  ·  ${f.phone || ""}`,
+          textStartX,
+          290,
+          textMaxW,
+          24,
+          "normal",
+          fontStack,
+          "left"
+        )
       }
 
       ctx.fillStyle = spineColor
       ctx.fillRect(leftMargin, 350, rightMargin - leftMargin, 6)
       headerBottomY = 395
     } else if (layoutId === "split_banner_ribbon") {
+      ctx.strokeStyle = theme.border
+      ctx.lineWidth = 6
+      ctx.strokeRect(48, 48, W - 96, H - 96)
+
       const splitW = Math.round(W * 0.62)
       ctx.fillStyle = theme.headerBg
-      ctx.fillRect(0, 0, splitW, 380)
+      ctx.fillRect(48, 48, splitW - 48, 340)
 
       ctx.fillStyle = theme.accent
-      ctx.fillRect(splitW, 0, W - splitW, 380)
+      ctx.fillRect(splitW, 48, W - 48 - splitW, 340)
+
+      ctx.fillStyle = theme.accent
+      ctx.fillRect(48, 388, W - 96, 8)
 
       if (allowExternalImages && orgLogoImg) {
-        drawUnclippedLogo(ctx, orgLogoImg, 200, 190, 195, "#ffffff")
+        drawUnclippedLogo(ctx, orgLogoImg, 185, 218, 185, theme.isDarkHeader ? "#ffffff" : theme.accent)
       }
-      ctx.textAlign = "left"
-      ctx.fillStyle = theme.headerText
-      ctx.font = `bold 60px ${fontStack}`
-      ctx.fillText(orgNameBn, 330, 175)
 
-      ctx.fillStyle = "#e0f2fe"
-      ctx.font = "bold 28px sans-serif"
-      ctx.fillText(orgNameEn, 330, 225)
+      const leftTextX = 315
+      const leftMaxW = splitW - leftTextX - 35
+      ctx.fillStyle = theme.headerText
+      drawFittedSingleLine(ctx, orgNameBn, leftTextX, 200, leftMaxW, 56, "bold", fontStack, "left")
+
+      ctx.fillStyle = theme.isDarkHeader ? "#bae6fd" : theme.accent
+      drawFittedSingleLine(ctx, orgNameEn, leftTextX, 255, leftMaxW, 26, "bold", "sans-serif", "left")
 
       if (allowExternalImages && univLogoImg) {
-        drawUnclippedLogo(ctx, univLogoImg, W - 180, 190, 165, "#ffffff")
+        drawUnclippedLogo(ctx, univLogoImg, W - 165, 218, 155, "#ffffff")
       }
 
       if (item.show_address) {
-        ctx.textAlign = "right"
+        const rightTextRight = allowExternalImages && univLogoImg ? W - 280 : W - 85
+        const rightMaxW = Math.max(240, rightTextRight - splitW - 28)
         ctx.fillStyle = "#ffffff"
-        ctx.font = `23px ${fontStack}`
-        ctx.fillText(addrLine, W - 300, 180)
-        ctx.fillText(f.phone || "", W - 300, 222)
+        ctx.font = `22px ${fontStack}`
+        const addrLines = wrapLines(ctx, addrLine, rightMaxW).slice(0, 2)
+        const totalLines = addrLines.length + (f.phone ? 1 : 0)
+        let ry = 218 - ((totalLines - 1) * 32) / 2 + 8
+        ctx.textAlign = "right"
+        for (const al of addrLines) {
+          ctx.fillText(al, rightTextRight, ry)
+          ry += 32
+        }
+        if (f.phone) {
+          ctx.font = `bold 23px ${fontStack}`
+          ctx.fillText(f.phone, rightTextRight, ry)
+        }
       }
 
       headerBottomY = 430
@@ -441,19 +497,25 @@ export async function generateOfficialPostA4Jpeg(
         drawUnclippedLogo(ctx, univLogoImg, W - 210, 205, 180, theme.border)
       }
 
-      ctx.textAlign = "center"
       ctx.fillStyle = theme.textMain
-      ctx.font = `bold 72px ${fontStack}`
-      ctx.fillText(orgNameBn, W / 2, 185)
+      drawFittedSingleLine(ctx, orgNameBn, W / 2, 185, W - 740, 72, "bold", fontStack, "center")
 
       ctx.fillStyle = theme.accent
-      ctx.font = "bold 30px sans-serif"
-      ctx.fillText(orgNameEn, W / 2, 240)
+      drawFittedSingleLine(ctx, orgNameEn, W / 2, 240, W - 740, 30, "bold", "sans-serif", "center")
 
       if (item.show_address) {
         ctx.fillStyle = theme.textMuted
-        ctx.font = `25px ${fontStack}`
-        ctx.fillText(`${addrLine}  ·  ${contactLine}`, W / 2, 295)
+        drawFittedSingleLine(
+          ctx,
+          `${addrLine}  ·  ${contactLine}`,
+          W / 2,
+          295,
+          W - 720,
+          24,
+          "normal",
+          fontStack,
+          "center"
+        )
       }
 
       ctx.strokeStyle = theme.border
@@ -464,31 +526,58 @@ export async function generateOfficialPostA4Jpeg(
       ctx.stroke()
       headerBottomY = 385
     } else if (layoutId === "arch_crest_certificate") {
+      ctx.strokeStyle = theme.border
+      ctx.lineWidth = 8
+      ctx.strokeRect(52, 52, W - 104, H - 104)
+
+      const archBg = theme.isDarkHeader ? theme.headerBg : theme.accent
       ctx.save()
-      ctx.fillStyle = theme.headerBg
+      ctx.fillStyle = archBg
       ctx.beginPath()
-      ctx.moveTo(80, 0)
-      ctx.lineTo(W - 80, 0)
-      ctx.lineTo(W - 80, 260)
-      ctx.quadraticCurveTo(W / 2, 400, 80, 260)
+      ctx.moveTo(52, 52)
+      ctx.lineTo(W - 52, 52)
+      ctx.lineTo(W - 52, 340)
+      ctx.quadraticCurveTo(W / 2, 490, 52, 340)
       ctx.closePath()
       ctx.fill()
       ctx.restore()
 
       if (allowExternalImages && orgLogoImg) {
-        drawUnclippedLogo(ctx, orgLogoImg, W / 2, 135, 195, "#ffffff")
+        drawUnclippedLogo(ctx, orgLogoImg, W / 2, 148, 162, "#ffffff")
+      }
+      if (allowExternalImages && univLogoImg) {
+        drawUnclippedLogo(ctx, univLogoImg, W - 210, 148, 136, "#ffffff")
       }
 
-      ctx.textAlign = "center"
-      ctx.fillStyle = theme.headerText
-      ctx.font = `bold 70px ${fontStack}`
-      ctx.fillText(orgNameBn, W / 2, 290)
+      ctx.fillStyle = "#ffffff"
+      drawFittedSingleLine(ctx, orgNameBn, W / 2, 305, W - 360, 62, "bold", fontStack, "center")
 
       ctx.fillStyle = "#fde047"
-      ctx.font = "bold 28px sans-serif"
-      ctx.fillText(orgNameEn, W / 2, 342)
+      drawFittedSingleLine(ctx, orgNameEn, W / 2, 355, W - 400, 26, "bold", "sans-serif", "center")
 
-      headerBottomY = 440
+      if (item.show_address) {
+        ctx.fillStyle = "#e2e8f0"
+        drawFittedSingleLine(
+          ctx,
+          `${addrLine}  ·  ${f.phone || ""}`,
+          W / 2,
+          398,
+          W - 520,
+          22,
+          "normal",
+          fontStack,
+          "center"
+        )
+      }
+
+      ctx.strokeStyle = theme.accent
+      ctx.globalAlpha = 0.28
+      ctx.lineWidth = 3
+      drawRoundedRect(ctx, 110, 475, W - 220, H - 640, 24)
+      ctx.stroke()
+      ctx.globalAlpha = 1
+
+      headerBottomY = 490
     } else if (layoutId === "minimal_editorial_grid") {
       ctx.strokeStyle = theme.border
       ctx.lineWidth = 8
@@ -497,14 +586,12 @@ export async function generateOfficialPostA4Jpeg(
       if (allowExternalImages && orgLogoImg) {
         drawUnclippedLogo(ctx, orgLogoImg, 200, 180, 185, theme.accent)
       }
-      ctx.textAlign = "left"
+      const maxTitleW = W - 640
       ctx.fillStyle = theme.textMain
-      ctx.font = `bold 70px ${fontStack}`
-      ctx.fillText(orgNameBn, 330, 175)
+      drawFittedSingleLine(ctx, orgNameBn, 330, 175, maxTitleW, 68, "bold", fontStack, "left")
 
       ctx.fillStyle = theme.accent
-      ctx.font = "bold 30px sans-serif"
-      ctx.fillText(orgNameEn, 330, 230)
+      drawFittedSingleLine(ctx, orgNameEn, 330, 230, maxTitleW, 30, "bold", "sans-serif", "left")
 
       if (allowExternalImages && univLogoImg) {
         drawUnclippedLogo(ctx, univLogoImg, W - 200, 180, 165, theme.border)
@@ -539,21 +626,16 @@ export async function generateOfficialPostA4Jpeg(
         drawUnclippedLogo(ctx, univLogoImg, W - 210, 260, 190)
       }
 
-      ctx.textAlign = "center"
       ctx.fillStyle = theme.headerText
-      ctx.font = `bold 78px ${fontStack}`
-      ctx.fillText(orgNameBn, W / 2, 210)
+      drawFittedSingleLine(ctx, orgNameBn, W / 2, 210, W - 760, 78, "bold", fontStack, "center")
 
-      ctx.font = "bold 36px sans-serif"
       ctx.globalAlpha = 0.95
-      ctx.fillText(orgNameEn, W / 2, 275)
+      drawFittedSingleLine(ctx, orgNameEn, W / 2, 275, W - 760, 36, "bold", "sans-serif", "center")
       ctx.globalAlpha = 1
 
       if (item.show_address) {
-        ctx.font = `28px ${fontStack}`
-        ctx.fillText(addrLine, W / 2, 340)
-        ctx.font = `26px ${fontStack}`
-        ctx.fillText(contactLine, W / 2, 392)
+        drawFittedSingleLine(ctx, addrLine, W / 2, 340, W - 740, 28, "normal", fontStack, "center")
+        drawFittedSingleLine(ctx, contactLine, W / 2, 392, W - 740, 26, "normal", fontStack, "center")
       }
       headerBottomY = 510
     }
@@ -565,7 +647,7 @@ export async function generateOfficialPostA4Jpeg(
       ctx.restore()
     }
 
-    let curY = headerBottomY + 45
+    let curY = headerBottomY + 55
     ctx.font = `bold 36px ${fontStack}`
     ctx.fillStyle = theme.textMuted
     if (item.ref_number?.trim()) {
@@ -575,7 +657,7 @@ export async function generateOfficialPostA4Jpeg(
     ctx.textAlign = "right"
     ctx.fillText(`তারিখ: ${item.issue_date}`, rightMargin, curY)
 
-    curY += 40
+    curY += 38
     ctx.strokeStyle = theme.border
     ctx.globalAlpha = 0.3
     ctx.lineWidth = 2.5
@@ -585,48 +667,48 @@ export async function generateOfficialPostA4Jpeg(
     ctx.stroke()
     ctx.globalAlpha = 1
 
-    curY += 65
-    ctx.font = `bold 36px ${fontStack}`
-    const badgeW = Math.min(1600, ctx.measureText(badgeLabel).width + 130)
+    curY += 60
+    ctx.font = `bold 38px ${fontStack}`
+    const badgeW = Math.min(1600, ctx.measureText(badgeLabel).width + 140)
     const badgeX = layoutId === "modern_sidebar_press" ? leftMargin : (W - badgeW) / 2
     ctx.fillStyle = theme.badgeBg
-    drawRoundedRect(ctx, badgeX, curY, badgeW, 76, 38)
+    drawRoundedRect(ctx, badgeX, curY, badgeW, 78, 39)
     ctx.fill()
 
     ctx.fillStyle = theme.badgeText
     ctx.textAlign = "center"
-    ctx.fillText(badgeLabel, badgeX + badgeW / 2, curY + 50)
-    curY += 135
+    ctx.fillText(badgeLabel, badgeX + badgeW / 2, curY + 52)
+    curY += 145
 
     const titleAlign: CanvasTextAlign = layoutId === "modern_sidebar_press" ? "left" : "center"
     const titleX = layoutId === "modern_sidebar_press" ? leftMargin : W / 2
-    const titleMaxW = rightMargin - leftMargin - 30
+    const titleMaxW = rightMargin - leftMargin - 40
 
     ctx.fillStyle = theme.textMain
-    ctx.font = `bold 68px ${fontStack}`
+    ctx.font = `bold 72px ${fontStack}`
     const titleLines = wrapLines(ctx, item.title.trim(), titleMaxW)
     ctx.textAlign = titleAlign
     for (const line of titleLines) {
       ctx.fillText(line, titleX, curY)
-      curY += 86
+      curY += 92
     }
 
     if (item.subtitle?.trim()) {
       curY += 6
       ctx.fillStyle = theme.accent
-      ctx.font = `bold 40px ${fontStack}`
+      ctx.font = `bold 42px ${fontStack}`
       const subLines = wrapLines(ctx, item.subtitle.trim(), titleMaxW)
       for (const line of subLines) {
         ctx.fillText(line, titleX, curY)
-        curY += 54
+        curY += 58
       }
     }
 
     if (item.recipient_name?.trim()) {
-      curY += 18
+      curY += 22
       const boxW = rightMargin - leftMargin - 100
       const boxX = (leftMargin + rightMargin - boxW) / 2
-      const boxH = item.recipient_designation?.trim() ? 150 : 100
+      const boxH = item.recipient_designation?.trim() ? 155 : 104
       ctx.fillStyle = "rgba(11, 110, 125, 0.08)"
       drawRoundedRect(ctx, boxX, curY, boxW, boxH, 22)
       ctx.fill()
@@ -636,20 +718,20 @@ export async function generateOfficialPostA4Jpeg(
 
       ctx.textAlign = "center"
       ctx.fillStyle = theme.textMain
-      ctx.font = `bold 46px ${fontStack}`
-      ctx.fillText(item.recipient_name.trim(), (leftMargin + rightMargin) / 2, curY + 62)
+      ctx.font = `bold 48px ${fontStack}`
+      ctx.fillText(item.recipient_name.trim(), (leftMargin + rightMargin) / 2, curY + 64)
       if (item.recipient_designation?.trim()) {
         ctx.fillStyle = theme.textMuted
-        ctx.font = `32px ${fontStack}`
-        ctx.fillText(item.recipient_designation.trim(), (leftMargin + rightMargin) / 2, curY + 118)
+        ctx.font = `34px ${fontStack}`
+        ctx.fillText(item.recipient_designation.trim(), (leftMargin + rightMargin) / 2, curY + 122)
       }
-      curY += boxH + 28
+      curY += boxH + 34
     }
 
     if (allowExternalImages && postPhotoImg) {
-      curY += 12
-      const maxImgW = 1500
-      const maxImgH = 580
+      curY += 16
+      const maxImgW = 1520
+      const maxImgH = 620
       const ratio = Math.min(maxImgW / postPhotoImg.width, maxImgH / postPhotoImg.height)
       const drawW = Math.round(postPhotoImg.width * ratio)
       const drawH = Math.round(postPhotoImg.height * ratio)
@@ -666,36 +748,37 @@ export async function generateOfficialPostA4Jpeg(
       drawRoundedRect(ctx, drawX, curY, drawW, drawH, 20)
       ctx.stroke()
 
-      curY += drawH + 30
+      curY += drawH + 34
 
       if (item.photo_caption?.trim()) {
         ctx.textAlign = "center"
         ctx.fillStyle = theme.textMuted
-        ctx.font = `italic 30px ${fontStack}`
+        ctx.font = `italic 32px ${fontStack}`
         const capLines = wrapLines(ctx, `ছবি: ${item.photo_caption.trim()}`, rightMargin - leftMargin - 60)
         for (const cl of capLines) {
           ctx.fillText(cl, (leftMargin + rightMargin) / 2, curY)
-          curY += 40
+          curY += 42
         }
-        curY += 12
+        curY += 18
       } else {
-        curY += 12
+        curY += 18
       }
     } else {
-      curY += 24
+      curY += 32
     }
 
-    const footerStartY = H - 220
+    const sigBaseY = H - 200
+    const footerStartY = sigBaseY - 175
     const availBodyH = Math.max(250, footerStartY - curY)
     const bodyMaxW = rightMargin - leftMargin - 30
 
-    const fontSizes = [50, 46, 42, 38, 34]
-    let chosenFont = 44
-    let chosenLineH = 70
+    const fontSizes = [58, 54, 50, 46, 42, 38, 34]
+    let chosenFont = 48
+    let chosenLineH = 78
     let bodyLines: string[] = []
 
     for (const fs of fontSizes) {
-      const lh = Math.round(fs * 1.55)
+      const lh = Math.round(fs * 1.62)
       ctx.font = `${fs}px ${fontStack}`
       const lines = wrapLines(ctx, item.body.trim(), bodyMaxW)
       if (lines.length * lh <= availBodyH || fs === fontSizes[fontSizes.length - 1]) {
@@ -713,17 +796,16 @@ export async function generateOfficialPostA4Jpeg(
     for (const line of bodyLines) {
       if (curY + chosenLineH > footerStartY) break
       if (line === "") {
-        curY += Math.round(chosenLineH * 0.5)
+        curY += Math.round(chosenLineH * 0.55)
       } else {
         ctx.fillText(line, leftMargin + 15, curY)
         curY += chosenLineH
       }
     }
 
-    const sigBaseY = H - 180
     ctx.strokeStyle = theme.border
-    ctx.globalAlpha = 0.25
-    ctx.lineWidth = 2
+    ctx.globalAlpha = 0.28
+    ctx.lineWidth = 2.5
     ctx.beginPath()
     ctx.moveTo(leftMargin, sigBaseY - 140)
     ctx.lineTo(rightMargin, sigBaseY - 140)
@@ -742,21 +824,21 @@ export async function generateOfficialPostA4Jpeg(
       ctx.strokeStyle = theme.textMuted
       ctx.lineWidth = 3
       ctx.beginPath()
-      ctx.moveTo(cx - 210, sigBaseY - 30)
-      ctx.lineTo(cx + 210, sigBaseY - 30)
+      ctx.moveTo(cx - 220, sigBaseY - 30)
+      ctx.lineTo(cx + 220, sigBaseY - 30)
       ctx.stroke()
 
       ctx.textAlign = "center"
       ctx.fillStyle = theme.textMain
-      ctx.font = `bold 34px ${fontStack}`
-      ctx.fillText(name, cx, sigBaseY + 10)
+      ctx.font = `bold 35px ${fontStack}`
+      ctx.fillText(name, cx, sigBaseY + 12)
       ctx.fillStyle = theme.textMuted
-      ctx.font = `26px ${fontStack}`
-      ctx.fillText(roleTitle, cx, sigBaseY + 44)
+      ctx.font = `27px ${fontStack}`
+      ctx.fillText(roleTitle, cx, sigBaseY + 48)
     }
 
-    const leftSigX = leftMargin + 320
-    const rightSigX = rightMargin - 320
+    const leftSigX = leftMargin + 330
+    const rightSigX = rightMargin - 330
 
     if (item.signatory_mode === "both") {
       drawSigBlock(leftSigX, presSigImg, s.presidentNameBn || "সভাপতি", `সভাপতি, ${orgNameBn}`)
@@ -774,27 +856,32 @@ export async function generateOfficialPostA4Jpeg(
       ctx.drawImage(sealImg, sealX, sigBaseY - 150, 220, 220)
     }
 
-    // ফুটার থেকে 'Official Document' বাদ দিয়ে শুধু সংগঠনের নাম রাখা হলো
     const footX = layoutId === "modern_sidebar_press" ? 80 : 60
-    const footW = layoutId === "modern_sidebar_press" ? W - 120 : W - 120
+    const footW = layoutId === "modern_sidebar_press" ? W - 132 : W - 120
     const footBg =
-      layoutId === "classic_seal_ruled" || layoutId === "corner_crest_frame"
-        ? theme.accent
+      layoutId === "classic_seal_ruled" ||
+      layoutId === "corner_crest_frame" ||
+      layoutId === "arch_crest_certificate"
+        ? theme.isDarkHeader && layoutId === "arch_crest_certificate"
+          ? theme.headerBg
+          : theme.accent
         : theme.headerBg
     const footText =
-      layoutId === "classic_seal_ruled" || layoutId === "corner_crest_frame"
+      layoutId === "classic_seal_ruled" ||
+      layoutId === "corner_crest_frame" ||
+      layoutId === "arch_crest_certificate"
         ? "#ffffff"
         : theme.headerText
 
     ctx.fillStyle = footBg
-    ctx.fillRect(footX, H - 130, footW, 70)
+    ctx.fillRect(footX, H - 130, footW, 74)
     ctx.textAlign = "center"
     ctx.fillStyle = footText
-    ctx.font = "bold 26px sans-serif"
+    ctx.font = "bold 28px sans-serif"
     ctx.fillText(
-      `${b.orgNameEn || "MBSTU Reporters' Unity"} · https://mbsturu.me/official-posts`,
+      `${b.orgNameEn || "MBSTU Reporters' Unity"} · ${CARD_WEBSITE_URL}`,
       footX + footW / 2,
-      H - 85
+      H - 83
     )
 
     return canvas
@@ -882,11 +969,13 @@ export function OfficialPostCard({
   const displayPhoto = resolveSafePhotoUrl(item.photo_url)
   const bodyLen = (item.body || "").length
   const bodySizeCls =
-    bodyLen > 700
-      ? "text-[11px] sm:text-[14px] leading-[1.6]"
-      : bodyLen > 380
-        ? "text-[12px] sm:text-[15.5px] leading-[1.68]"
-        : "text-[13px] sm:text-[17px] leading-[1.75]"
+    bodyLen > 750
+      ? "text-[2.05cqw] leading-[1.58]"
+      : bodyLen > 420
+        ? "text-[2.3cqw] leading-[1.64]"
+        : displayPhoto
+          ? "text-[2.35cqw] leading-[1.65]"
+          : "text-[2.65cqw] leading-[1.72]"
 
   const isSidebarLayout = layoutId === "modern_sidebar_press"
   const isRuledLayout = layoutId === "classic_seal_ruled"
@@ -896,10 +985,14 @@ export function OfficialPostCard({
   const isArchCrest = layoutId === "arch_crest_certificate"
   const isMinimalGrid = layoutId === "minimal_editorial_grid"
 
+  const archHeaderBg = theme.isDarkHeader ? theme.headerBg : theme.accent
+  const splitSubColor = theme.isDarkHeader ? "#bae6fd" : theme.accent
+
   const cardElement = (
     <article
       className={`relative w-full ${maxWidthClass} mx-auto aspect-[210/297] shadow-2xl overflow-hidden flex flex-col justify-between select-text`}
       style={{
+        containerType: "inline-size",
         backgroundColor: theme.paperBg,
         color: theme.textMain,
         fontFamily,
@@ -913,29 +1006,29 @@ export function OfficialPostCard({
       {/* স্পাইন ও সাইডবার */}
       {isRuledLayout && (
         <div
-          className="pointer-events-none absolute inset-y-0 left-0 w-2 sm:w-3 z-20"
+          className="pointer-events-none absolute inset-y-0 left-0 w-[1.4cqw] z-20"
           style={{ backgroundColor: theme.accent }}
         />
       )}
       {isSidebarLayout && (
         <div
-          className="pointer-events-none absolute inset-y-0 left-0 w-3 sm:w-6 z-20 flex"
+          className="pointer-events-none absolute inset-y-0 left-0 w-[3.4cqw] z-20 flex"
           style={{ backgroundColor: theme.isDarkHeader ? theme.headerBg : theme.accent }}
         >
-          <span className="ml-auto h-full w-1" style={{ backgroundColor: theme.accent }} />
+          <span className="ml-auto h-full w-[0.55cqw]" style={{ backgroundColor: theme.accent }} />
         </div>
       )}
       {isTopBottomBar && (
         <>
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1.5 sm:h-2.5 z-20" style={{ backgroundColor: theme.accent }} />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5 sm:h-2.5 z-20" style={{ backgroundColor: theme.accent }} />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[1.4cqw] z-20" style={{ backgroundColor: theme.accent }} />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.4cqw] z-20" style={{ backgroundColor: theme.accent }} />
         </>
       )}
 
       {/* ভেতরের সূক্ষ্ম বর্ডার */}
       {!isSidebarLayout && !isTopBottomBar && (
         <div
-          className="pointer-events-none absolute inset-2 border opacity-30"
+          className="pointer-events-none absolute inset-[1cqw] border opacity-30"
           style={{ borderColor: theme.accent }}
         />
       )}
@@ -943,10 +1036,10 @@ export function OfficialPostCard({
       {/* কর্নার ফ্রেম ব্র্যাকেট */}
       {isCornerLayout && (
         <>
-          <span className="pointer-events-none absolute top-1.5 left-1.5 size-6 sm:size-10 border-t-[5px] border-l-[5px] z-20" style={{ borderColor: theme.accent }} />
-          <span className="pointer-events-none absolute top-1.5 right-1.5 size-6 sm:size-10 border-t-[5px] border-r-[5px] z-20" style={{ borderColor: theme.accent }} />
-          <span className="pointer-events-none absolute bottom-1.5 left-1.5 size-6 sm:size-10 border-b-[5px] border-l-[5px] z-20" style={{ borderColor: theme.accent }} />
-          <span className="pointer-events-none absolute bottom-1.5 right-1.5 size-6 sm:size-10 border-b-[5px] border-r-[5px] z-20" style={{ borderColor: theme.accent }} />
+          <span className="pointer-events-none absolute top-[0.7cqw] left-[0.7cqw] size-[4.8cqw] border-t-[0.7cqw] border-l-[0.7cqw] z-20" style={{ borderColor: theme.accent }} />
+          <span className="pointer-events-none absolute top-[0.7cqw] right-[0.7cqw] size-[4.8cqw] border-t-[0.7cqw] border-r-[0.7cqw] z-20" style={{ borderColor: theme.accent }} />
+          <span className="pointer-events-none absolute bottom-[0.7cqw] left-[0.7cqw] size-[4.8cqw] border-b-[0.7cqw] border-l-[0.7cqw] z-20" style={{ borderColor: theme.accent }} />
+          <span className="pointer-events-none absolute bottom-[0.7cqw] right-[0.7cqw] size-[4.8cqw] border-b-[0.7cqw] border-r-[0.7cqw] z-20" style={{ borderColor: theme.accent }} />
         </>
       )}
 
@@ -960,95 +1053,146 @@ export function OfficialPostCard({
 
       {/* ==================== ১. হেডার (৮টি লেটারহেড ডিজাইন) ==================== */}
       {isRuledLayout ? (
-        <header className="relative z-10 pl-6 pr-4 sm:pl-12 sm:pr-8 pt-3 sm:pt-4 pb-1 text-center space-y-1">
-          <div className="relative flex items-center justify-center">
-            {item.show_org_logo && (
-              <div className="size-12 sm:size-16 rounded-full bg-white p-1 shadow-md flex items-center justify-center border-2" style={{ borderColor: theme.accent }}>
+        <header className="relative z-10 pl-[5.5cqw] pr-[4cqw] pt-[2.8cqw] pb-[0.8cqw] text-center space-y-[0.7cqw] shrink-0">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-[2cqw]">
+            <span className="size-[8.5cqw]" aria-hidden="true" />
+            {item.show_org_logo ? (
+              <div
+                className="size-[10.5cqw] rounded-full bg-white p-[0.6cqw] shadow-md flex items-center justify-center border-2 mx-auto"
+                style={{ borderColor: theme.accent }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={b.orgLogoUrl || "/logo.png"} alt={b.orgNameEn} className="size-full object-contain" />
               </div>
+            ) : (
+              <span className="size-[10.5cqw]" aria-hidden="true" />
             )}
-            {item.show_univ_logo && b.univLogoUrl && (
-              <div className="absolute right-0 top-0 size-10 sm:size-14 rounded-full bg-white p-1 shadow-md flex items-center justify-center border" style={{ borderColor: theme.border }}>
+            {item.show_univ_logo && b.univLogoUrl ? (
+              <div
+                className="justify-self-end size-[8.5cqw] rounded-full bg-white p-[0.6cqw] shadow-md flex items-center justify-center border"
+                style={{ borderColor: theme.border }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={b.univLogoUrl} alt="MBSTU" className="size-full object-contain" />
               </div>
+            ) : (
+              <span className="size-[8.5cqw]" aria-hidden="true" />
             )}
           </div>
-          <h3 className="font-serif text-xs sm:text-xl font-black leading-tight truncate">
+          <h3
+            className="font-serif text-[3.1cqw] font-black leading-tight truncate"
+            style={{ color: theme.textMain }}
+          >
             {b.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
           </h3>
-          <p className="text-[8px] sm:text-[11px] font-bold uppercase tracking-wider truncate" style={{ color: theme.accent }}>
+          <p
+            className="text-[1.6cqw] font-bold uppercase tracking-wider truncate"
+            style={{ color: theme.accent }}
+          >
             {b.orgNameEn || "MBSTU Reporters' Unity"}
           </p>
           {item.show_address && (
-            <p className="text-[7.5px] sm:text-[10px] line-clamp-1" style={{ color: theme.textMuted }}>
+            <p className="text-[1.3cqw] line-clamp-1" style={{ color: theme.textMuted }}>
               {f.addressBn} · {f.phone}
             </p>
           )}
-          <div className="pt-1 space-y-0.5">
-            <div className="h-0.5 w-full" style={{ backgroundColor: theme.border }} />
-            <div className="h-0.5 w-full" style={{ backgroundColor: theme.accent }} />
+          <div className="pt-[0.5cqw] space-y-[0.3cqw]">
+            <div className="h-[0.25cqw] w-full" style={{ backgroundColor: theme.border }} />
+            <div className="h-[0.18cqw] w-full" style={{ backgroundColor: theme.accent }} />
           </div>
         </header>
       ) : isCornerLayout ? (
-        <header className="relative z-10 px-4 sm:px-8 pt-3 sm:pt-5">
-          <div className="rounded-2xl border px-3 sm:px-5 py-2 sm:py-3 flex items-center justify-between gap-3 shadow-xs" style={{ borderColor: theme.accent, backgroundColor: "rgba(11, 110, 125, 0.06)" }}>
+        <header className="relative z-10 px-[4cqw] pt-[3cqw] shrink-0">
+          <div
+            className="rounded-xl border px-[2.8cqw] py-[2cqw] flex items-center justify-between gap-[2cqw] shadow-2xs"
+            style={{ borderColor: theme.accent, backgroundColor: "rgba(11, 110, 125, 0.06)" }}
+          >
             {item.show_org_logo ? (
-              <div className="size-11 sm:size-15 rounded-2xl bg-white p-1 shadow flex items-center justify-center shrink-0 border" style={{ borderColor: theme.accent }}>
+              <div
+                className="size-[10cqw] rounded-xl bg-white p-[0.6cqw] shadow flex items-center justify-center shrink-0 border"
+                style={{ borderColor: theme.accent }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={b.orgLogoUrl || "/logo.png"} alt={b.orgNameEn} className="size-full object-contain" />
               </div>
-            ) : <span className="size-11 sm:size-15 shrink-0" />}
+            ) : (
+              <span className="size-[10cqw] shrink-0" />
+            )}
 
-            <div className="min-w-0 flex-1 text-center space-y-0.5">
-              <p className="text-[8px] sm:text-[11px] font-extrabold uppercase tracking-widest truncate" style={{ color: theme.accent }}>
+            <div className="min-w-0 flex-1 text-center space-y-[0.4cqw]">
+              <p
+                className="text-[1.5cqw] font-extrabold uppercase tracking-widest truncate"
+                style={{ color: theme.accent }}
+              >
                 {b.orgNameEn || "MBSTU Reporters' Unity"}
               </p>
-              <h3 className="font-serif text-xs sm:text-xl font-black leading-tight truncate" style={{ color: theme.textMain }}>
+              <h3
+                className="font-serif text-[3.1cqw] font-black leading-tight truncate"
+                style={{ color: theme.textMain }}
+              >
                 {b.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
               </h3>
               {item.show_address && (
-                <p className="text-[7.5px] sm:text-[10px] line-clamp-1" style={{ color: theme.textMuted }}>
+                <p className="text-[1.25cqw] line-clamp-1" style={{ color: theme.textMuted }}>
                   {f.addressBn} · {f.phone}
                 </p>
               )}
             </div>
 
             {item.show_univ_logo && b.univLogoUrl ? (
-              <div className="size-10 sm:size-14 rounded-2xl bg-white p-1 shadow flex items-center justify-center shrink-0 border" style={{ borderColor: theme.accent }}>
+              <div
+                className="size-[9cqw] rounded-xl bg-white p-[0.6cqw] shadow flex items-center justify-center shrink-0 border"
+                style={{ borderColor: theme.accent }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={b.univLogoUrl} alt="MBSTU" className="size-full object-contain" />
               </div>
-            ) : <span className="size-10 sm:size-14 shrink-0" />}
+            ) : (
+              <span className="size-[9cqw] shrink-0" />
+            )}
           </div>
         </header>
       ) : isSidebarLayout ? (
-        <header className="relative z-10 pl-6 pr-4 sm:pl-10 sm:pr-8 pt-3 sm:pt-5 pb-1.5">
-          <div className="flex items-center justify-between gap-3 pb-2 border-b-4" style={{ borderBottomColor: theme.isDarkHeader ? theme.headerBg : theme.accent }}>
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+        <header className="relative z-10 pl-[6cqw] pr-[3.8cqw] pt-[2.8cqw] pb-[1cqw] shrink-0">
+          <div
+            className="flex items-center justify-between gap-[2cqw] pb-[1.6cqw] border-b-[0.45cqw]"
+            style={{ borderBottomColor: theme.isDarkHeader ? theme.headerBg : theme.accent }}
+          >
+            <div className="flex items-center gap-[2cqw] min-w-0 flex-1">
               {item.show_org_logo && (
-                <div className="size-12 sm:size-16 rounded-2xl bg-white p-1 shadow flex items-center justify-center shrink-0 border-2" style={{ borderColor: theme.accent }}>
+                <div
+                  className="size-[10cqw] rounded-xl bg-white p-[0.6cqw] shadow flex items-center justify-center shrink-0 border-2"
+                  style={{ borderColor: theme.accent }}
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={b.orgLogoUrl || "/logo.png"} alt={b.orgNameEn} className="size-full object-contain" />
                 </div>
               )}
-              <div className="min-w-0 flex-1 text-left space-y-0.5">
-                <h3 className="font-serif text-xs sm:text-lg font-black leading-tight truncate" style={{ color: theme.textMain }}>
+              <div className="min-w-0 flex-1 text-left space-y-[0.4cqw]">
+                <h3
+                  className="font-serif text-[3cqw] font-black leading-tight truncate"
+                  style={{ color: theme.textMain }}
+                >
                   {b.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
                 </h3>
-                <p className="text-[8px] sm:text-[11px] font-bold uppercase tracking-wider truncate" style={{ color: theme.accent }}>
+                <p
+                  className="text-[1.5cqw] font-bold uppercase tracking-wider truncate"
+                  style={{ color: theme.accent }}
+                >
                   {b.orgNameEn || "MBSTU Reporters' Unity"}
                 </p>
                 {item.show_address && (
-                  <p className="text-[7.5px] sm:text-[10px] line-clamp-1" style={{ color: theme.textMuted }}>
+                  <p className="text-[1.25cqw] line-clamp-1" style={{ color: theme.textMuted }}>
                     {f.addressBn} · {f.phone}
                   </p>
                 )}
               </div>
             </div>
             {item.show_univ_logo && b.univLogoUrl && (
-              <div className="size-10 sm:size-13 rounded-2xl bg-white p-1 shadow flex items-center justify-center shrink-0 border" style={{ borderColor: theme.border }}>
+              <div
+                className="size-[8.8cqw] rounded-xl bg-white p-[0.6cqw] shadow flex items-center justify-center shrink-0 border"
+                style={{ borderColor: theme.border }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={b.univLogoUrl} alt="MBSTU" className="size-full object-contain" />
               </div>
@@ -1056,32 +1200,51 @@ export function OfficialPostCard({
           </div>
         </header>
       ) : isSplitRibbon ? (
-        <header className="relative z-10 flex flex-col sm:flex-row items-stretch border-b-4" style={{ borderBottomColor: theme.accent }}>
-          <div className="flex-1 px-4 sm:px-5 py-2.5 flex items-center gap-2.5" style={{ backgroundColor: theme.headerBg, color: theme.headerText }}>
+        <header
+          className="relative z-10 flex flex-row items-stretch border-b-[0.45cqw] shrink-0"
+          style={{ borderBottomColor: theme.accent }}
+        >
+          <div
+            className="w-[62%] px-[2.6cqw] py-[2.2cqw] flex items-center gap-[1.8cqw] min-w-0"
+            style={{ backgroundColor: theme.headerBg, color: theme.headerText }}
+          >
             {item.show_org_logo && (
-              <div className="size-11 sm:size-14 rounded-full bg-white p-1 shadow flex items-center justify-center shrink-0">
+              <div
+                className="size-[9.5cqw] rounded-full bg-white p-[0.55cqw] shadow flex items-center justify-center shrink-0 border"
+                style={{ borderColor: theme.isDarkHeader ? "#ffffff" : theme.accent }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={b.orgLogoUrl || "/logo.png"} alt="" className="size-full object-contain" />
+                <img src={b.orgLogoUrl || "/logo.png"} alt={b.orgNameEn} className="size-full object-contain" />
               </div>
             )}
-            <div className="min-w-0">
-              <h3 className="font-serif text-xs sm:text-lg font-black leading-tight truncate" style={{ color: theme.headerText }}>
+            <div className="min-w-0 flex-1 space-y-[0.35cqw]">
+              <h3
+                className="font-serif text-[2.65cqw] font-black leading-tight truncate"
+                style={{ color: theme.headerText }}
+              >
                 {b.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
               </h3>
-              <p className="text-[7.5px] sm:text-[10px] font-bold uppercase tracking-wider opacity-90 truncate" style={{ color: theme.headerText }}>
+              <p
+                className="text-[1.4cqw] font-bold uppercase tracking-wider truncate"
+                style={{ color: splitSubColor }}
+              >
                 {b.orgNameEn || "MBSTU Reporters' Unity"}
               </p>
             </div>
           </div>
-          <div className="px-4 py-2 flex items-center justify-between sm:justify-end gap-3" style={{ backgroundColor: theme.accent, color: "#ffffff" }}>
+
+          <div
+            className="w-[38%] px-[2.2cqw] py-[2.2cqw] flex items-center justify-end gap-[1.5cqw] min-w-0"
+            style={{ backgroundColor: theme.accent, color: "#ffffff" }}
+          >
             {item.show_address && (
-              <div className="text-right text-[7.5px] sm:text-[10px] hidden sm:block">
-                <p>{f.addressBn}</p>
-                <p>{f.phone}</p>
+              <div className="min-w-0 flex-1 text-right text-[1.2cqw] leading-snug text-white space-y-[0.2cqw]">
+                <p className="line-clamp-2">{f.addressBn}</p>
+                <p className="font-bold truncate">{f.phone}</p>
               </div>
             )}
             {item.show_univ_logo && b.univLogoUrl && (
-              <div className="size-10 sm:size-13 rounded-full bg-white p-1 shadow flex items-center justify-center shrink-0">
+              <div className="size-[8.5cqw] rounded-full bg-white p-[0.55cqw] shadow flex items-center justify-center shrink-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={b.univLogoUrl} alt="MBSTU" className="size-full object-contain" />
               </div>
@@ -1089,73 +1252,143 @@ export function OfficialPostCard({
           </div>
         </header>
       ) : isTopBottomBar ? (
-        <header className="relative z-10 px-4 sm:px-6 pt-3 pb-1.5 border-b" style={{ borderColor: theme.border }}>
-          <div className="flex items-center justify-between gap-3">
+        <header
+          className="relative z-10 px-[3.5cqw] pt-[2.8cqw] pb-[1.5cqw] border-b shrink-0"
+          style={{ borderColor: theme.border }}
+        >
+          <div className="flex items-center justify-between gap-[2cqw]">
             {item.show_org_logo ? (
-              <div className="size-12 sm:size-16 rounded-full bg-white p-1 shadow flex items-center justify-center shrink-0 border-2" style={{ borderColor: theme.accent }}>
+              <div
+                className="size-[10cqw] rounded-full bg-white p-[0.6cqw] shadow flex items-center justify-center shrink-0 border-2"
+                style={{ borderColor: theme.accent }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={b.orgLogoUrl || "/logo.png"} alt="" className="size-full object-contain" />
+                <img src={b.orgLogoUrl || "/logo.png"} alt={b.orgNameEn} className="size-full object-contain" />
               </div>
-            ) : <span className="size-12 sm:size-16 shrink-0" />}
+            ) : (
+              <span className="size-[10cqw] shrink-0" />
+            )}
 
-            <div className="text-center min-w-0 flex-1 space-y-0.5">
-              <h3 className="font-serif text-xs sm:text-xl font-black leading-tight truncate" style={{ color: theme.textMain }}>
+            <div className="text-center min-w-0 flex-1 space-y-[0.4cqw]">
+              <h3
+                className="font-serif text-[3.1cqw] font-black leading-tight truncate"
+                style={{ color: theme.textMain }}
+              >
                 {b.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
               </h3>
-              <p className="text-[8px] sm:text-[11px] font-bold uppercase tracking-wider truncate" style={{ color: theme.accent }}>
+              <p
+                className="text-[1.55cqw] font-bold uppercase tracking-wider truncate"
+                style={{ color: theme.accent }}
+              >
                 {b.orgNameEn || "MBSTU Reporters' Unity"}
               </p>
               {item.show_address && (
-                <p className="text-[7px] sm:text-[9.5px]" style={{ color: theme.textMuted }}>
+                <p className="text-[1.25cqw] line-clamp-1" style={{ color: theme.textMuted }}>
                   {f.addressBn} · {f.phone}
                 </p>
               )}
             </div>
 
             {item.show_univ_logo && b.univLogoUrl ? (
-              <div className="size-10 sm:size-14 rounded-full bg-white p-1 shadow flex items-center justify-center shrink-0 border" style={{ borderColor: theme.border }}>
+              <div
+                className="size-[9cqw] rounded-full bg-white p-[0.6cqw] shadow flex items-center justify-center shrink-0 border"
+                style={{ borderColor: theme.border }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={b.univLogoUrl} alt="MBSTU" className="size-full object-contain" />
               </div>
-            ) : <span className="size-10 sm:size-14 shrink-0" />}
+            ) : (
+              <span className="size-[9cqw] shrink-0" />
+            )}
           </div>
         </header>
       ) : isArchCrest ? (
-        <header className="relative z-10 px-4 sm:px-6 pt-2 pb-2.5 text-center" style={{ backgroundColor: theme.headerBg, color: theme.headerText }}>
-          {item.show_org_logo && (
-            <div className="size-12 sm:size-16 mx-auto rounded-full bg-white p-1 shadow-lg flex items-center justify-center border-2" style={{ borderColor: theme.accent }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={b.orgLogoUrl || "/logo.png"} alt="" className="size-full object-contain" />
-            </div>
-          )}
-          <h3 className="font-serif text-xs sm:text-xl font-black leading-tight mt-1 truncate" style={{ color: theme.headerText }}>
+        <header
+          className="relative z-10 px-[4cqw] pt-[2.2cqw] pb-[3.6cqw] text-center shrink-0 rounded-b-[50%_22%] shadow-sm"
+          style={{ backgroundColor: archHeaderBg, color: "#ffffff" }}
+        >
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-[2cqw]">
+            <span className="size-[8cqw]" aria-hidden="true" />
+            {item.show_org_logo ? (
+              <div
+                className="size-[10cqw] mx-auto rounded-full bg-white p-[0.6cqw] shadow-lg flex items-center justify-center border-2"
+                style={{ borderColor: "#ffffff" }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={b.orgLogoUrl || "/logo.png"} alt={b.orgNameEn} className="size-full object-contain" />
+              </div>
+            ) : (
+              <span className="size-[10cqw]" aria-hidden="true" />
+            )}
+            {item.show_univ_logo && b.univLogoUrl ? (
+              <div className="justify-self-end size-[8cqw] rounded-full bg-white p-[0.55cqw] shadow-md flex items-center justify-center border border-white/80">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={b.univLogoUrl} alt="MBSTU" className="size-full object-contain" />
+              </div>
+            ) : (
+              <span className="size-[8cqw]" aria-hidden="true" />
+            )}
+          </div>
+
+          <h3
+            className="font-serif text-[3.1cqw] font-black leading-tight mt-[0.8cqw] truncate"
+            style={{ color: "#ffffff" }}
+          >
             {b.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
           </h3>
-          <p className="text-[8px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-300 truncate">
+          <p
+            className="text-[1.55cqw] font-bold uppercase tracking-wider truncate mt-[0.2cqw]"
+            style={{ color: "#fde047" }}
+          >
             {b.orgNameEn || "MBSTU Reporters' Unity"}
           </p>
+          {item.show_address && (
+            <p className="text-[1.2cqw] line-clamp-1 mt-[0.25cqw]" style={{ color: "#e2e8f0" }}>
+              {f.addressBn} · {f.phone}
+            </p>
+          )}
         </header>
       ) : isMinimalGrid ? (
-        <header className="relative z-10 px-4 sm:px-6 py-2.5 border-b-4" style={{ borderBottomColor: theme.border }}>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
+        <header
+          className="relative z-10 px-[3.8cqw] py-[2.2cqw] border-b-[0.45cqw] shrink-0"
+          style={{ borderBottomColor: theme.border }}
+        >
+          <div className="flex items-center justify-between gap-[2cqw]">
+            <div className="flex items-center gap-[2cqw] min-w-0 flex-1">
               {item.show_org_logo && (
-                <div className="size-11 sm:size-15 rounded-xl bg-white p-1 shadow flex items-center justify-center shrink-0 border" style={{ borderColor: theme.accent }}>
+                <div
+                  className="size-[9.8cqw] rounded-xl bg-white p-[0.6cqw] shadow flex items-center justify-center shrink-0 border"
+                  style={{ borderColor: theme.accent }}
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={b.orgLogoUrl || "/logo.png"} alt="" className="size-full object-contain" />
+                  <img src={b.orgLogoUrl || "/logo.png"} alt={b.orgNameEn} className="size-full object-contain" />
                 </div>
               )}
-              <div className="min-w-0">
-                <h3 className="font-serif text-xs sm:text-xl font-black leading-tight truncate" style={{ color: theme.textMain }}>
+              <div className="min-w-0 flex-1 space-y-[0.3cqw]">
+                <h3
+                  className="font-serif text-[3.1cqw] font-black leading-tight truncate"
+                  style={{ color: theme.textMain }}
+                >
                   {b.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
                 </h3>
-                <p className="text-[8px] sm:text-[11px] font-bold uppercase tracking-wider truncate" style={{ color: theme.accent }}>
+                <p
+                  className="text-[1.55cqw] font-bold uppercase tracking-wider truncate"
+                  style={{ color: theme.accent }}
+                >
                   {b.orgNameEn || "MBSTU Reporters' Unity"}
                 </p>
+                {item.show_address && (
+                  <p className="text-[1.25cqw] line-clamp-1" style={{ color: theme.textMuted }}>
+                    {f.addressBn} · {f.phone}
+                  </p>
+                )}
               </div>
             </div>
             {item.show_univ_logo && b.univLogoUrl && (
-              <div className="size-10 sm:size-13 rounded-xl bg-white p-1 shadow flex items-center justify-center shrink-0 border" style={{ borderColor: theme.border }}>
+              <div
+                className="size-[8.8cqw] rounded-xl bg-white p-[0.6cqw] shadow flex items-center justify-center shrink-0 border"
+                style={{ borderColor: theme.border }}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={b.univLogoUrl} alt="MBSTU" className="size-full object-contain" />
               </div>
@@ -1164,7 +1397,7 @@ export function OfficialPostCard({
         </header>
       ) : (
         <header
-          className="relative z-10 px-4 sm:px-8 py-3 sm:py-4 flex items-center justify-between gap-3 border-b-4"
+          className="relative z-10 px-[3.8cqw] py-[2.4cqw] flex items-center justify-between gap-[2cqw] border-b-[0.45cqw] shrink-0"
           style={{
             backgroundColor: theme.headerBg,
             color: theme.headerText,
@@ -1172,7 +1405,7 @@ export function OfficialPostCard({
           }}
         >
           {item.show_org_logo ? (
-            <div className="size-12 sm:size-17 rounded-full bg-white p-1.5 shadow-md flex items-center justify-center shrink-0">
+            <div className="size-[10.5cqw] rounded-full bg-white p-[0.65cqw] shadow-md flex items-center justify-center shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={b.orgLogoUrl || "/logo.png"}
@@ -1181,25 +1414,25 @@ export function OfficialPostCard({
               />
             </div>
           ) : (
-            <span className="size-12 sm:size-17 shrink-0" />
+            <span className="size-[10.5cqw] shrink-0" />
           )}
 
-          <div className="min-w-0 flex-1 text-center space-y-0.5">
+          <div className="min-w-0 flex-1 text-center space-y-[0.35cqw]">
             <h3
-              className="font-serif text-xs sm:text-xl md:text-2xl font-black leading-tight truncate"
+              className="font-serif text-[3.2cqw] font-black leading-tight truncate"
               style={{ color: theme.headerText }}
             >
               {b.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}
             </h3>
             <p
-              className="text-[8.5px] sm:text-sm font-bold uppercase tracking-wider opacity-95 truncate"
+              className="text-[1.6cqw] font-bold uppercase tracking-wider opacity-95 truncate"
               style={{ color: theme.headerText }}
             >
               {b.orgNameEn || "MBSTU Reporters' Unity"}
             </p>
             {item.show_address && (
               <p
-                className="text-[7.5px] sm:text-[10px] opacity-90 line-clamp-1"
+                className="text-[1.25cqw] opacity-90 line-clamp-1"
                 style={{ color: theme.headerText }}
               >
                 {f.addressBn} · {f.phone}
@@ -1208,7 +1441,7 @@ export function OfficialPostCard({
           </div>
 
           {item.show_univ_logo && b.univLogoUrl ? (
-            <div className="size-11 sm:size-16 rounded-full bg-white p-1.5 shadow-md flex items-center justify-center shrink-0">
+            <div className="size-[9.5cqw] rounded-full bg-white p-[0.65cqw] shadow-md flex items-center justify-center shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={b.univLogoUrl}
@@ -1217,7 +1450,7 @@ export function OfficialPostCard({
               />
             </div>
           ) : (
-            <span className="size-11 sm:size-16 shrink-0" />
+            <span className="size-[9.5cqw] shrink-0" />
           )}
         </header>
       )}
@@ -1226,46 +1459,57 @@ export function OfficialPostCard({
       <div
         className={`relative z-10 flex-1 ${
           isSidebarLayout
-            ? "pl-6 pr-4 sm:pl-10 sm:pr-8"
+            ? "pl-[6cqw] pr-[4cqw]"
             : isRuledLayout
-              ? "pl-6 pr-4 sm:pl-11 sm:pr-8"
-              : "px-4 sm:px-8"
-        } py-2.5 sm:py-4 flex flex-col justify-between min-h-0`}
+              ? "pl-[5.5cqw] pr-[4cqw]"
+              : isArchCrest
+                ? "px-[4.8cqw]"
+                : "px-[4.2cqw]"
+        } py-[2cqw] flex flex-col justify-between min-h-0`}
       >
-        <div className="space-y-1.5 sm:space-y-3 min-h-0">
+        <div
+          className={`flex-1 flex flex-col space-y-[1.4cqw] min-h-0 overflow-hidden ${
+            isArchCrest ? "rounded-xl border p-[2.2cqw]" : ""
+          }`}
+          style={
+            isArchCrest
+              ? { borderColor: `${theme.accent}44`, backgroundColor: "rgba(255,255,255,0.4)" }
+              : undefined
+          }
+        >
           <div
-            className="flex flex-wrap items-center justify-between gap-2 text-[9.5px] sm:text-xs font-bold border-b pb-1"
+            className="flex items-center justify-between gap-[1.5cqw] text-[1.6cqw] font-bold border-b pb-[0.8cqw] shrink-0"
             style={{ color: theme.textMuted, borderColor: `${theme.border}33` }}
           >
-            <span>{item.ref_number ? `স্মারক নং: ${item.ref_number}` : ""}</span>
-            <span className="inline-flex items-center gap-1 ml-auto">
-              <CalendarDays className="size-3 shrink-0" />
+            <span className="truncate">{item.ref_number ? `স্মারক নং: ${item.ref_number}` : ""}</span>
+            <span className="inline-flex items-center gap-[0.6cqw] ml-auto shrink-0">
+              <CalendarDays className="size-[1.7cqw] shrink-0" />
               <span>তারিখ: {item.issue_date}</span>
             </span>
           </div>
 
-          <div className={isSidebarLayout ? "text-left" : "text-center"}>
+          <div className={`${isSidebarLayout ? "text-left" : "text-center"} shrink-0`}>
             <span
-              className={`inline-flex items-center gap-1 ${
+              className={`inline-flex items-center gap-[0.6cqw] ${
                 isRuledLayout ? "rounded-md" : "rounded-full"
-              } px-2.5 sm:px-5 py-0.5 sm:py-1 text-[9.5px] sm:text-xs font-extrabold shadow-2xs`}
+              } px-[2.4cqw] py-[0.55cqw] text-[1.65cqw] font-extrabold shadow-2xs`}
               style={{ backgroundColor: theme.badgeBg, color: theme.badgeText }}
             >
-              {item.is_pinned && <Pin className="size-2.5" />}
+              {item.is_pinned && <Pin className="size-[1.5cqw]" />}
               <span>{badgeText}</span>
             </span>
           </div>
 
-          <div className={`${isSidebarLayout ? "text-left" : "text-center"} space-y-0.5 sm:space-y-1`}>
+          <div className={`${isSidebarLayout ? "text-left" : "text-center"} space-y-[0.55cqw] shrink-0`}>
             <h2
-              className="font-serif text-[13px] sm:text-[21px] font-black leading-snug"
+              className="font-serif text-[3.1cqw] font-black leading-snug"
               style={{ color: theme.textMain }}
             >
               {item.title}
             </h2>
             {item.subtitle && (
               <p
-                className="text-[10px] sm:text-sm font-bold leading-snug"
+                className="text-[1.95cqw] font-bold leading-snug"
                 style={{ color: theme.accent }}
               >
                 {item.subtitle}
@@ -1275,17 +1519,17 @@ export function OfficialPostCard({
 
           {item.recipient_name && (
             <div
-              className="mx-auto max-w-lg rounded-xl border px-3 py-1.5 text-center"
+              className="mx-auto w-full max-w-[85%] rounded-xl border px-[2.5cqw] py-[1cqw] text-center shrink-0"
               style={{
                 borderColor: theme.accent,
                 backgroundColor: "rgba(11, 110, 125, 0.08)",
               }}
             >
-              <p className="font-bold text-xs sm:text-base" style={{ color: theme.textMain }}>
+              <p className="font-bold text-[2.3cqw]" style={{ color: theme.textMain }}>
                 {item.recipient_name}
               </p>
               {item.recipient_designation && (
-                <p className="text-[9.5px] sm:text-xs" style={{ color: theme.textMuted }}>
+                <p className="text-[1.6cqw]" style={{ color: theme.textMuted }}>
                   {item.recipient_designation}
                 </p>
               )}
@@ -1293,21 +1537,21 @@ export function OfficialPostCard({
           )}
 
           {displayPhoto && (
-            <figure className="flex flex-col items-center space-y-1 my-0.5">
+            <figure className="flex flex-col items-center space-y-[0.5cqw] my-[0.3cqw] shrink-0">
               <div
-                className="p-1 rounded-xl bg-white border shadow-2xs max-w-full"
+                className="p-[0.5cqw] rounded-xl bg-white border shadow-2xs max-w-full"
                 style={{ borderColor: theme.border }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={displayPhoto}
                   alt={item.photo_caption || item.title}
-                  className="max-h-24 sm:max-h-44 w-auto max-w-full rounded-lg object-contain"
+                  className="max-h-[24cqw] w-auto max-w-full rounded-lg object-contain"
                 />
               </div>
               {item.photo_caption && (
                 <figcaption
-                  className="text-[9.5px] sm:text-xs italic font-semibold text-center px-2"
+                  className="text-[1.45cqw] italic font-semibold text-center px-[1.5cqw]"
                   style={{ color: theme.textMuted }}
                 >
                   ছবি: {item.photo_caption}
@@ -1317,7 +1561,7 @@ export function OfficialPostCard({
           )}
 
           <div
-            className={`whitespace-pre-line text-left font-medium ${bodySizeCls}`}
+            className={`whitespace-pre-line text-left font-medium min-h-0 flex-1 overflow-hidden ${bodySizeCls}`}
             style={{ color: theme.textMain }}
           >
             {item.body}
@@ -1327,90 +1571,101 @@ export function OfficialPostCard({
         {/* ==================== ৩. স্বাক্ষর ও সিল ==================== */}
         {item.signatory_mode !== "none" && (
           <div
-            className="mt-2 pt-2 border-t flex items-end justify-between gap-2 text-center shrink-0"
+            className="mt-[1.4cqw] pt-[1.2cqw] border-t flex items-end justify-between gap-[1.5cqw] text-center shrink-0"
             style={{ borderColor: `${theme.border}33` }}
           >
             {item.signatory_mode === "both" || item.signatory_mode === "president" ? (
-              <div className="flex-1 min-w-0 space-y-0.5">
-                <div className="h-5 sm:h-10 flex items-center justify-center">
+              <div className="flex-1 min-w-0 space-y-[0.35cqw]">
+                <div className="h-[5.2cqw] flex items-center justify-center">
                   {s.presidentSignatureUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={s.presidentSignatureUrl}
                       alt="President Signature"
-                      className="max-h-full max-w-24 sm:max-w-32 object-contain"
+                      className="max-h-full max-w-[18cqw] object-contain"
                     />
                   )}
                 </div>
-                <div className="mx-auto w-20 sm:w-36 border-t-2" style={{ borderColor: theme.textMuted }} />
-                <p className="text-[9px] sm:text-xs font-bold truncate" style={{ color: theme.textMain }}>
+                <div className="mx-auto w-[22cqw] border-t-[0.22cqw]" style={{ borderColor: theme.textMuted }} />
+                <p className="text-[1.75cqw] font-bold truncate" style={{ color: theme.textMain }}>
                   {s.presidentNameBn || "সভাপতি"}
                 </p>
-                <p className="text-[7.5px] sm:text-[10px] truncate" style={{ color: theme.textMuted }}>
+                <p className="text-[1.35cqw] truncate" style={{ color: theme.textMuted }}>
                   সভাপতি, {b.orgNameBn}
                 </p>
               </div>
-            ) : <div className="flex-1" />}
+            ) : (
+              <div className="flex-1" />
+            )}
 
             {item.show_seal && s.sealUrl && (
-              <div className="shrink-0 px-0.5">
+              <div className="shrink-0 px-[0.4cqw]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={s.sealUrl}
                   alt="Official Seal"
-                  className="size-10 sm:size-16 object-contain opacity-95"
+                  className="size-[9.5cqw] object-contain opacity-95"
                 />
               </div>
             )}
 
             {item.signatory_mode === "both" || item.signatory_mode === "gs" ? (
-              <div className="flex-1 min-w-0 space-y-0.5">
-                <div className="h-5 sm:h-10 flex items-center justify-center">
+              <div className="flex-1 min-w-0 space-y-[0.35cqw]">
+                <div className="h-[5.2cqw] flex items-center justify-center">
                   {s.gsSignatureUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={s.gsSignatureUrl}
                       alt="GS Signature"
-                      className="max-h-full max-w-24 sm:max-w-32 object-contain"
+                      className="max-h-full max-w-[18cqw] object-contain"
                     />
                   )}
                 </div>
-                <div className="mx-auto w-20 sm:w-36 border-t-2" style={{ borderColor: theme.textMuted }} />
-                <p className="text-[9px] sm:text-xs font-bold truncate" style={{ color: theme.textMain }}>
+                <div className="mx-auto w-[22cqw] border-t-[0.22cqw]" style={{ borderColor: theme.textMuted }} />
+                <p className="text-[1.75cqw] font-bold truncate" style={{ color: theme.textMain }}>
                   {s.gsNameBn || "সাধারণ সম্পাদক"}
                 </p>
-                <p className="text-[7.5px] sm:text-[10px] truncate" style={{ color: theme.textMuted }}>
+                <p className="text-[1.35cqw] truncate" style={{ color: theme.textMuted }}>
                   সাধারণ সম্পাদক, {b.orgNameBn}
                 </p>
               </div>
             ) : item.signatory_mode === "custom" && item.custom_signatory_name ? (
-              <div className="flex-1 min-w-0 space-y-0.5">
-                <div className="h-5 sm:h-10" />
-                <div className="mx-auto w-20 sm:w-36 border-t-2" style={{ borderColor: theme.textMuted }} />
-                <p className="text-[9px] sm:text-xs font-bold truncate" style={{ color: theme.textMain }}>
+              <div className="flex-1 min-w-0 space-y-[0.35cqw]">
+                <div className="h-[5.2cqw]" />
+                <div className="mx-auto w-[22cqw] border-t-[0.22cqw]" style={{ borderColor: theme.textMuted }} />
+                <p className="text-[1.75cqw] font-bold truncate" style={{ color: theme.textMain }}>
                   {item.custom_signatory_name}
                 </p>
-                <p className="text-[7.5px] sm:text-[10px] truncate" style={{ color: theme.textMuted }}>
+                <p className="text-[1.35cqw] truncate" style={{ color: theme.textMuted }}>
                   {item.custom_signatory_title || b.orgNameBn}
                 </p>
               </div>
-            ) : <div className="flex-1" />}
+            ) : (
+              <div className="flex-1" />
+            )}
           </div>
         )}
       </div>
 
-      {/* ==================== ৪. ফুটার বার (Official Document লেখা বাদ দেওয়া হয়েছে) ==================== */}
+      {/* ==================== ৪. ফুটার বার (সংগঠনের নাম + ওয়েবসাইট ঠিকানা) ==================== */}
       <footer
-        className={`relative z-10 py-1 sm:py-1.5 ${
-          isSidebarLayout ? "pl-6 pr-4 sm:pl-10 sm:pr-8" : "px-4"
-        } text-center text-[7.5px] sm:text-[10px] font-bold tracking-wide`}
+        className={`relative z-10 py-[1.1cqw] ${
+          isSidebarLayout ? "pl-[6cqw] pr-[3.5cqw]" : "px-[3.5cqw]"
+        } text-center text-[1.45cqw] font-bold tracking-wide shrink-0`}
         style={{
           backgroundColor:
-            isRuledLayout || isCornerLayout ? theme.accent : theme.headerBg,
-          color: isRuledLayout || isCornerLayout ? "#ffffff" : theme.headerText,
+            isRuledLayout || isCornerLayout || isArchCrest
+              ? theme.isDarkHeader && isArchCrest
+                ? theme.headerBg
+                : theme.accent
+              : theme.headerBg,
+          color:
+            isRuledLayout || isCornerLayout || isArchCrest
+              ? "#ffffff"
+              : theme.headerText,
         }}
       >
-        {b.orgNameEn || "MBSTU Reporters' Unity"}
+        {`${b.orgNameEn || "MBSTU Reporters' Unity"} · ${CARD_WEBSITE_URL}`}
       </footer>
     </article>
   )
@@ -1447,7 +1702,7 @@ export function OfficialPostCard({
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] hover:border-[var(--theme-brand)] text-[var(--theme-text-title)] px-4 py-2.5 text-xs sm:text-sm font-bold transition"
             >
               <FileCheck2 className="size-4 text-[var(--theme-brand)]" />
-              <span>সংবাদ আকারে পড়ুন</span>
+              <span>বিস্তারিত</span>
               <ExternalLink className="size-3.5" />
             </Link>
           )}
