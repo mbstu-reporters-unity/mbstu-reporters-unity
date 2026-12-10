@@ -1,4 +1,5 @@
 import type { AntiSpamPayload } from "./anti-spam"
+import { validateEmailFormatAndTypos } from "./email-validation"
 import { hasEnoughHomepageHistory } from "./homepage-feed"
 
 export const SB_URL = "https://pdualebabnvkoaqaqcut.supabase.co"
@@ -468,8 +469,45 @@ export async function refreshSession(): Promise<string | null> {
   return null
 }
 
+export async function sendSignupOtp(email: string): Promise<{ otpToken: string }> {
+  const res = await fetch("/api/auth/send-otp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email.trim() }),
+  })
+  const j = await res.json().catch(() => ({}))
+  if (!res.ok || !j.otpToken) {
+    throw new Error(j.error || `ইমেইলে কোড পাঠানো যায়নি (${res.status})`)
+  }
+  return { otpToken: j.otpToken as string }
+}
+
+export async function verifyOtpAndSignUp(payload: {
+  email: string
+  password: string
+  otp: string
+  otpToken: string
+  info: SignupInfo
+}): Promise<{ ok: boolean; autoApproved: boolean }> {
+  const res = await fetch("/api/auth/signup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })
+  const j = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(j.error || `নিবন্ধন সম্পন্ন করা যায়নি (${res.status})`)
+  }
+  return { ok: true, autoApproved: Boolean(j.autoApproved) }
+}
+
 export async function signUp(email: string, password: string, info: SignupInfo) {
   const cleanEmail = email.trim()
+  const emailErr = validateEmailFormatAndTypos(cleanEmail)
+  if (emailErr) {
+    throw new Error(emailErr)
+  }
+
   const autoApproved = info.user_type === "student"
 
   const res = await ok(
