@@ -22,7 +22,6 @@ import {
   RotateCcw,
   Save,
   PenTool,
-  RotateLeft,
   Check,
 } from "lucide-react"
 import { uploadImage } from "@/lib/sb"
@@ -203,7 +202,7 @@ function HandSignaturePad({
             disabled={history.length === 0}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
           >
-            <RotateLeft className="size-3" />
+            <RotateCcw className="size-3" />
             <span>আগের রূপ (Undo)</span>
           </button>
           <button
