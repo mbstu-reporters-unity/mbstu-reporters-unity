@@ -2,17 +2,64 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import { Eye, EyeOff } from "lucide-react"
 import { requestReset, updatePassword } from "../../lib/sb"
 import { BackNavigation } from "@/components/portal/back-navigation"
 
 const inp = "w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-500 transition"
 const btn = "w-full bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl py-3 font-bold text-sm disabled:opacity-50 cursor-pointer shadow-md transition active:scale-98"
 
+const EMAIL_TYPO_MAP: Record<string, string> = {
+  "gail.com": "gmail.com",
+  "gmial.com": "gmail.com",
+  "gmal.com": "gmail.com",
+  "gmai.com": "gmail.com",
+  "gamil.com": "gmail.com",
+  "gnail.com": "gmail.com",
+  "gmaill.com": "gmail.com",
+  "gmail.co": "gmail.com",
+  "gmail.con": "gmail.com",
+  "gmail.cm": "gmail.com",
+  "yaho.com": "yahoo.com",
+  "yhoo.com": "yahoo.com",
+  "yahooo.com": "yahoo.com",
+  "yahho.com": "yahoo.com",
+  "yahoo.con": "yahoo.com",
+  "hotmal.com": "hotmail.com",
+  "hotmai.com": "hotmail.com",
+  "hotamil.com": "hotmail.com",
+  "hotmail.con": "hotmail.com",
+  "outlok.com": "outlook.com",
+  "outllok.com": "outlook.com",
+  "outlook.con": "outlook.com",
+  "iclod.com": "icloud.com",
+  "icoud.com": "icloud.com",
+  "icloud.con": "icloud.com",
+}
+
+function validateEmailAddress(raw: string): string | null {
+  const email = raw.trim().toLowerCase()
+  if (!email) return "জিমেইল / ইমেইল ঠিকানা লিখুন"
+  if (/\s/.test(email)) return "ইমেইল ঠিকানায় কোনো ফাঁকা স্থান (Space) থাকতে পারবে না"
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.includes("..")) {
+    return "সঠিক ইমেইল ঠিকানা লিখুন (যেমন: name@gmail.com)"
+  }
+  const [local, domain] = email.split("@")
+  if (!local || !domain) return "সঠিক ইমেইল ঠিকানা লিখুন"
+  const suggestion = EMAIL_TYPO_MAP[domain]
+  if (suggestion) {
+    return `ইমেইলের ডোমেইনে ভুল রয়েছে ("${domain}")। আপনি কি "${local}@${suggestion}" লিখতে চেয়েছিলেন?`
+  }
+  return null
+}
+
 export default function ResetPage() {
   const [token, setToken] = useState("")
   const [email, setEmail] = useState("")
   const [pw, setPw] = useState("")
   const [pw2, setPw2] = useState("")
+  const [showPw, setShowPw] = useState(false)
+  const [showPw2, setShowPw2] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState("")
   const [done, setDone] = useState(false)
@@ -27,10 +74,14 @@ export default function ResetPage() {
   }, [])
 
   async function sendLink() {
-    if (!email.trim()) { setMsg("❌ জিমেইল লিখুন"); return }
+    const emailErr = validateEmailAddress(email)
+    if (emailErr) {
+      setMsg("❌ " + emailErr)
+      return
+    }
     setBusy(true); setMsg("")
     try {
-      await requestReset(email.trim(), window.location.origin + "/reset")
+      await requestReset(email.trim().toLowerCase(), window.location.origin + "/reset")
       setMsg("✅ ইমেইলে লিংক পাঠানো হয়েছে। ইনবক্স ও স্প্যাম ফোল্ডার দেখুন।")
     } catch (e) {
       setMsg("❌ " + (e instanceof Error ? e.message : "কিছু ভুল হয়েছে"))
@@ -85,20 +136,44 @@ export default function ResetPage() {
 
         {token && !done && (
           <>
-            <input
-              className={inp}
-              type="password"
-              placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"
-              value={pw}
-              onChange={(e) => setPw(e.target.value)}
-            />
-            <input
-              className={inp}
-              type="password"
-              placeholder="আবার লিখুন"
-              value={pw2}
-              onChange={(e) => setPw2(e.target.value)}
-            />
+            <div className="relative">
+              <input
+                className={`${inp} pr-10`}
+                type={showPw ? "text" : "password"}
+                placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"
+                value={pw}
+                onChange={(e) => setPw(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPw((v) => !v)}
+                aria-label={showPw ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                title={showPw ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer p-1"
+              >
+                {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
+
+            <div className="relative">
+              <input
+                className={`${inp} pr-10`}
+                type={showPw2 ? "text" : "password"}
+                placeholder="আবার লিখুন"
+                value={pw2}
+                onChange={(e) => setPw2(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPw2((v) => !v)}
+                aria-label={showPw2 ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                title={showPw2 ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer p-1"
+              >
+                {showPw2 ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
+
             <button className={btn} onClick={save} disabled={busy}>
               {busy ? "অপেক্ষা করুন..." : "পাসওয়ার্ড বদলান"}
             </button>
