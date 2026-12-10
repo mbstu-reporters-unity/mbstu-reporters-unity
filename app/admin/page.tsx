@@ -4,14 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
   SB_URL, SB_KEY,
-  login, signUp, getMe, getAllPosts, getAllProfilesAdmin, setPostHidden, setPostAuthorAvatarVisible,
+  login, signUp, sendSignupOtp, verifyOtpAndSignUp, getMe, getAllPosts, getAllProfilesAdmin, setPostHidden, setPostAuthorAvatarVisible,
   getCategoryNames, getCategories, updatePost, deletePost, uploadImage, uploadVideo,
   getPendingComments, approveComment, deleteComment,
   getReporters, updateMyProfile, createPostReturningId, removeAllImages,
   getLeaders, POSITIONS,
   isTokenExpired, refreshSession,
 } from "../../lib/sb"
-import type { Post, PendingComment, Profile, CategoryRow, UserType } from "../../lib/sb"
+import type { Post, PendingComment, Profile, CategoryRow, UserType, SignupInfo } from "../../lib/sb"
 import { getCampusClubs, type ClubItem } from "../../lib/clubs"
 import { getCommunityPages, type CommunityPage } from "../../lib/pages"
 import { getAdminSubmissions } from "../../lib/submissions"
@@ -72,6 +72,83 @@ import {
 const TOKEN_KEY = "mbstu_admin_token"
 const MAX_VIDEO_MB = 50
 const CATS = ["ক্যাম্পাস সংবাদ", "ক্লাব", "একাডেমিক", "গবেষণা", "খেলাধুলা", "সংস্কৃতি", "পরিবেশ"]
+
+const DOMAIN_TYPOS: Record<string, string> = {
+  "gail.com": "gmail.com",
+  "gmial.com": "gmail.com",
+  "gmal.com": "gmail.com",
+  "gamil.com": "gmail.com",
+  "gmaill.com": "gmail.com",
+  "gnail.com": "gmail.com",
+  "gmai.com": "gmail.com",
+  "gmail.con": "gmail.com",
+  "gmail.co": "gmail.com",
+  "gmail.cm": "gmail.com",
+  "gmail.om": "gmail.com",
+  "yaho.com": "yahoo.com",
+  "yahooo.com": "yahoo.com",
+  "yahoo.con": "yahoo.com",
+  "yhoo.com": "yahoo.com",
+  "hotmal.com": "hotmail.com",
+  "hotmial.com": "hotmail.com",
+  "hotmail.con": "hotmail.com",
+  "outlok.com": "outlook.com",
+  "outllok.com": "outlook.com",
+  "outlook.con": "outlook.com",
+}
+
+const BLOCKED_EMAIL_DOMAINS = new Set([
+  "example.com",
+  "example.org",
+  "example.net",
+  "test.com",
+  "fake.com",
+  "mailinator.com",
+  "tempmail.com",
+  "10minutemail.com",
+  "guerrillamail.com",
+])
+
+function validateEmailAddress(raw: string): string | null {
+  const email = raw.trim().toLowerCase()
+  if (!email) return "❌ ইমেইল ঠিকানা লিখুন"
+  if (/\s/.test(email) || email.length > 254) {
+    return "❌ সঠিক ইমেইল ঠিকানা দিন (যেমন: name@gmail.com)"
+  }
+
+  const parts = email.split("@")
+  if (parts.length !== 2) {
+    return "❌ ইমেইল ঠিকানায় সঠিক '@' চিহ্ন থাকতে হবে (যেমন: name@gmail.com)"
+  }
+
+  const [local, domain] = parts
+  if (!local || local.length > 64 || local.startsWith(".") || local.endsWith(".") || local.includes("..")) {
+    return "❌ সঠিক ইমেইল ঠিকানা দিন (যেমন: name@gmail.com)"
+  }
+  if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(local)) {
+    return "❌ ইমেইল ঠিকানায় অবৈধ অক্ষর রয়েছে"
+  }
+
+  if (!domain || domain.length > 253 || !domain.includes(".") || domain.startsWith(".") || domain.endsWith(".") || domain.includes("..")) {
+    return "❌ ইমেইলের ডোমেইন সঠিক নয় (যেমন: gmail.com)"
+  }
+
+  const labels = domain.split(".")
+  const tld = labels[labels.length - 1]
+  if (!/^[a-z]{2,}$/i.test(tld) || labels.some((l) => !l || l.startsWith("-") || l.endsWith("-") || !/^[a-z0-9-]+$/i.test(l))) {
+    return "❌ ইমেইলের ডোমেইন সঠিক নয় (যেমন: name@gmail.com)"
+  }
+
+  if (DOMAIN_TYPOS[domain]) {
+    return `❌ ইমেইলের ডোমেইন ভুল মনে হচ্ছে ("${domain}") — সম্ভবত "${DOMAIN_TYPOS[domain]}" হবে?`
+  }
+
+  if (BLOCKED_EMAIL_DOMAINS.has(domain)) {
+    return "❌ অনুগ্রহ করে আপনার আসল ও সক্রিয় ইমেইল ঠিকানা ব্যবহার করুন"
+  }
+
+  return null
+}
 
 const inp = "w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600 transition"
 const smallInp = "w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-900 focus:outline-none focus:border-cyan-600"
@@ -149,6 +226,11 @@ export default function AdminPage() {
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
+  const [signupStep, setSignupStep] = useState<"form" | "otp">("form")
+  const [otpCode, setOtpCode] = useState("")
+  const [otpToken, setOtpToken] = useState("")
+  const [pendingSignupInfo, setPendingSignupInfo] = useState<SignupInfo | null>(null)
   const [fullName, setFullName] = useState("")
   const [userType, setUserType] = useState<UserType>("student")
   const [dept, setDept] = useState("")
@@ -445,16 +527,22 @@ export default function AdminPage() {
   }, [token])
 
   async function onLogin() {
-    if (!email.trim() || !password) {
-      setMsg("❌ ইমেইল ও পাসওয়ার্ড লিখুন")
+    const emailErr = validateEmailAddress(email)
+    if (emailErr) {
+      setMsg(emailErr)
+      return
+    }
+    if (!password) {
+      setMsg("❌ পাসওয়ার্ড লিখুন")
       return
     }
     setBusy(true)
     setMsg("")
     try {
-      const t = await login(email.trim(), password)
+      const t = await login(email.trim().toLowerCase(), password)
       setToken(t)
       setPassword("")
+      setShowPassword(false)
     } catch (e) {
       const m = e instanceof Error ? e.message : ""
       setMsg(/invalid/i.test(m) ? "❌ ইমেইল বা পাসওয়ার্ড ভুল" : "❌ " + m)
@@ -464,12 +552,18 @@ export default function AdminPage() {
 
   async function onSignup() {
     const cleanPhone = phone.replace(/[\s-]/g, "").trim()
-    if (fullName.trim().length < 2 || !cleanPhone || !email.trim()) {
+    const cleanEmail = email.trim().toLowerCase()
+    if (fullName.trim().length < 2 || !cleanPhone || !cleanEmail) {
       setMsg("❌ আপনার পূর্ণ নাম, মোবাইল নম্বর ও ইমেইল পূরণ করুন")
       return
     }
     if (!/^(\+?88)?01[3-9]\d{8}$/.test(cleanPhone)) {
       setMsg("❌ সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)")
+      return
+    }
+    const emailErr = validateEmailAddress(cleanEmail)
+    if (emailErr) {
+      setMsg(emailErr)
       return
     }
     if (password.length < 6) {
@@ -494,28 +588,100 @@ export default function AdminPage() {
       return
     }
 
+    const info: SignupInfo = {
+      full_name: fullName.trim(),
+      user_type: userType,
+      department: (userType === "student" || userType === "teacher" || userType === "reporter") ? dept.trim() : undefined,
+      batch: (userType === "student" || userType === "reporter") ? batch.trim() : undefined,
+      student_id: userType === "student" ? sid.trim() : undefined,
+      designation: (userType === "teacher" || userType === "staff") ? designation.trim() : undefined,
+      office_section: userType === "staff" ? officeSection.trim() : undefined,
+      staff_id: userType === "staff" ? staffId.trim() : undefined,
+      phone: cleanPhone,
+      newspaper_name: userType === "reporter" ? paper.trim() : undefined,
+    }
+
     setBusy(true)
     setMsg("")
     try {
-      await signUp(email.trim(), password, {
-        full_name: fullName.trim(),
-        user_type: userType,
-        department: (userType === "student" || userType === "teacher" || userType === "reporter") ? dept.trim() : undefined,
-        batch: (userType === "student" || userType === "reporter") ? batch.trim() : undefined,
-        student_id: userType === "student" ? sid.trim() : undefined,
-        designation: (userType === "teacher" || userType === "staff") ? designation.trim() : undefined,
-        office_section: userType === "staff" ? officeSection.trim() : undefined,
-        staff_id: userType === "staff" ? staffId.trim() : undefined,
-        phone: cleanPhone,
-        newspaper_name: userType === "reporter" ? paper.trim() : undefined,
-      })
-      setMode("login")
-      setPassword("")
-      setMsg(
-        userType === "student"
-          ? "✅ নিবন্ধন সফল হয়েছে! এখন লগইন করুন।"
-          : "✅ নিবন্ধন সম্পন্ন হয়েছে। অ্যাডমিন অনুমোদন দিলে লগইন করতে পারবেন।"
+      const otpRes: any = await (sendSignupOtp as (e: string, n?: string) => Promise<any>)(
+        cleanEmail,
+        fullName.trim()
       )
+      const tokenVal =
+        typeof otpRes === "string"
+          ? otpRes
+          : otpRes?.otpToken || otpRes?.token || ""
+      setOtpToken(tokenVal)
+      setPendingSignupInfo(info)
+      setOtpCode("")
+      setSignupStep("otp")
+      setMsg(
+        `✅ ${cleanEmail} ঠিকানায় ৬ ডিজিটের একটি যাচাইকরণ কোড (OTP) পাঠানো হয়েছে। অনুগ্রহ করে ইনবক্স ও স্প্যাম ফোল্ডার দেখুন।`
+      )
+    } catch (e) { await fail(e) }
+    setBusy(false)
+  }
+
+  async function onVerifyOtp() {
+    const cleanOtp = otpCode.replace(/\s+/g, "").trim()
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setMsg("❌ আপনার ইমেইলে পাওয়া সঠিক ৬ ডিজিটের কোডটি লিখুন")
+      return
+    }
+    if (!pendingSignupInfo) {
+      setSignupStep("form")
+      setMsg("❌ অনুগ্রহ করে আবার নিবন্ধন ফর্ম পূরণ করুন")
+      return
+    }
+
+    setBusy(true)
+    setMsg("")
+    try {
+      await (verifyOtpAndSignUp as (...args: any[]) => Promise<any>)(
+        email.trim().toLowerCase(),
+        password,
+        pendingSignupInfo,
+        cleanOtp,
+        otpToken
+      )
+      const registeredType = pendingSignupInfo.user_type
+      setMode("login")
+      setSignupStep("form")
+      setOtpCode("")
+      setOtpToken("")
+      setPendingSignupInfo(null)
+      setPassword("")
+      setShowPassword(false)
+      setMsg(
+        registeredType === "student"
+          ? "✅ ইমেইল যাচাই ও নিবন্ধন সফল হয়েছে! এখন লগইন করুন।"
+          : "✅ ইমেইল যাচাই ও নিবন্ধন সম্পন্ন হয়েছে। অ্যাডমিন অনুমোদন দিলে লগইন করতে পারবেন।"
+      )
+    } catch (e) { await fail(e) }
+    setBusy(false)
+  }
+
+  async function onResendOtp() {
+    const cleanEmail = email.trim().toLowerCase()
+    const emailErr = validateEmailAddress(cleanEmail)
+    if (emailErr) {
+      setMsg(emailErr)
+      return
+    }
+    setBusy(true)
+    setMsg("")
+    try {
+      const otpRes: any = await (sendSignupOtp as (e: string, n?: string) => Promise<any>)(
+        cleanEmail,
+        fullName.trim()
+      )
+      const tokenVal =
+        typeof otpRes === "string"
+          ? otpRes
+          : otpRes?.otpToken || otpRes?.token || ""
+      if (tokenVal) setOtpToken(tokenVal)
+      setMsg(`✅ ${cleanEmail} ঠিকানায় নতুন ৬ ডিজিটের কোড পাঠানো হয়েছে।`)
     } catch (e) { await fail(e) }
     setBusy(false)
   }
@@ -774,148 +940,242 @@ export default function AdminPage() {
         <div className="w-full max-w-md rounded-3xl border border-white/20 bg-slate-900/90 shadow-2xl p-6 sm:p-7 space-y-4 backdrop-blur-xl">
           <div className="text-center space-y-1 border-b border-white/10 pb-3">
             <h1 className="text-xl font-serif font-bold text-cyan-300">
-              {mode === "login" ? "ক্যাম্পাস লগইন" : "নতুন একাউন্ট নিবন্ধন"}
+              {mode === "login"
+                ? "ক্যাম্পাস লগইন"
+                : signupStep === "otp"
+                  ? "ইমেইল যাচাই (OTP)"
+                  : "নতুন একাউন্ট নিবন্ধন"}
             </h1>
             <p className="text-xs text-white/60">মাভাবিপ্রবি রিপোর্টার্স ইউনিটি পোর্টাল</p>
           </div>
 
-          {mode === "signup" && (
-            <div className="space-y-3">
+          {mode === "signup" && signupStep === "otp" ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-cyan-400/30 bg-cyan-500/10 p-3.5 text-xs text-cyan-100 space-y-1.5">
+                <p className="font-bold flex items-center gap-1.5 text-cyan-300">
+                  <Mail className="size-4 shrink-0" />
+                  <span>আপনার ইমেইল যাচাই করুন</span>
+                </p>
+                <p className="leading-relaxed">
+                  <b className="text-white">{email.trim().toLowerCase()}</b> ঠিকানায় পাঠানো ৬ ডিজিটের কোডটি নিচে লিখুন। সঠিক কোড দিলে তবেই আপনার অ্যাকাউন্ট তৈরি হবে।
+                </p>
+              </div>
+
               <div>
-                <label className="text-xs text-cyan-200 block mb-1.5 font-semibold">
-                  আপনার পরিচয় নির্বাচন করুন:
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
-                  {[
-                    { key: "student", label: "🎓 শিক্ষার্থী" },
-                    { key: "teacher", label: "👨‍🏫 শিক্ষক" },
-                    { key: "staff", label: "💼 কর্মকর্তা" },
-                    { key: "reporter", label: "📰 সাংবাদিক" },
-                  ].map((t) => (
+                <label className={lbl}>৬ ডিজিটের যাচাইকরণ কোড (OTP) *</label>
+                <input
+                  className={`${inp} text-center font-mono text-lg font-bold tracking-[0.4em]`}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="000000"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                />
+              </div>
+
+              <button className={btn} onClick={onVerifyOtp} disabled={busy || otpCode.length !== 6}>
+                {busy ? "যাচাই হচ্ছে..." : "✓ কোড যাচাই ও নিবন্ধন সম্পন্ন করুন"}
+              </button>
+
+              <div className="flex items-center justify-between text-xs pt-1">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setSignupStep("form")
+                    setOtpCode("")
+                    setMsg("")
+                  }}
+                  className="text-slate-300 hover:text-white underline cursor-pointer"
+                >
+                  ← তথ্য/ইমেইল পরিবর্তন করুন
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={onResendOtp}
+                  className="text-cyan-300 hover:underline font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  পুনরায় কোড পাঠান
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {mode === "signup" && (
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-xs text-cyan-200 block mb-1.5 font-semibold">
+                      আপনার পরিচয় নির্বাচন করুন:
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
+                      {[
+                        { key: "student", label: "🎓 শিক্ষার্থী" },
+                        { key: "teacher", label: "👨‍🏫 শিক্ষক" },
+                        { key: "staff", label: "💼 কর্মকর্তা" },
+                        { key: "reporter", label: "📰 সাংবাদিক" },
+                      ].map((t) => (
+                        <button
+                          key={t.key}
+                          type="button"
+                          onClick={() => setUserType(t.key as UserType)}
+                          className={`py-2 px-1 rounded-xl border font-bold transition text-center cursor-pointer ${
+                            userType === t.key
+                              ? "bg-cyan-600 border-cyan-400 text-white shadow-sm"
+                              : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={lbl}>পূর্ণ নাম *</label>
+                    <input className={inp} placeholder="আপনার পূর্ণ নাম *" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                  </div>
+
+                  {userType === "student" && (
+                    <>
+                      <div>
+                        <label className={lbl}>বিভাগ *</label>
+                        <input className={inp} placeholder="যেমন: CSE, CPS, ICT *" value={dept} onChange={(e) => setDept(e.target.value)} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className={lbl}>ব্যাচ / সেশন *</label>
+                          <input className={inp} placeholder="যেমন: 2021-22 *" value={batch} onChange={(e) => setBatch(e.target.value)} />
+                        </div>
+                        <div>
+                          <label className={lbl}>স্টুডেন্ট আইডি *</label>
+                          <input className={inp} placeholder="যেমন: CP22015 *" value={sid} onChange={(e) => setSid(e.target.value)} />
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {userType === "teacher" && (
+                    <>
+                      <div>
+                        <label className={lbl}>অনুষদ ও বিভাগ *</label>
+                        <input className={inp} placeholder="যেমন: সিএসই বিভাগ *" value={dept} onChange={(e) => setDept(e.target.value)} />
+                      </div>
+                      <div>
+                        <label className={lbl}>পদবি *</label>
+                        <input className={inp} placeholder="যেমন: অধ্যাপক / সহকারী অধ্যাপক *" value={designation} onChange={(e) => setDesignation(e.target.value)} />
+                      </div>
+                    </>
+                  )}
+
+                  {userType === "staff" && (
+                    <>
+                      <div>
+                        <label className={lbl}>দপ্তর বা শাখা *</label>
+                        <input className={inp} placeholder="যেমন: রেজিস্ট্রার দপ্তর, পরীক্ষা শাখা *" value={officeSection} onChange={(e) => setOfficeSection(e.target.value)} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className={lbl}>পদবি *</label>
+                          <input className={inp} placeholder="যেমন: সহকারী রেজিস্ট্রার *" value={designation} onChange={(e) => setDesignation(e.target.value)} />
+                        </div>
+                        <div>
+                          <label className={lbl}>কর্মকর্তা আইডি (ঐচ্ছিক)</label>
+                          <input className={inp} placeholder="আইডি নম্বর" value={staffId} onChange={(e) => setStaffId(e.target.value)} />
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {userType === "reporter" && (
+                    <>
+                      <div>
+                        <label className={lbl}>পত্রিকা বা মিডিয়ার নাম *</label>
+                        <input className={inp} placeholder="পত্রিকা বা পোর্টালের নাম *" value={paper} onChange={(e) => setPaper(e.target.value)} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className={lbl}>বিভাগ *</label>
+                          <input className={inp} placeholder="বিভাগ *" value={dept} onChange={(e) => setDept(e.target.value)} />
+                        </div>
+                        <div>
+                          <label className={lbl}>ব্যাচ *</label>
+                          <input className={inp} placeholder="ব্যাচ *" value={batch} onChange={(e) => setBatch(e.target.value)} />
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  <div>
+                    <label className={lbl}>মোবাইল নম্বর (১১ ডিজিট) *</label>
+                    <input className={inp} type="tel" placeholder="017XXXXXXXX *" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                <div>
+                  {mode === "signup" && <label className={lbl}>সক্রিয় জিমেইল / ইমেইল (OTP ভেরিফিকেশনের জন্য) *</label>}
+                  <input className={inp} type="email" placeholder="জিমেইল / ইমেইল (যেমন: name@gmail.com) *" value={email} onChange={(e) => setEmail(e.target.value)} />
+                </div>
+                <div>
+                  {mode === "signup" && <label className={lbl}>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) *</label>}
+                  <div className="relative">
+                    <input
+                      className={`${inp} pr-11`}
+                      type={showPassword ? "text" : "password"}
+                      placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) *"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
                     <button
-                      key={t.key}
                       type="button"
-                      onClick={() => setUserType(t.key as UserType)}
-                      className={`py-2 px-1 rounded-xl border font-bold transition text-center cursor-pointer ${
-                        userType === t.key
-                          ? "bg-cyan-600 border-cyan-400 text-white shadow-sm"
-                          : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
-                      }`}
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                      title={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
                     >
-                      {t.label}
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                     </button>
-                  ))}
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label className={lbl}>পূর্ণ নাম *</label>
-                <input className={inp} placeholder="আপনার পূর্ণ নাম *" value={fullName} onChange={(e) => setFullName(e.target.value)} />
-              </div>
+              <button className={btn} onClick={mode === "login" ? onLogin : onSignup} disabled={busy}>
+                {busy
+                  ? "অপেক্ষা করুন..."
+                  : mode === "login"
+                    ? "লগইন করুন"
+                    : "ইমেইলে OTP কোড পাঠান →"}
+              </button>
 
-              {userType === "student" && (
-                <>
-                  <div>
-                    <label className={lbl}>বিভাগ *</label>
-                    <input className={inp} placeholder="যেমন: CSE, CPS, ICT *" value={dept} onChange={(e) => setDept(e.target.value)} />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className={lbl}>ব্যাচ / সেশন *</label>
-                      <input className={inp} placeholder="যেমন: 2021-22 *" value={batch} onChange={(e) => setBatch(e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={lbl}>স্টুডেন্ট আইডি *</label>
-                      <input className={inp} placeholder="যেমন: CP22015 *" value={sid} onChange={(e) => setSid(e.target.value)} />
-                    </div>
-                  </div>
-                </>
+              <button
+                className="w-full text-xs underline text-cyan-300 cursor-pointer text-center block"
+                onClick={() => {
+                  setMode(mode === "login" ? "signup" : "login")
+                  setSignupStep("form")
+                  setOtpCode("")
+                  setOtpToken("")
+                  setPendingSignupInfo(null)
+                  setShowPassword(false)
+                  setMsg("")
+                }}
+              >
+                {mode === "login" ? "নতুন একাউন্ট খুলতে চান? নিবন্ধন করুন" : "আগে একাউন্ট খুলেছেন? লগইন করুন"}
+              </button>
+
+              {mode === "login" && (
+                <a href="/reset" className="block text-center text-xs text-white/60 hover:underline">পাসওয়ার্ড ভুলে গেছেন?</a>
               )}
-
-              {userType === "teacher" && (
-                <>
-                  <div>
-                    <label className={lbl}>অনুষদ ও বিভাগ *</label>
-                    <input className={inp} placeholder="যেমন: সিএসই বিভাগ *" value={dept} onChange={(e) => setDept(e.target.value)} />
-                  </div>
-                  <div>
-                    <label className={lbl}>পদবি *</label>
-                    <input className={inp} placeholder="যেমন: অধ্যাপক / সহকারী অধ্যাপক *" value={designation} onChange={(e) => setDesignation(e.target.value)} />
-                  </div>
-                </>
-              )}
-
-              {userType === "staff" && (
-                <>
-                  <div>
-                    <label className={lbl}>দপ্তর বা শাখা *</label>
-                    <input className={inp} placeholder="যেমন: রেজিস্ট্রার দপ্তর, পরীক্ষা শাখা *" value={officeSection} onChange={(e) => setOfficeSection(e.target.value)} />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className={lbl}>পদবি *</label>
-                      <input className={inp} placeholder="যেমন: সহকারী রেজিস্ট্রার *" value={designation} onChange={(e) => setDesignation(e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={lbl}>কর্মকর্তা আইডি (ঐচ্ছিক)</label>
-                      <input className={inp} placeholder="আইডি নম্বর" value={staffId} onChange={(e) => setStaffId(e.target.value)} />
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {userType === "reporter" && (
-                <>
-                  <div>
-                    <label className={lbl}>পত্রিকা বা মিডিয়ার নাম *</label>
-                    <input className={inp} placeholder="পত্রিকা বা পোর্টালের নাম *" value={paper} onChange={(e) => setPaper(e.target.value)} />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className={lbl}>বিভাগ *</label>
-                      <input className={inp} placeholder="বিভাগ *" value={dept} onChange={(e) => setDept(e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={lbl}>ব্যাচ *</label>
-                      <input className={inp} placeholder="ব্যাচ *" value={batch} onChange={(e) => setBatch(e.target.value)} />
-                    </div>
-                  </div>
-                </>
-              )}
-
-              <div>
-                <label className={lbl}>মোবাইল নম্বর (১১ ডিজিট) *</label>
-                <input className={inp} type="tel" placeholder="017XXXXXXXX *" value={phone} onChange={(e) => setPhone(e.target.value)} />
-              </div>
-            </div>
+            </>
           )}
 
-          <div className="space-y-2.5">
-            <div>
-              {mode === "signup" && <label className={lbl}>জিমেইল / ইমেইল *</label>}
-              <input className={inp} type="email" placeholder="জিমেইল / ইমেইল *" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            <div>
-              {mode === "signup" && <label className={lbl}>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) *</label>}
-              <input className={inp} type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) *" value={password} onChange={(e) => setPassword(e.target.value)} />
-            </div>
-          </div>
-
-          <button className={btn} onClick={mode === "login" ? onLogin : onSignup} disabled={busy}>
-            {busy ? "অপেক্ষা করুন..." : mode === "login" ? "লগইন করুন" : "নিবন্ধন সম্পন্ন করুন"}
-          </button>
-
-          <button
-            className="w-full text-xs underline text-cyan-300 cursor-pointer text-center block"
-            onClick={() => { setMode(mode === "login" ? "signup" : "login"); setMsg("") }}
-          >
-            {mode === "login" ? "নতুন একাউন্ট খুলতে চান? নিবন্ধন করুন" : "আগে একাউন্ট খুলেছেন? লগইন করুন"}
-          </button>
-
-          {mode === "login" && (
-            <a href="/reset" className="block text-center text-xs text-white/60 hover:underline">পাসওয়ার্ড ভুলে গেছেন?</a>
+          {msg && (
+            <p className={`text-xs text-center font-semibold ${msg.startsWith("✅") ? "text-emerald-400" : "text-rose-400"}`}>
+              {msg}
+            </p>
           )}
-          {msg && <p className="text-xs text-center text-rose-400 font-semibold">{msg}</p>}
           <a href="/" className="block text-center text-xs text-white/50 hover:text-white">← সাইটে ফিরুন</a>
         </div>
       </main>
