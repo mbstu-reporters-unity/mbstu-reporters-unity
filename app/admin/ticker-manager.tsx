@@ -32,6 +32,7 @@ import {
   Palette,
   Sparkles,
   Eye,
+  EyeOff,
   Settings2,
   Clock,
   Radio,
@@ -48,6 +49,50 @@ const btnPrimary = "w-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-
 
 const DEF_TEXT = "#1e293b"
 const DEF_BG = "#ffffff"
+
+const EMAIL_TYPO_MAP: Record<string, string> = {
+  "gail.com": "gmail.com",
+  "gmial.com": "gmail.com",
+  "gmal.com": "gmail.com",
+  "gmai.com": "gmail.com",
+  "gamil.com": "gmail.com",
+  "gnail.com": "gmail.com",
+  "gmaill.com": "gmail.com",
+  "gmail.co": "gmail.com",
+  "gmail.con": "gmail.com",
+  "gmail.cm": "gmail.com",
+  "yaho.com": "yahoo.com",
+  "yhoo.com": "yahoo.com",
+  "yahooo.com": "yahoo.com",
+  "yahho.com": "yahoo.com",
+  "yahoo.con": "yahoo.com",
+  "hotmal.com": "hotmail.com",
+  "hotmai.com": "hotmail.com",
+  "hotamil.com": "hotmail.com",
+  "hotmail.con": "hotmail.com",
+  "outlok.com": "outlook.com",
+  "outllok.com": "outlook.com",
+  "outlook.con": "outlook.com",
+  "iclod.com": "icloud.com",
+  "icoud.com": "icloud.com",
+  "icloud.con": "icloud.com",
+}
+
+function validateReLoginEmail(raw: string): string | null {
+  const email = raw.trim().toLowerCase()
+  if (!email) return "আপনার ইমেইল ঠিকানা লিখুন"
+  if (/\s/.test(email)) return "ইমেইল ঠিকানায় কোনো ফাঁকা স্থান (Space) থাকতে পারবে না"
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.includes("..")) {
+    return "সঠিক ইমেইল ঠিকানা লিখুন (যেমন: name@gmail.com)"
+  }
+  const [local, domain] = email.split("@")
+  if (!local || !domain) return "সঠিক ইমেইল ঠিকানা লিখুন"
+  const suggestion = EMAIL_TYPO_MAP[domain]
+  if (suggestion) {
+    return `ইমেইলের ডোমেইনে ভুল রয়েছে ("${domain}")। আপনি কি "${local}@${suggestion}" লিখতে চেয়েছিলেন?`
+  }
+  return null
+}
 
 // দ্রুত ১-ক্লিকে ব্যাজ নির্বাচনের প্রিসেট
 const ITEM_BADGE_PRESETS = [
@@ -123,6 +168,7 @@ export default function TickerManager({ token: initialToken, author }: { token: 
   const [showReLogin, setShowReLogin] = useState(false)
   const [reLoginEmail, setReLoginEmail] = useState("")
   const [reLoginPassword, setReLoginPassword] = useState("")
+  const [showReLoginPassword, setShowReLoginPassword] = useState(false)
   const [reLoginBusy, setReLoginBusy] = useState(false)
 
   const [editId, setEditId] = useState<string | null>(null)
@@ -410,16 +456,22 @@ export default function TickerManager({ token: initialToken, author }: { token: 
   }
 
   async function handleQuickReLogin() {
-    if (!reLoginEmail.trim() || !reLoginPassword) {
-      alert("ইমেইল ও পাসওয়ার্ড লিখুন")
+    const emailErr = validateReLoginEmail(reLoginEmail)
+    if (emailErr) {
+      alert(emailErr)
+      return
+    }
+    if (!reLoginPassword) {
+      alert("পাসওয়ার্ড লিখুন")
       return
     }
     setReLoginBusy(true)
     try {
-      const newTok = await login(reLoginEmail.trim(), reLoginPassword)
+      const newTok = await login(reLoginEmail.trim().toLowerCase(), reLoginPassword)
       setToken(newTok)
       setShowReLogin(false)
       setReLoginPassword("")
+      setShowReLoginPassword(false)
       setMsg("✅ সেশন সফলভাবে রিনিউ হয়েছে!")
       await load()
     } catch (err: unknown) {
@@ -488,7 +540,14 @@ export default function TickerManager({ token: initialToken, author }: { token: 
             <span className="font-bold flex items-center gap-1.5 text-sm text-rose-800">
               <Lock className="size-4" /> সেশনের মেয়াদ শেষ — ঝটপট রি-লগইন করুন
             </span>
-            <button type="button" onClick={() => setShowReLogin(false)} className="text-slate-500 underline font-bold">
+            <button
+              type="button"
+              onClick={() => {
+                setShowReLogin(false)
+                setShowReLoginPassword(false)
+              }}
+              className="text-slate-500 underline font-bold"
+            >
               বন্ধ
             </button>
           </div>
@@ -500,13 +559,24 @@ export default function TickerManager({ token: initialToken, author }: { token: 
               value={reLoginEmail}
               onChange={(e) => setReLoginEmail(e.target.value)}
             />
-            <input
-              className={inp}
-              placeholder="পাসওয়ার্ড"
-              type="password"
-              value={reLoginPassword}
-              onChange={(e) => setReLoginPassword(e.target.value)}
-            />
+            <div className="relative">
+              <input
+                className={`${inp} pr-10`}
+                placeholder="পাসওয়ার্ড"
+                type={showReLoginPassword ? "text" : "password"}
+                value={reLoginPassword}
+                onChange={(e) => setReLoginPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowReLoginPassword((v) => !v)}
+                aria-label={showReLoginPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                title={showReLoginPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer p-1"
+              >
+                {showReLoginPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
           </div>
           <button
             type="button"
