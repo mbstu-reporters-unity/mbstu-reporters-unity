@@ -1,88 +1,95 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 
-const scrollPositions = new Map<string, number>()
+const STORAGE_KEY = 'mbstu_scroll_map_v2'
 
-function currentUrlKey() {
-  return `${window.location.pathname}${window.location.search}${window.location.hash}`
+function getSavedMap(): Record<string, number> {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY)
+    return raw ? JSON.parse(raw) : {}
+  } catch {
+    return {}
+  }
+}
+
+function setSavedPosition(key: string, y: number) {
+  if (typeof window === 'undefined') return
+  try {
+    const map = getSavedMap()
+    map[key] = y
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(map))
+  } catch {}
 }
 
 export function ScrollPositionRestoration() {
   const pathname = usePathname()
-  const [popStateVersion, setPopStateVersion] = useState(0)
-  const pendingRestoreKey = useRef<string | null>(null)
+  const isPopStateRef = useRef(false)
+  const currentKeyRef = useRef('')
 
   useEffect(() => {
-    const saveScrollPosition = () => {
-      const key = currentUrlKey()
-      if (pendingRestoreKey.current !== key) {
-        scrollPositions.set(key, window.scrollY)
+    // ব্রাউজারের ডিফল্ট অটো স্ক্রল জাম্প বন্ধ করে ম্যানুয়াল মোড চালু করা
+    if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual'
+    }
+
+    const onScroll = () => {
+      if (!isPopStateRef.current && currentKeyRef.current) {
+        setSavedPosition(currentKeyRef.current, window.scrollY)
       }
     }
 
-    const handlePopState = () => {
-      pendingRestoreKey.current = currentUrlKey()
-      setPopStateVersion((version) => version + 1)
+    const onPopState = () => {
+      isPopStateRef.current = true
     }
 
-    window.addEventListener('scroll', saveScrollPosition, { passive: true })
-    window.addEventListener('pagehide', saveScrollPosition)
-    window.addEventListener('popstate', handlePopState)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('popstate', onPopState)
 
     return () => {
-      window.removeEventListener('scroll', saveScrollPosition)
-      window.removeEventListener('pagehide', saveScrollPosition)
-      window.removeEventListener('popstate', handlePopState)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('popstate', onPopState)
     }
   }, [])
 
   useEffect(() => {
-    const key = pendingRestoreKey.current
-    const keyPath = key?.split(/[?#]/, 1)[0]
-    if (!key || !pathname || keyPath !== pathname) return
+    const key = `${window.location.pathname}${window.location.search}`
+    currentKeyRef.current = key
 
-    const savedPosition = scrollPositions.get(key)
-    if (savedPosition === undefined) {
-      pendingRestoreKey.current = null
-      return
-    }
+    if (isPopStateRef.current) {
+      const map = getSavedMap()
+      const targetY = map[key] ?? 0
 
-    let attempts = 0
-    let timeoutId = 0
-    let cancelled = false
+      let attempts = 0
+      const maxAttempts = 25
 
-    const restoreScrollPosition = () => {
-      if (cancelled) return
-      if (currentUrlKey() !== key) {
-        pendingRestoreKey.current = null
-        return
+      const tryRestore = () => {
+        const docHeight = Math.max(
+          document.documentElement.scrollHeight,
+          document.body.scrollHeight
+        )
+        const maxScroll = Math.max(0, docHeight - window.innerHeight)
+
+        if (maxScroll >= targetY || attempts >= maxAttempts) {
+          window.scrollTo({
+            top: Math.min(targetY, maxScroll),
+            behavior: 'instant' as ScrollBehavior,
+          })
+          isPopStateRef.current = false
+          return
+        }
+
+        attempts += 1
+        requestAnimationFrame(() => setTimeout(tryRestore, 50))
       }
 
-      const documentHeight = Math.max(
-        document.documentElement.scrollHeight,
-        document.body.scrollHeight
-      )
-      const maxScroll = Math.max(0, documentHeight - window.innerHeight)
-
-      if (maxScroll >= savedPosition || attempts >= 20) {
-        window.scrollTo(0, Math.min(savedPosition, maxScroll))
-        pendingRestoreKey.current = null
-        return
-      }
-
-      attempts += 1
-      timeoutId = window.setTimeout(restoreScrollPosition, 100)
+      requestAnimationFrame(() => setTimeout(tryRestore, 40))
+    } else {
+      isPopStateRef.current = false
     }
-
-    timeoutId = window.setTimeout(restoreScrollPosition, 0)
-
-    return () => {
-      cancelled = true
-      window.clearTimeout(timeoutId)
-    }
-  }, [pathname, popStateVersion])
+  }, [pathname])
 
   return null
 }
