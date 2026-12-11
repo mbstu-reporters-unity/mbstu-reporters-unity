@@ -60,7 +60,7 @@ const SAVED_SIGNATURES_KEY = "official_saved_signatures_v1"
 
 interface SavedOfficialSignature {
   id: string
-  role: "president" | "gs"
+  role: "president" | "gs" | "custom"
   name: string
   title: string
   signatureUrl: string
@@ -401,6 +401,7 @@ export default function OfficialPostManager({
   const [savedSignatures, setSavedSignatures] = useState<SavedOfficialSignature[]>([])
   const [selectedPresSigId, setSelectedPresSigId] = useState("__default_president__")
   const [selectedGsSigId, setSelectedGsSigId] = useState("__default_gs__")
+  const [selectedCustomSigId, setSelectedCustomSigId] = useState("")
 
   const [list, setList] = useState<OfficialPostItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -542,6 +543,11 @@ export default function OfficialPostManager({
     [defaultGsOption, savedSignatures]
   )
 
+  const customDropdownOptions = useMemo(
+    () => savedSignatures.filter((s) => s.role === "custom"),
+    [savedSignatures]
+  )
+
   function handleSelectPresidentOption(id: string) {
     setSelectedPresSigId(id)
     const found = presidentDropdownOptions.find((o) => o.id === id) || defaultPresOption
@@ -558,11 +564,42 @@ export default function OfficialPostManager({
     setGsSigData(found.id === "__default_gs__" ? null : found.signatureUrl || null)
   }
 
-  async function handleSaveSignaturePreset(role: "president" | "gs") {
+  function handleSelectCustomOption(id: string) {
+    setSelectedCustomSigId(id)
+    const found = customDropdownOptions.find((o) => o.id === id)
+    if (found) {
+      setCustomSigName(found.name)
+      setCustomSigTitle(found.title)
+      setCustomSigData(found.signatureUrl || null)
+    } else {
+      setCustomSigName("")
+      setCustomSigTitle("")
+      setCustomSigData(null)
+    }
+  }
+
+  async function handleSaveSignaturePreset(role: "president" | "gs" | "custom") {
     if (!isAdmin) return
-    const name = (role === "president" ? presNameOverride : gsNameOverride).trim()
-    const roleTitle = (role === "president" ? presTitleOverride : gsTitleOverride).trim()
-    const rawSig = role === "president" ? presSigData : gsSigData
+    const name = (
+      role === "president"
+        ? presNameOverride
+        : role === "gs"
+          ? gsNameOverride
+          : customSigName
+    ).trim()
+    const roleTitle = (
+      role === "president"
+        ? presTitleOverride
+        : role === "gs"
+          ? gsTitleOverride
+          : customSigTitle
+    ).trim()
+    const rawSig =
+      role === "president"
+        ? presSigData
+        : role === "gs"
+          ? gsSigData
+          : customSigData
 
     if (!name || !roleTitle) {
       setMsg("❌ ড্রপডাউনে সংরক্ষণের আগে স্বাক্ষরকারীর নাম ও পদবি লিখুন")
@@ -596,29 +633,31 @@ export default function OfficialPostManager({
       if (role === "president") {
         setPresSigData(finalSigUrl)
         setSelectedPresSigId(newEntry.id)
-      } else {
+        setMsg("✅ সভাপতির স্বাক্ষর ড্রপডাউন তালিকায় সেভ হয়েছে!")
+      } else if (role === "gs") {
         setGsSigData(finalSigUrl)
         setSelectedGsSigId(newEntry.id)
+        setMsg("✅ সাধারণ সম্পাদকের স্বাক্ষর ড্রপডাউন তালিকায় সেভ হয়েছে!")
+      } else {
+        setCustomSigData(finalSigUrl)
+        setSelectedCustomSigId(newEntry.id)
+        setMsg("✅ কাস্টম স্বাক্ষর ড্রপডাউন তালিকায় সেভ হয়েছে এবং মডারেটররাও এটি ব্যবহার করতে পারবেন!")
       }
-      setMsg(
-        role === "president"
-          ? "✅ সভাপতির স্বাক্ষর মডারেটরদের ড্রপডাউন তালিকায় সেভ হয়েছে!"
-          : "✅ সাধারণ সম্পাদকের স্বাক্ষর মডারেটরদের ড্রপডাউন তালিকায় সেভ হয়েছে!"
-      )
     } catch (e: any) {
       setMsg("❌ " + (e?.message || "স্বাক্ষর সংরক্ষণ করা যায়নি"))
     }
     setBusy(false)
   }
 
-  async function handleUploadAdminSigFile(role: "president" | "gs", file: File) {
+  async function handleUploadAdminSigFile(role: "president" | "gs" | "custom", file: File) {
     if (!isAdmin) return
     setBusy(true)
     setMsg("স্বাক্ষরের ছবি আপলোড হচ্ছে...")
     try {
       const url = await uploadImage(token, file)
       if (role === "president") setPresSigData(url)
-      else setGsSigData(url)
+      else if (role === "gs") setGsSigData(url)
+      else setCustomSigData(url)
       setMsg("✅ স্বাক্ষরের ছবি যুক্ত হয়েছে। তালিকায় রাখতে 'ড্রপডাউনে সংরক্ষণ করুন' চাপুন।")
     } catch (e: any) {
       setMsg("❌ " + (e?.message || "ছবি আপলোড করা যায়নি"))
@@ -636,6 +675,12 @@ export default function OfficialPostManager({
       setSavedSignatures(nextList)
       if (selectedPresSigId === sigItem.id) setSelectedPresSigId("__default_president__")
       if (selectedGsSigId === sigItem.id) setSelectedGsSigId("__default_gs__")
+      if (selectedCustomSigId === sigItem.id) {
+        setSelectedCustomSigId("")
+        setCustomSigName("")
+        setCustomSigTitle("")
+        setCustomSigData(null)
+      }
       setMsg("✅ সংরক্ষিত স্বাক্ষর মুছে ফেলা হয়েছে")
     } catch (e: any) {
       setMsg("❌ " + (e?.message || "মুছা যায়নি"))
@@ -679,6 +724,7 @@ export default function OfficialPostManager({
     setGsTitleOverride(`সাধারণ সম্পাদক, ${orgName}`)
     setGsSigData(null)
 
+    setSelectedCustomSigId("")
     setCustomSigName("")
     setCustomSigTitle("")
     setCustomSigData(null)
@@ -905,6 +951,11 @@ export default function OfficialPostManager({
       return
     }
 
+    if (!isAdmin && signatoryMode === "custom" && (!customSigName.trim() || !customSigData)) {
+      setMsg("❌ মডারেটরদের জন্য উন্মুক্ত অনুমোদিত কাস্টম স্বাক্ষর তালিকা থেকে একজনকে বেছে নিন")
+      return
+    }
+
     setBusy(true)
     setMsg("")
     try {
@@ -1054,6 +1105,8 @@ export default function OfficialPostManager({
       ? settings.signatures?.gsSignatureUrl || ""
       : gsSigData || ""
 
+  const modCustomPreviewUrl = customSigData || ""
+
   return (
     <div className="space-y-5 text-slate-800">
       {/* হেডার ও ভূমিকা নির্দেশিকা */}
@@ -1083,7 +1136,7 @@ export default function OfficialPostManager({
           <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-center gap-2 font-semibold">
             <Lock className="size-4 text-amber-700 shrink-0" />
             <span>
-              মডারেটর প্যানেল: আপনি নতুন দাপ্তরিক পোস্ট তৈরি ও প্রকাশ করতে পারবেন; তবে সভাপতি ও সাধারণ সম্পাদকের স্বাক্ষর শুধু অ্যাডমিনের সেট করা ড্রপডাউন থেকে নির্বাচন করতে হবে।
+              মডারেটর প্যানেল: আপনি নতুন দাপ্তরিক পোস্ট তৈরি ও প্রকাশ করতে পারবেন; তবে সভাপতি, সাধারণ সম্পাদক ও কাস্টম স্বাক্ষর শুধু অ্যাডমিনের সেট করা ড্রপডাউন থেকে নির্বাচন করতে হবে।
             </span>
           </div>
         )}
@@ -1603,7 +1656,7 @@ export default function OfficialPostManager({
               <option value="both">সভাপতি ও সাধারণ সম্পাদক (উভয়ের স্বাক্ষর ও নাম-পদবি)</option>
               <option value="president">শুধু সভাপতি (বা ১ম স্বাক্ষরকারী)</option>
               <option value="gs">শুধু সাধারণ সম্পাদক (বা ২য় স্বাক্ষরকারী)</option>
-              <option value="custom">কাস্টম স্বাক্ষরকারী (যেকোনো ব্যক্তি/প্রতিবেদক)</option>
+              <option value="custom">কাস্টম স্বাক্ষরকারী (অনুমোদিত কর্মকর্তা/প্রতিবেদক)</option>
               <option value="none">কোনো স্বাক্ষর নয়</option>
             </select>
           </div>
@@ -1980,42 +2033,183 @@ export default function OfficialPostManager({
 
           {/* কাস্টম স্বাক্ষরকারী */}
           {signatoryMode === "custom" && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-3 space-y-3">
-              <span className="font-bold text-xs text-amber-950 block border-b border-amber-200/60 pb-1.5">
-                কাস্টম স্বাক্ষরকারীর বিবরণ ও স্বাক্ষর:
-              </span>
+            isAdmin ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-3 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/60 pb-1.5">
+                  <span className="font-bold text-xs text-amber-950">
+                    কাস্টম স্বাক্ষরকারীর বিবরণ ও স্বাক্ষর (অ্যাডমিন প্যানেল):
+                  </span>
+                </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                    স্বাক্ষরকারীর নাম:
-                  </label>
-                  <input
-                    className={inp}
-                    placeholder="যেমন: তানভীর আহমেদ"
-                    value={customSigName}
-                    onChange={(e) => setCustomSigName(e.target.value)}
-                  />
+                {savedSignatures.some((s) => s.role === "custom") && (
+                  <div>
+                    <label className="text-[11px] font-bold text-amber-950 block mb-1">
+                      সংরক্ষিত কাস্টম স্বাক্ষর থেকে বেছে নিন:
+                    </label>
+                    <select
+                      className={inp}
+                      value={selectedCustomSigId}
+                      onChange={(e) => handleSelectCustomOption(e.target.value)}
+                    >
+                      <option value="">— নতুন কাস্টম স্বাক্ষর লিখুন বা বাছুন —</option>
+                      {customDropdownOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.name} — {opt.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      স্বাক্ষরকারীর নাম:
+                    </label>
+                    <input
+                      className={inp}
+                      placeholder="যেমন: তানভীর আহমেদ"
+                      value={customSigName}
+                      onChange={(e) => setCustomSigName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      স্বাক্ষরকারীর পদবি:
+                    </label>
+                    <input
+                      className={inp}
+                      placeholder={`যেমন: প্রচার ও প্রকাশনা সম্পাদক, ${defaultOrgName}`}
+                      value={customSigTitle}
+                      onChange={(e) => setCustomSigTitle(e.target.value)}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                    স্বাক্ষরকারীর পদবি:
+
+                <HandSignaturePad
+                  label="কাস্টম স্বাক্ষর (আঙুল বা মাউস দিয়ে আঁকুন):"
+                  value={customSigData}
+                  onChange={setCustomSigData}
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <label className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-50 text-amber-900 px-3 py-1.5 text-[11px] font-bold cursor-pointer">
+                    <Upload className="size-3.5" />
+                    <span>স্বাক্ষর PNG আপলোড</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (f) handleUploadAdminSigFile("custom", f)
+                        e.target.value = ""
+                      }}
+                    />
                   </label>
-                  <input
-                    className={inp}
-                    placeholder={`যেমন: প্রচার ও প্রকাশনা সম্পাদক, ${defaultOrgName}`}
-                    value={customSigTitle}
-                    onChange={(e) => setCustomSigTitle(e.target.value)}
-                  />
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleSaveSignaturePreset("custom")}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white px-3.5 py-1.5 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="size-3.5" />
+                    <span>ড্রপডাউনে সংরক্ষণ করুন</span>
+                  </button>
                 </div>
+
+                {savedSignatures.some((s) => s.role === "custom") && (
+                  <div className="space-y-1.5 pt-1 border-t border-amber-200/70">
+                    <p className="text-[11px] font-bold text-amber-950">
+                      মডারেটর ড্রপডাউনে সংরক্ষিত কাস্টম স্বাক্ষরসমূহ:
+                    </p>
+                    {savedSignatures
+                      .filter((s) => s.role === "custom")
+                      .map((sigItem) => (
+                        <div
+                          key={sigItem.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={sigItem.signatureUrl}
+                              alt={sigItem.name}
+                              className="h-7 w-16 object-contain rounded border bg-slate-50 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-900 truncate">{sigItem.name}</p>
+                              <p className="text-[10px] text-slate-500 truncate">{sigItem.title}</p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleDeleteSignaturePreset(sigItem)}
+                            className="text-rose-600 hover:underline font-bold text-[11px] shrink-0 cursor-pointer"
+                          >
+                            মুছুন
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
               </div>
+            ) : (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-3 space-y-2.5">
+                <div className="flex items-center justify-between border-b border-amber-200/60 pb-1.5">
+                  <span className="font-bold text-xs text-amber-950 flex items-center gap-1.5">
+                    <Lock className="size-3.5 text-amber-700" />
+                    <span>কাস্টম স্বাক্ষরকারী — ড্রপডাউন থেকে বাছুন:</span>
+                  </span>
+                </div>
 
-              <HandSignaturePad
-                label="কাস্টম স্বাক্ষর (আঙুল বা মাউস দিয়ে আঁকুন):"
-                value={customSigData}
-                onChange={setCustomSigData}
-              />
-            </div>
+                {customDropdownOptions.length > 0 ? (
+                  <>
+                    <select
+                      className={inp}
+                      value={selectedCustomSigId}
+                      onChange={(e) => handleSelectCustomOption(e.target.value)}
+                    >
+                      <option value="">— কাস্টম স্বাক্ষর নির্বাচন করুন —</option>
+                      {customDropdownOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.name} — {opt.title}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="rounded-xl border border-amber-200 bg-white p-2.5 flex items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 truncate">
+                          {customSigName || "নাম নির্বাচন করা হয়নি"}
+                        </p>
+                        <p className="text-[11px] text-slate-600 truncate">
+                          {customSigTitle || "পদবি নির্বাচন করা হয়নি"}
+                        </p>
+                      </div>
+                      {modCustomPreviewUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={modCustomPreviewUrl}
+                          alt={customSigName}
+                          className="h-10 max-w-[140px] object-contain shrink-0"
+                        />
+                      ) : (
+                        <span className="text-[10px] text-slate-400 shrink-0">
+                          (স্বাক্ষর নির্বাচন করা হয়নি)
+                        </span>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 p-2.5 rounded-xl font-semibold">
+                    ⚠️ অ্যাডমিন প্যানেল থেকে এখনো কোনো কাস্টম স্বাক্ষর ড্রপডাউনে যুক্ত করা হয়নি।
+                  </p>
+                )}
+              </div>
+            )
           )}
 
           {/* অন্যান্য চেকবক্স */}
@@ -2197,7 +2391,6 @@ export default function OfficialPostManager({
 
                       <button
                         type="button"
-                        disabled={busy}
                         onClick={() => startEdit(item)}
                         className="inline-flex items-center gap-1 text-emerald-700 hover:underline cursor-pointer"
                       >
@@ -2206,7 +2399,6 @@ export default function OfficialPostManager({
 
                       <button
                         type="button"
-                        disabled={busy}
                         onClick={() => handleDelete(item)}
                         className="inline-flex items-center gap-1 text-rose-600 hover:underline cursor-pointer"
                       >
