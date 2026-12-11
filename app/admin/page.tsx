@@ -78,6 +78,7 @@ const DOMAIN_TYPOS: Record<string, string> = {
   "gail.com": "gmail.com",
   "gmial.com": "gmail.com",
   "gmal.com": "gmail.com",
+  "gmai.com": "gmail.com",
   "gamil.com": "gmail.com",
   "gmaill.com": "gmail.com",
   "gnail.com": "gmail.com",
@@ -87,9 +88,10 @@ const DOMAIN_TYPOS: Record<string, string> = {
   "gmail.cm": "gmail.com",
   "gmail.om": "gmail.com",
   "yaho.com": "yahoo.com",
-  "yahooo.com": "yahoo.com",
-  "yahoo.con": "yahoo.com",
   "yhoo.com": "yahoo.com",
+  "yahooo.com": "yahoo.com",
+  "yahho.com": "yahoo.com",
+  "yahoo.con": "yahoo.com",
   "hotmal.com": "hotmail.com",
   "hotmial.com": "hotmail.com",
   "hotmail.con": "hotmail.com",
@@ -245,6 +247,8 @@ export default function AdminPage() {
 
   const [tab, setTab] = useState<Tab>("send_submission")
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const sidebarOpenRef = useRef(false)
+  sidebarOpenRef.current = sidebarOpen
 
   const [posts, setPosts] = useState<Post[]>([])
   const [pending, setPending] = useState<PendingComment[]>([])
@@ -337,6 +341,40 @@ export default function AdminPage() {
     return communityPages.filter((cp) => cp.creator_id === me?.id)
   }, [isAdmin, communityPages, me?.id])
 
+  // অ্যান্ড্রয়েড ও ব্রাউজার হিস্ট্রি সিঙ্ক: ড্যাশবোর্ডে ব্যাক বাটন চাপলে আগের ট্যাবে যাবে
+  useEffect(() => {
+    if (typeof window === "undefined") return
+
+    const readTabFromUrl = (): Tab | null => {
+      const q = new URLSearchParams(window.location.search).get("tab")
+      return q as Tab | null
+    }
+
+    const initial = readTabFromUrl()
+    if (initial) {
+      setTab(initial)
+    }
+
+    const onPop = () => {
+      // যদি মোবাইল সাইডবার মেনু খোলা থাকে, তবে পাতা ব্যাক না করে সাইডবার বন্ধ করবে
+      if (sidebarOpenRef.current) {
+        setSidebarOpen(false)
+        return
+      }
+
+      const current = readTabFromUrl()
+      if (current) {
+        setTab(current)
+      } else if (me) {
+        const hasMain = (me.role === "admin" || me.role === "moderator") && me.approved
+        setTab(hasMain ? "posts" : "send_submission")
+      }
+    }
+
+    window.addEventListener("popstate", onPop)
+    return () => window.removeEventListener("popstate", onPop)
+  }, [me])
+
   useEffect(() => {
     if (me) {
       setPName(me.full_name || "")
@@ -353,36 +391,43 @@ export default function AdminPage() {
       setPBloodGroup(parsedBio.bloodGroup || "")
       setPPressId(parsedBio.pressId || "")
 
-      const hasMain = (me.role === "admin" || me.role === "moderator") && me.approved
-      if (hasMain) {
-        setTab((prev) =>
-          prev === "community_pages" || prev === "send_submission" ? "posts" : prev
-        )
-      } else if (me.user_type === "teacher") {
-        setTab((prev) =>
-          prev === "community_pages" ||
-          prev === "notices" ||
-          prev === "send_submission" ||
-          prev === "newsroom" ||
-          prev === "profile"
-            ? prev
-            : "community_pages"
-        )
-      } else if (me.user_type === "staff") {
-        setTab((prev) =>
-          prev === "send_submission" ||
-          prev === "newsroom" ||
-          (prev === "notices" && Boolean(me.can_publish_notice)) ||
-          prev === "profile"
-            ? prev
-            : "send_submission"
-        )
+      // URL-এ যদি ইতিমধ্যে কোনো নির্দিষ্ট ট্যাব থাকে, সেটা অগ্রাধিকার পাবে
+      const searchTab = typeof window !== "undefined" ? (new URLSearchParams(window.location.search).get("tab") as Tab) : null
+
+      if (searchTab) {
+        setTab(searchTab)
       } else {
-        setTab((prev) =>
-          prev === "send_submission" || prev === "newsroom" || prev === "profile"
-            ? prev
-            : "send_submission"
-        )
+        const hasMain = (me.role === "admin" || me.role === "moderator") && me.approved
+        if (hasMain) {
+          setTab((prev) =>
+            prev === "community_pages" || prev === "send_submission" ? "posts" : prev
+          )
+        } else if (me.user_type === "teacher") {
+          setTab((prev) =>
+            prev === "community_pages" ||
+            prev === "notices" ||
+            prev === "send_submission" ||
+            prev === "newsroom" ||
+            prev === "profile"
+              ? prev
+              : "community_pages"
+          )
+        } else if (me.user_type === "staff") {
+          setTab((prev) =>
+            prev === "send_submission" ||
+            prev === "newsroom" ||
+            (prev === "notices" && Boolean(me.can_publish_notice)) ||
+            prev === "profile"
+              ? prev
+              : "send_submission"
+          )
+        } else {
+          setTab((prev) =>
+            prev === "send_submission" || prev === "newsroom" || prev === "profile"
+              ? prev
+              : "send_submission"
+          )
+        }
       }
     }
   }, [me])
@@ -582,7 +627,7 @@ export default function AdminPage() {
       return
     }
     if (userType === "staff" && (!officeSection.trim() || !designation.trim())) {
-      setMsg("❌ দপ্তর/শাখা এবং পদবি উল্লেখ করুন")
+      setMsg("❌ দপ্তর বা শাখা এবং পদবি উল্লেখ করুন")
       return
     }
     if (userType === "reporter" && (!paper.trim() || !dept.trim() || !batch.trim())) {
@@ -919,7 +964,7 @@ export default function AdminPage() {
     }
 
     setVideoFile(null)
-    setTab("posts")
+    selectTab("posts")
     window.scrollTo({ top: 0, behavior: "smooth" })
     const rows = await imgs.load(p.id)
     if (p.image_url && rows.some((r) => r.url === p.image_url)) setOldImage(null)
@@ -1318,10 +1363,17 @@ export default function AdminPage() {
     },
   ]
 
+  // অ্যান্ড্রয়েড সিস্টেমে ট্যাব পরিবর্তনের সময় ব্রাউজার হিস্ট্রি স্টেট যোগ করা
   const selectTab = (t: Tab) => {
     setTab(t)
     setSidebarOpen(false)
     window.scrollTo({ top: 0, behavior: "smooth" })
+
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href)
+      url.searchParams.set("tab", t)
+      window.history.pushState({ tab: t }, "", url.toString())
+    }
   }
 
   const dropdownCats = selectableCats.includes(category) ? selectableCats : [...selectableCats, category]
@@ -2026,7 +2078,7 @@ export default function AdminPage() {
                     <label className={profileLbl}>স্থায়ী প্রেস আইডি নম্বর (শুধু অ্যাডমিন)</label>
                     <input
                       className={`${inp} font-mono`}
-                      placeholder="যেমন: MBSTURU-2026-001"
+                      placeholder={`যেমন: MBSTURU-2026-001`}
                       value={pPressId}
                       onChange={(e) => setPPressId(e.target.value)}
                     />
