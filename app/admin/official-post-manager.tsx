@@ -22,9 +22,8 @@ import {
   RotateCcw,
   Save,
   PenTool,
-  Check,
 } from "lucide-react"
-import { uploadImage } from "@/lib/sb"
+import { SB_URL, SB_KEY, uploadImage } from "@/lib/sb"
 import { getSiteSettings, DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-settings"
 import {
   OFFICIAL_POST_PRESETS,
@@ -57,6 +56,68 @@ import {
 const inp =
   "w-full border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-600 transition"
 
+const SAVED_SIGNATURES_KEY = "official_saved_signatures_v1"
+
+interface SavedOfficialSignature {
+  id: string
+  role: "president" | "gs"
+  name: string
+  title: string
+  signatureUrl: string
+  created_at: string
+}
+
+async function getSavedOfficialSignatures(): Promise<SavedOfficialSignature[]> {
+  try {
+    const res = await fetch(
+      `${SB_URL}/rest/v1/app_config?select=value&key=eq.${SAVED_SIGNATURES_KEY}`,
+      { headers: { apikey: SB_KEY }, cache: "no-store" }
+    )
+    if (!res.ok) return []
+    const rows: Array<{ value?: string }> = await res.json()
+    if (!rows?.[0]?.value) return []
+    const parsed = JSON.parse(rows[0].value)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+async function saveOfficialSignaturesList(
+  token: string,
+  list: SavedOfficialSignature[]
+): Promise<void> {
+  const res = await fetch(`${SB_URL}/rest/v1/app_config`, {
+    method: "POST",
+    headers: {
+      apikey: SB_KEY,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=minimal",
+    },
+    body: JSON.stringify({
+      key: SAVED_SIGNATURES_KEY,
+      value: JSON.stringify(list),
+    }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err.message || "স্বাক্ষরের তালিকা সংরক্ষণ করা যায়নি")
+  }
+}
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [header, base64] = dataUrl.split(",")
+  const mimeMatch = header.match(/data:(.*?);/)
+  const mime = mimeMatch ? mimeMatch[1] : "image/png"
+  const bin = atob(base64)
+  const arr = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) {
+    arr[i] = bin.charCodeAt(i)
+  }
+  return new Blob([arr], { type: mime })
+}
+
 function HandSignaturePad({
   label,
   value,
@@ -67,33 +128,49 @@ function HandSignaturePad({
   onChange: (dataUrl: string | null) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const lastEmittedRef = useRef<string | null | undefined>(undefined)
   const [drawing, setDrawing] = useState(false)
   const [penColor, setPenColor] = useState<string>("#0b1e4d")
   const [penWidth, setPenWidth] = useState<number>(3)
   const [history, setHistory] = useState<ImageData[]>([])
   const [hasStroke, setHasStroke] = useState(false)
 
-  const redrawSavedSignature = (dataUrl?: string | null) => {
+  const hasVisiblePixels = (imgData: ImageData): boolean => {
+    const data = imgData.data
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] > 0) return true
+    }
+    return false
+  }
+
+  useEffect(() => {
+    const normalizedVal = value || null
+    if (lastEmittedRef.current === normalizedVal) {
+      return
+    }
+    lastEmittedRef.current = normalizedVal
+
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext("2d")
     if (!ctx) return
+
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     setHistory([])
     setHasStroke(false)
 
-    if (dataUrl && dataUrl.startsWith("data:image")) {
+    if (normalizedVal) {
       const img = new Image()
+      if (/^https?:\/\//i.test(normalizedVal)) {
+        img.crossOrigin = "anonymous"
+      }
       img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
         setHasStroke(true)
       }
-      img.src = dataUrl
+      img.src = normalizedVal
     }
-  }
-
-  useEffect(() => {
-    redrawSavedSignature(value)
   }, [value])
 
   const saveCanvasState = () => {
@@ -102,15 +179,21 @@ function HandSignaturePad({
     const ctx = canvas.getContext("2d")
     if (!ctx) return
     const current = ctx.getImageData(0, 0, canvas.width, canvas.height)
-    setHistory((prev) => [...prev.slice(-15), current])
+    setHistory((prev) => [...prev.slice(-19), current])
   }
 
   const getCoordinates = (e: React.MouseEvent | React.TouchEvent) => {
     const canvas = canvasRef.current
     if (!canvas) return { x: 0, y: 0 }
     const rect = canvas.getBoundingClientRect()
-    const clientX = "touches" in e ? e.touches[0].clientX : e.clientX
-    const clientY = "touches" in e ? e.touches[0].clientY : e.clientY
+    const clientX =
+      "touches" in e
+        ? (e.touches[0]?.clientX ?? e.changedTouches[0]?.clientX ?? 0)
+        : e.clientX
+    const clientY =
+      "touches" in e
+        ? (e.touches[0]?.clientY ?? e.changedTouches[0]?.clientY ?? 0)
+        : e.clientY
     const scaleX = canvas.width / rect.width
     const scaleY = canvas.height / rect.height
     return {
@@ -124,16 +207,19 @@ function HandSignaturePad({
     if (!canvas) return
     const ctx = canvas.getContext("2d")
     if (!ctx) return
-    e.preventDefault()
+    if (e.cancelable) e.preventDefault()
 
     saveCanvasState()
     const { x, y } = getCoordinates(e)
     ctx.beginPath()
     ctx.moveTo(x, y)
+    ctx.lineTo(x + 0.01, y + 0.01)
     ctx.lineCap = "round"
     ctx.lineJoin = "round"
     ctx.strokeStyle = penColor
     ctx.lineWidth = penWidth
+    ctx.stroke()
+    setHasStroke(true)
     setDrawing(true)
   }
 
@@ -143,7 +229,7 @@ function HandSignaturePad({
     if (!canvas) return
     const ctx = canvas.getContext("2d")
     if (!ctx) return
-    e.preventDefault()
+    if (e.cancelable) e.preventDefault()
 
     const { x, y } = getCoordinates(e)
     ctx.lineTo(x, y)
@@ -157,6 +243,7 @@ function HandSignaturePad({
     const canvas = canvasRef.current
     if (!canvas) return
     const dataUrl = canvas.toDataURL("image/png")
+    lastEmittedRef.current = dataUrl
     onChange(dataUrl)
   }
 
@@ -165,9 +252,12 @@ function HandSignaturePad({
     if (!canvas) return
     const ctx = canvas.getContext("2d")
     if (!ctx) return
+    if (hasStroke) {
+      saveCanvasState()
+    }
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    setHistory([])
     setHasStroke(false)
+    lastEmittedRef.current = null
     onChange(null)
   }
 
@@ -176,15 +266,28 @@ function HandSignaturePad({
     if (!canvas || history.length === 0) return
     const ctx = canvas.getContext("2d")
     if (!ctx) return
+
     const newHistory = [...history]
     const prevState = newHistory.pop()
+    setHistory(newHistory)
+
     if (prevState) {
       ctx.putImageData(prevState, 0, 0)
-      setHistory(newHistory)
-      const dataUrl = canvas.toDataURL("image/png")
-      onChange(dataUrl)
+      if (hasVisiblePixels(prevState)) {
+        setHasStroke(true)
+        const dataUrl = canvas.toDataURL("image/png")
+        lastEmittedRef.current = dataUrl
+        onChange(dataUrl)
+      } else {
+        setHasStroke(false)
+        lastEmittedRef.current = null
+        onChange(null)
+      }
     } else {
-      handleClear()
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      setHasStroke(false)
+      lastEmittedRef.current = null
+      onChange(null)
     }
   }
 
@@ -295,6 +398,10 @@ export default function OfficialPostManager({
 }) {
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS)
   const [presets, setPresets] = useState<OfficialPreset[]>(OFFICIAL_POST_PRESETS)
+  const [savedSignatures, setSavedSignatures] = useState<SavedOfficialSignature[]>([])
+  const [selectedPresSigId, setSelectedPresSigId] = useState("__default_president__")
+  const [selectedGsSigId, setSelectedGsSigId] = useState("__default_gs__")
+
   const [list, setList] = useState<OfficialPostItem[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -373,14 +480,16 @@ export default function OfficialPostManager({
 
   async function loadAll() {
     setLoading(true)
-    const [cfg, items, presetRows] = await Promise.all([
+    const [cfg, items, presetRows, savedSigs] = await Promise.all([
       getSiteSettings(),
       getOfficialPosts(true, token),
       getOfficialPresets(),
+      getSavedOfficialSignatures(),
     ])
     setSettings(cfg)
     setList(items)
     setPresets(presetRows)
+    setSavedSignatures(savedSigs)
 
     const orgName = cfg.branding.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"
     const defPresName = cfg.signatures?.presidentNameBn || "মো. আলিফ হোসেন"
@@ -398,6 +507,141 @@ export default function OfficialPostManager({
     loadAll()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
+
+  const defaultPresOption = useMemo<SavedOfficialSignature>(
+    () => ({
+      id: "__default_president__",
+      role: "president",
+      name: settings.signatures?.presidentNameBn || "মো. আলিফ হোসেন",
+      title: `সভাপতি, ${settings.branding.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}`,
+      signatureUrl: settings.signatures?.presidentSignatureUrl || "",
+      created_at: "",
+    }),
+    [settings]
+  )
+
+  const defaultGsOption = useMemo<SavedOfficialSignature>(
+    () => ({
+      id: "__default_gs__",
+      role: "gs",
+      name: settings.signatures?.gsNameBn || "সাধারণ সম্পাদক",
+      title: `সাধারণ সম্পাদক, ${settings.branding.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"}`,
+      signatureUrl: settings.signatures?.gsSignatureUrl || "",
+      created_at: "",
+    }),
+    [settings]
+  )
+
+  const presidentDropdownOptions = useMemo(
+    () => [defaultPresOption, ...savedSignatures.filter((s) => s.role === "president")],
+    [defaultPresOption, savedSignatures]
+  )
+
+  const gsDropdownOptions = useMemo(
+    () => [defaultGsOption, ...savedSignatures.filter((s) => s.role === "gs")],
+    [defaultGsOption, savedSignatures]
+  )
+
+  function handleSelectPresidentOption(id: string) {
+    setSelectedPresSigId(id)
+    const found = presidentDropdownOptions.find((o) => o.id === id) || defaultPresOption
+    setPresNameOverride(found.name)
+    setPresTitleOverride(found.title)
+    setPresSigData(found.id === "__default_president__" ? null : found.signatureUrl || null)
+  }
+
+  function handleSelectGsOption(id: string) {
+    setSelectedGsSigId(id)
+    const found = gsDropdownOptions.find((o) => o.id === id) || defaultGsOption
+    setGsNameOverride(found.name)
+    setGsTitleOverride(found.title)
+    setGsSigData(found.id === "__default_gs__" ? null : found.signatureUrl || null)
+  }
+
+  async function handleSaveSignaturePreset(role: "president" | "gs") {
+    if (!isAdmin) return
+    const name = (role === "president" ? presNameOverride : gsNameOverride).trim()
+    const roleTitle = (role === "president" ? presTitleOverride : gsTitleOverride).trim()
+    const rawSig = role === "president" ? presSigData : gsSigData
+
+    if (!name || !roleTitle) {
+      setMsg("❌ ড্রপডাউনে সংরক্ষণের আগে স্বাক্ষরকারীর নাম ও পদবি লিখুন")
+      return
+    }
+    if (!rawSig) {
+      setMsg("❌ ড্রপডাউনে সংরক্ষণের আগে স্বাক্ষর আঁকুন অথবা PNG ছবি আপলোড করুন")
+      return
+    }
+
+    setBusy(true)
+    setMsg("স্বাক্ষর ড্রপডাউন তালিকায় সংরক্ষণ হচ্ছে...")
+    try {
+      let finalSigUrl = rawSig
+      if (rawSig.startsWith("data:image")) {
+        finalSigUrl = await uploadImage(token, dataUrlToBlob(rawSig))
+      }
+
+      const newEntry: SavedOfficialSignature = {
+        id: `sig_${Date.now()}`,
+        role,
+        name,
+        title: roleTitle,
+        signatureUrl: finalSigUrl,
+        created_at: new Date().toISOString(),
+      }
+      const nextList = [newEntry, ...savedSignatures]
+      await saveOfficialSignaturesList(token, nextList)
+      setSavedSignatures(nextList)
+
+      if (role === "president") {
+        setPresSigData(finalSigUrl)
+        setSelectedPresSigId(newEntry.id)
+      } else {
+        setGsSigData(finalSigUrl)
+        setSelectedGsSigId(newEntry.id)
+      }
+      setMsg(
+        role === "president"
+          ? "✅ সভাপতির স্বাক্ষর মডারেটরদের ড্রপডাউন তালিকায় সেভ হয়েছে!"
+          : "✅ সাধারণ সম্পাদকের স্বাক্ষর মডারেটরদের ড্রপডাউন তালিকায় সেভ হয়েছে!"
+      )
+    } catch (e: any) {
+      setMsg("❌ " + (e?.message || "স্বাক্ষর সংরক্ষণ করা যায়নি"))
+    }
+    setBusy(false)
+  }
+
+  async function handleUploadAdminSigFile(role: "president" | "gs", file: File) {
+    if (!isAdmin) return
+    setBusy(true)
+    setMsg("স্বাক্ষরের ছবি আপলোড হচ্ছে...")
+    try {
+      const url = await uploadImage(token, file)
+      if (role === "president") setPresSigData(url)
+      else setGsSigData(url)
+      setMsg("✅ স্বাক্ষরের ছবি যুক্ত হয়েছে। তালিকায় রাখতে 'ড্রপডাউনে সংরক্ষণ করুন' চাপুন।")
+    } catch (e: any) {
+      setMsg("❌ " + (e?.message || "ছবি আপলোড করা যায়নি"))
+    }
+    setBusy(false)
+  }
+
+  async function handleDeleteSignaturePreset(sigItem: SavedOfficialSignature) {
+    if (!isAdmin) return
+    if (!confirm(`"${sigItem.name}"-এর সংরক্ষিত স্বাক্ষরটি ড্রপডাউন থেকে মুছে ফেলতে চান?`)) return
+    setBusy(true)
+    try {
+      const nextList = savedSignatures.filter((x) => x.id !== sigItem.id)
+      await saveOfficialSignaturesList(token, nextList)
+      setSavedSignatures(nextList)
+      if (selectedPresSigId === sigItem.id) setSelectedPresSigId("__default_president__")
+      if (selectedGsSigId === sigItem.id) setSelectedGsSigId("__default_gs__")
+      setMsg("✅ সংরক্ষিত স্বাক্ষর মুছে ফেলা হয়েছে")
+    } catch (e: any) {
+      setMsg("❌ " + (e?.message || "মুছা যায়নি"))
+    }
+    setBusy(false)
+  }
 
   function applyPreset(nextType: OfficialPostType, customList?: OfficialPreset[]) {
     const p = getOfficialPreset(nextType, customList || presets)
@@ -425,10 +669,12 @@ export default function OfficialPostManager({
     setSignatoryMode("both")
 
     const orgName = settings.branding.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"
+    setSelectedPresSigId("__default_president__")
     setPresNameOverride(settings.signatures?.presidentNameBn || "মো. আলিফ হোসেন")
     setPresTitleOverride(`সভাপতি, ${orgName}`)
     setPresSigData(null)
 
+    setSelectedGsSigId("__default_gs__")
     setGsNameOverride(settings.signatures?.gsNameBn || "সাধারণ সম্পাদক")
     setGsTitleOverride(`সাধারণ সম্পাদক, ${orgName}`)
     setGsSigData(null)
@@ -798,6 +1044,16 @@ export default function OfficialPostManager({
   const defaultOrgName = settings.branding.orgNameBn || "মাভাবিপ্রবি রিপোর্টার্স ইউনিটি"
   const defaultGsName = settings.signatures?.gsNameBn || "সাধারণ সম্পাদক"
 
+  const modPresPreviewUrl =
+    selectedPresSigId === "__default_president__"
+      ? settings.signatures?.presidentSignatureUrl || ""
+      : presSigData || ""
+
+  const modGsPreviewUrl =
+    selectedGsSigId === "__default_gs__"
+      ? settings.signatures?.gsSignatureUrl || ""
+      : gsSigData || ""
+
   return (
     <div className="space-y-5 text-slate-800">
       {/* হেডার ও ভূমিকা নির্দেশিকা */}
@@ -827,7 +1083,7 @@ export default function OfficialPostManager({
           <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-center gap-2 font-semibold">
             <Lock className="size-4 text-amber-700 shrink-0" />
             <span>
-              মডারেটর প্যানেল: আপনি নতুন দাপ্তরিক পোস্ট তৈরি ও প্রকাশ করতে পারবেন; তবে পূর্বের পোস্ট এডিট, পিন বা ডিলিট শুধুমাত্র অ্যাডমিন করতে পারবেন।
+              মডারেটর প্যানেল: আপনি নতুন দাপ্তরিক পোস্ট তৈরি ও প্রকাশ করতে পারবেন; তবে সভাপতি ও সাধারণ সম্পাদকের স্বাক্ষর শুধু অ্যাডমিনের সেট করা ড্রপডাউন থেকে নির্বাচন করতে হবে।
             </span>
           </div>
         )}
@@ -1333,7 +1589,7 @@ export default function OfficialPostManager({
           )}
         </div>
 
-        {/* ৮. স্বাক্ষরকারী (নাম, পদবি ও হাতে আঁকা স্বাক্ষর) */}
+        {/* ৮. স্বাক্ষরকারী (অ্যাডমিন সেট করবেন ও মডারেটর ড্রপডাউন থেকে বেছে নেবেন) */}
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-3.5">
           <div>
             <label className="text-xs font-bold text-slate-700 block mb-1">
@@ -1352,116 +1608,374 @@ export default function OfficialPostManager({
             </select>
           </div>
 
-          {/* সভাপতি / ১ম স্বাক্ষরকারীর নাম, পদবি ও হাতের স্বাক্ষর */}
+          {/* সভাপতি / ১ম স্বাক্ষরকারী */}
           {(signatoryMode === "both" || signatoryMode === "president") && (
-            <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-3">
-              <div className="flex items-center justify-between border-b border-blue-200/60 pb-1.5">
-                <span className="font-bold text-xs text-blue-950">
-                  ১. ১ম স্বাক্ষরকারী (সভাপতি):
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPresNameOverride(defaultPresName)
-                    setPresTitleOverride(`সভাপতি, ${defaultOrgName}`)
-                  }}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-800 hover:underline cursor-pointer"
+            isAdmin ? (
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-200/60 pb-1.5">
+                  <span className="font-bold text-xs text-blue-950">
+                    ১. ১ম স্বাক্ষরকারী (সভাপতি):
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPresNameOverride(defaultPresName)
+                        setPresTitleOverride(`সভাপতি, ${defaultOrgName}`)
+                        setPresSigData(null)
+                        setSelectedPresSigId("__default_president__")
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-800 hover:underline cursor-pointer"
+                    >
+                      <RotateCcw className="size-3" />
+                      <span>ডিফল্ট নাম-পদবি</span>
+                    </button>
+                  </div>
+                </div>
+
+                {savedSignatures.some((s) => s.role === "president") && (
+                  <div>
+                    <label className="text-[11px] font-bold text-blue-900 block mb-1">
+                      সংরক্ষিত সভাপতির স্বাক্ষর থেকে বেছে নিন:
+                    </label>
+                    <select
+                      className={inp}
+                      value={selectedPresSigId}
+                      onChange={(e) => handleSelectPresidentOption(e.target.value)}
+                    >
+                      {presidentDropdownOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.name} — {opt.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      ১ম স্বাক্ষরকারীর নাম:
+                    </label>
+                    <input
+                      className={inp}
+                      value={presNameOverride}
+                      onChange={(e) => setPresNameOverride(e.target.value)}
+                      placeholder="যেমন: মো. আলিফ হোসেন"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      ১ম স্বাক্ষরকারীর পদবি:
+                    </label>
+                    <input
+                      className={inp}
+                      value={presTitleOverride}
+                      onChange={(e) => setPresTitleOverride(e.target.value)}
+                      placeholder={`যেমন: সভাপতি, ${defaultOrgName}`}
+                    />
+                  </div>
+                </div>
+
+                <HandSignaturePad
+                  label="১ম স্বাক্ষরকারীর হাতের স্বাক্ষর (আঙুল/মাউস দিয়ে আঁকুন):"
+                  value={presSigData}
+                  onChange={setPresSigData}
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <label className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-white hover:bg-blue-50 text-blue-900 px-3 py-1.5 text-[11px] font-bold cursor-pointer">
+                    <Upload className="size-3.5" />
+                    <span>স্বাক্ষর PNG আপলোড</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (f) handleUploadAdminSigFile("president", f)
+                        e.target.value = ""
+                      }}
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleSaveSignaturePreset("president")}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white px-3.5 py-1.5 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="size-3.5" />
+                    <span>ড্রপডাউনে সংরক্ষণ করুন</span>
+                  </button>
+                </div>
+
+                {savedSignatures.some((s) => s.role === "president") && (
+                  <div className="space-y-1.5 pt-1 border-t border-blue-200/70">
+                    <p className="text-[11px] font-bold text-blue-950">
+                      মডারেটর ড্রপডাউনে সংরক্ষিত সভাপতির স্বাক্ষরসমূহ:
+                    </p>
+                    {savedSignatures
+                      .filter((s) => s.role === "president")
+                      .map((sigItem) => (
+                        <div
+                          key={sigItem.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={sigItem.signatureUrl}
+                              alt={sigItem.name}
+                              className="h-7 w-16 object-contain rounded border bg-slate-50 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-900 truncate">{sigItem.name}</p>
+                              <p className="text-[10px] text-slate-500 truncate">{sigItem.title}</p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleDeleteSignaturePreset(sigItem)}
+                            className="text-rose-600 hover:underline font-bold text-[11px] shrink-0 cursor-pointer"
+                          >
+                            মুছুন
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+                <p className="text-[10px] text-slate-500">
+                  💡 হাতের স্বাক্ষর ফাঁকা রাখলে সাইট সেটিংসের ডিফল্ট পিএনজি স্বাক্ষরটি ব্যবহার হবে।
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-2.5">
+                <div className="flex items-center justify-between border-b border-blue-200/60 pb-1.5">
+                  <span className="font-bold text-xs text-blue-950 flex items-center gap-1.5">
+                    <Lock className="size-3.5 text-blue-700" />
+                    <span>১. ১ম স্বাক্ষরকারী (সভাপতি) — ড্রপডাউন থেকে বাছুন:</span>
+                  </span>
+                </div>
+
+                <select
+                  className={inp}
+                  value={selectedPresSigId}
+                  onChange={(e) => handleSelectPresidentOption(e.target.value)}
                 >
-                  <RotateCcw className="size-3" />
-                  <span>ডিফল্ট নাম-পদবি</span>
-                </button>
-              </div>
+                  {presidentDropdownOptions.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.name} — {opt.title}
+                    </option>
+                  ))}
+                </select>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                    ১ম স্বাক্ষরকারীর নাম:
-                  </label>
-                  <input
-                    className={inp}
-                    value={presNameOverride}
-                    onChange={(e) => setPresNameOverride(e.target.value)}
-                    placeholder="যেমন: মো. আলিফ হোসেন"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                    ১ম স্বাক্ষরকারীর পদবি:
-                  </label>
-                  <input
-                    className={inp}
-                    value={presTitleOverride}
-                    onChange={(e) => setPresTitleOverride(e.target.value)}
-                    placeholder={`যেমন: সভাপতি, ${defaultOrgName}`}
-                  />
+                <div className="rounded-xl border border-blue-200 bg-white p-2.5 flex items-center justify-between gap-3 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900 truncate">{presNameOverride}</p>
+                    <p className="text-[11px] text-slate-600 truncate">{presTitleOverride}</p>
+                  </div>
+                  {modPresPreviewUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={modPresPreviewUrl}
+                      alt={presNameOverride}
+                      className="h-10 max-w-[140px] object-contain shrink-0"
+                    />
+                  ) : (
+                    <span className="text-[10px] text-slate-400 shrink-0">
+                      (ডিফল্ট স্বাক্ষর নির্ধারিত নেই)
+                    </span>
+                  )}
                 </div>
               </div>
-
-              <HandSignaturePad
-                label="১ম স্বাক্ষরকারীর হাতের স্বাক্ষর (আঙুল/মাউস দিয়ে আঁকুন):"
-                value={presSigData}
-                onChange={setPresSigData}
-              />
-              <p className="text-[10px] text-slate-500">
-                💡 হাতের স্বাক্ষর ফাঁকা রাখলে সাইট সেটিংসের ডিফল্ট পিএনজি স্বাক্ষরটি ব্যবহার হবে।
-              </p>
-            </div>
+            )
           )}
 
-          {/* সাধারণ সম্পাদক / ২য় স্বাক্ষরকারীর নাম, পদবি ও হাতের স্বাক্ষর */}
+          {/* সাধারণ সম্পাদক / ২য় স্বাক্ষরকারী */}
           {(signatoryMode === "both" || signatoryMode === "gs") && (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-3">
-              <div className="flex items-center justify-between border-b border-emerald-200/60 pb-1.5">
-                <span className="font-bold text-xs text-emerald-950">
-                  ২. ২য় স্বাক্ষরকারী (সাধারণ সম্পাদক):
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGsNameOverride(defaultGsName)
-                    setGsTitleOverride(`সাধারণ সম্পাদক, ${defaultOrgName}`)
-                  }}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 hover:underline cursor-pointer"
+            isAdmin ? (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200/60 pb-1.5">
+                  <span className="font-bold text-xs text-emerald-950">
+                    ২. ২য় স্বাক্ষরকারী (সাধারণ সম্পাদক):
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGsNameOverride(defaultGsName)
+                      setGsTitleOverride(`সাধারণ সম্পাদক, ${defaultOrgName}`)
+                      setGsSigData(null)
+                      setSelectedGsSigId("__default_gs__")
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 hover:underline cursor-pointer"
+                  >
+                    <RotateCcw className="size-3" />
+                    <span>ডিফল্ট নাম-পদবি</span>
+                  </button>
+                </div>
+
+                {savedSignatures.some((s) => s.role === "gs") && (
+                  <div>
+                    <label className="text-[11px] font-bold text-emerald-900 block mb-1">
+                      সংরক্ষিত সাধারণ সম্পাদকের স্বাক্ষর থেকে বেছে নিন:
+                    </label>
+                    <select
+                      className={inp}
+                      value={selectedGsSigId}
+                      onChange={(e) => handleSelectGsOption(e.target.value)}
+                    >
+                      {gsDropdownOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.name} — {opt.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      ২য় স্বাক্ষরকারীর নাম:
+                    </label>
+                    <input
+                      className={inp}
+                      value={gsNameOverride}
+                      onChange={(e) => setGsNameOverride(e.target.value)}
+                      placeholder="যেমন: সাধারণ সম্পাদক / নাম"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      ২য় স্বাক্ষরকারীর পদবি:
+                    </label>
+                    <input
+                      className={inp}
+                      value={gsTitleOverride}
+                      onChange={(e) => setGsTitleOverride(e.target.value)}
+                      placeholder={`যেমন: সাধারণ সম্পাদক, ${defaultOrgName}`}
+                    />
+                  </div>
+                </div>
+
+                <HandSignaturePad
+                  label="২য় স্বাক্ষরকারীর হাতের স্বাক্ষর (আঙুল/মাউস দিয়ে আঁকুন):"
+                  value={gsSigData}
+                  onChange={setGsSigData}
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <label className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-900 px-3 py-1.5 text-[11px] font-bold cursor-pointer">
+                    <Upload className="size-3.5" />
+                    <span>স্বাক্ষর PNG আপলোড</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (f) handleUploadAdminSigFile("gs", f)
+                        e.target.value = ""
+                      }}
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleSaveSignaturePreset("gs")}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-1.5 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="size-3.5" />
+                    <span>ড্রপডাউনে সংরক্ষণ করুন</span>
+                  </button>
+                </div>
+
+                {savedSignatures.some((s) => s.role === "gs") && (
+                  <div className="space-y-1.5 pt-1 border-t border-emerald-200/70">
+                    <p className="text-[11px] font-bold text-emerald-950">
+                      মডারেটর ড্রপডাউনে সংরক্ষিত সাধারণ সম্পাদকের স্বাক্ষরসমূহ:
+                    </p>
+                    {savedSignatures
+                      .filter((s) => s.role === "gs")
+                      .map((sigItem) => (
+                        <div
+                          key={sigItem.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={sigItem.signatureUrl}
+                              alt={sigItem.name}
+                              className="h-7 w-16 object-contain rounded border bg-slate-50 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-900 truncate">{sigItem.name}</p>
+                              <p className="text-[10px] text-slate-500 truncate">{sigItem.title}</p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleDeleteSignaturePreset(sigItem)}
+                            className="text-rose-600 hover:underline font-bold text-[11px] shrink-0 cursor-pointer"
+                          >
+                            মুছুন
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+                <p className="text-[10px] text-slate-500">
+                  💡 হাতের স্বাক্ষর ফাঁকা রাখলে সাইট সেটিংসের ডিফল্ট পিএনজি স্বাক্ষরটি ব্যবহার হবে।
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2.5">
+                <div className="flex items-center justify-between border-b border-emerald-200/60 pb-1.5">
+                  <span className="font-bold text-xs text-emerald-950 flex items-center gap-1.5">
+                    <Lock className="size-3.5 text-emerald-700" />
+                    <span>২. ২য় স্বাক্ষরকারী (সাধারণ সম্পাদক) — ড্রপডাউন থেকে বাছুন:</span>
+                  </span>
+                </div>
+
+                <select
+                  className={inp}
+                  value={selectedGsSigId}
+                  onChange={(e) => handleSelectGsOption(e.target.value)}
                 >
-                  <RotateCcw className="size-3" />
-                  <span>ডিফল্ট নাম-পদবি</span>
-                </button>
-              </div>
+                  {gsDropdownOptions.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.name} — {opt.title}
+                    </option>
+                  ))}
+                </select>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                    ২য় স্বাক্ষরকারীর নাম:
-                  </label>
-                  <input
-                    className={inp}
-                    value={gsNameOverride}
-                    onChange={(e) => setGsNameOverride(e.target.value)}
-                    placeholder="যেমন: সাধারণ সম্পাদক / নাম"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                    ২য় স্বাক্ষরকারীর পদবি:
-                  </label>
-                  <input
-                    className={inp}
-                    value={gsTitleOverride}
-                    onChange={(e) => setGsTitleOverride(e.target.value)}
-                    placeholder={`যেমন: সাধারণ সম্পাদক, ${defaultOrgName}`}
-                  />
+                <div className="rounded-xl border border-emerald-200 bg-white p-2.5 flex items-center justify-between gap-3 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900 truncate">{gsNameOverride}</p>
+                    <p className="text-[11px] text-slate-600 truncate">{gsTitleOverride}</p>
+                  </div>
+                  {modGsPreviewUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={modGsPreviewUrl}
+                      alt={gsNameOverride}
+                      className="h-10 max-w-[140px] object-contain shrink-0"
+                    />
+                  ) : (
+                    <span className="text-[10px] text-slate-400 shrink-0">
+                      (ডিফল্ট স্বাক্ষর নির্ধারিত নেই)
+                    </span>
+                  )}
                 </div>
               </div>
-
-              <HandSignaturePad
-                label="২য় স্বাক্ষরকারীর হাতের স্বাক্ষর (আঙুল/মাউস দিয়ে আঁকুন):"
-                value={gsSigData}
-                onChange={setGsSigData}
-              />
-              <p className="text-[10px] text-slate-500">
-                💡 হাতের স্বাক্ষর ফাঁকা রাখলে সাইট সেটিংসের ডিফল্ট পিএনজি স্বাক্ষরটি ব্যবহার হবে।
-              </p>
-            </div>
+            )
           )}
 
           {/* কাস্টম স্বাক্ষরকারী */}
