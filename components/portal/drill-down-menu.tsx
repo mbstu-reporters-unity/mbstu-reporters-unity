@@ -52,6 +52,18 @@ const SWIPE_THRESHOLD_PX = 60
 const TRANSITION_MS = 280
 const THEME_KEY = 'mbstu_theme'
 
+type MenuWindowFlag = Window & {
+  __mbstuIgnoreMenuPop?: boolean
+}
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
 export function DrillDownMenu({
   open,
   onClose,
@@ -82,6 +94,8 @@ export function DrillDownMenu({
 
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+
+  const hasMenuHistoryRef = useRef(false)
 
   const touchRef = useRef<{
     startX: number
@@ -133,16 +147,76 @@ export function DrillDownMenu({
   const activePanel = panels[safeActiveDepth] || panels[0]
   const breadcrumbs = panels.slice(0, safeActiveDepth + 1)
 
+  const goToDepth = useCallback((targetDepth: number) => {
+    if (targetDepth < 0 || targetDepth >= activeDepthRef.current) return
+    setActiveDepth(targetDepth)
+    setTrail((prev) => prev.slice(0, targetDepth))
+  }, [])
+
+  const popMenuHistoryAndRun = useCallback((afterPop?: () => void) => {
+    if (!hasMenuHistoryRef.current || typeof window === 'undefined') {
+      afterPop?.()
+      return
+    }
+    hasMenuHistoryRef.current = false
+    const w = window as MenuWindowFlag
+    w.__mbstuIgnoreMenuPop = true
+
+    if (!afterPop) {
+      try {
+        window.history.back()
+      } catch {
+        w.__mbstuIgnoreMenuPop = false
+      }
+      return
+    }
+
+    let executed = false
+    const finish = () => {
+      if (executed) return
+      executed = true
+      window.removeEventListener('popstate', onPopDone)
+      afterPop()
+    }
+    const onPopDone = () => {
+      finish()
+    }
+    window.addEventListener('popstate', onPopDone)
+    try {
+      window.history.back()
+      setTimeout(finish, 80)
+    } catch {
+      w.__mbstuIgnoreMenuPop = false
+      finish()
+    }
+  }, [])
+
+  const handleClose = useCallback(() => {
+    onCloseRef.current()
+    popMenuHistoryAndRun()
+  }, [popMenuHistoryAndRun])
+
   // অ্যান্ড্রয়েড ফিজিক্যাল ব্যাক বাটন হ্যান্ডলার
   useEffect(() => {
-    const handlePopState = (e: PopStateEvent) => {
+    const handlePopState = () => {
+      if (typeof window === 'undefined') return
+      const w = window as MenuWindowFlag
+      if (w.__mbstuIgnoreMenuPop) return
+
       if (openRef.current) {
         if (activeDepthRef.current > 0) {
-          // সাব-মেনু খোলা থাকলে এক ধাপ পেছনে যাবে
+          // সাব-মেনু খোলা থাকলে এক ধাপ পেছনে যাবে এবং রুট মেনুর জন্য হিস্ট্রি স্টেট ধরে রাখবে
           setActiveDepth((d) => Math.max(0, d - 1))
           setTrail((t) => t.slice(0, -1))
+          try {
+            window.history.pushState({ mbstuMenuOpen: true }, '')
+            hasMenuHistoryRef.current = true
+          } catch {
+            hasMenuHistoryRef.current = false
+          }
         } else {
-          // রুট মেনু থাকলে মেনু ড্রয়ার বন্ধ হবে (হোম পেজে যাবে না)
+          // রুট মেনু থাকলে শুধু মেনু ড্রয়ার বন্ধ হবে (আগেই ব্রাউজার স্টেট পপ হয়েছে)
+          hasMenuHistoryRef.current = false
           onCloseRef.current()
         }
       }
@@ -157,10 +231,12 @@ export function DrillDownMenu({
 
     if (open) {
       setMounted(true)
-      // মেনু ওপেন করার সময় হিস্ট্রি স্টেট যোগ যাতে মোবাইল ব্যাক চাপলে মেনু হ্যান্ডল করতে পারে
-      try {
-        window.history.pushState({ isMenuOpen: true }, '')
-      } catch {}
+      if (!hasMenuHistoryRef.current) {
+        try {
+          window.history.pushState({ mbstuMenuOpen: true }, '')
+          hasMenuHistoryRef.current = true
+        } catch {}
+      }
 
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -170,6 +246,9 @@ export function DrillDownMenu({
     } else {
       setVisible(false)
       setDragX(0)
+      if (hasMenuHistoryRef.current) {
+        popMenuHistoryAndRun()
+      }
       closeTimerRef.current = setTimeout(() => {
         setMounted(false)
         setTrail([])
@@ -180,14 +259,17 @@ export function DrillDownMenu({
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
     }
-  }, [open])
+  }, [open, popMenuHistoryAndRun])
 
   useEffect(() => {
     if (prevPathRef.current !== pathname) {
       prevPathRef.current = pathname
-      if (open) onCloseRef.current()
+      if (openRef.current) {
+        hasMenuHistoryRef.current = false
+        onCloseRef.current()
+      }
     }
-  }, [pathname, open])
+  }, [pathname])
 
   useEffect(() => {
     if (!mounted) return
@@ -195,10 +277,10 @@ export function DrillDownMenu({
     document.body.style.overflow = 'hidden'
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (safeActiveDepth > 0) {
-          goToDepth(safeActiveDepth - 1)
+        if (activeDepthRef.current > 0) {
+          goToDepth(activeDepthRef.current - 1)
         } else {
-          onCloseRef.current()
+          handleClose()
         }
       }
     }
@@ -207,7 +289,7 @@ export function DrillDownMenu({
       document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [mounted, safeActiveDepth])
+  }, [mounted, goToDepth, handleClose])
 
   useEffect(() => {
     const el = breadcrumbScrollRef.current
@@ -215,12 +297,6 @@ export function DrillDownMenu({
       el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' })
     }
   }, [safeActiveDepth])
-
-  const goToDepth = (targetDepth: number) => {
-    if (targetDepth < 0 || targetDepth >= safeActiveDepth) return
-    setActiveDepth(targetDepth)
-    setTrail((prev) => prev.slice(0, targetDepth))
-  }
 
   function drillDown(itemId: string, fromDepth: number) {
     const nextTrail = [...trail.slice(0, fromDepth), itemId]
@@ -284,15 +360,28 @@ export function DrillDownMenu({
       if (safeActiveDepth > 0) {
         goToDepth(safeActiveDepth - 1)
       } else {
-        onClose()
+        handleClose()
       }
     }
   }
 
   function isHrefActive(href?: string) {
     if (!href || href.startsWith('http') || href.includes('#')) return false
-    if (href === '/') return pathname === '/'
-    return pathname === href || pathname.startsWith(href + '/')
+    const cleanPath = safeDecode(pathname)
+    const cleanHref = safeDecode(href)
+    if (cleanHref === '/') return cleanPath === '/'
+    return cleanPath === cleanHref || cleanPath.startsWith(cleanHref + '/')
+  }
+
+  function handleInternalLinkClick(e: React.MouseEvent<HTMLAnchorElement>, targetHref: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return
+    }
+    e.preventDefault()
+    onCloseRef.current()
+    popMenuHistoryAndRun(() => {
+      router.push(targetHref)
+    })
   }
 
   if (!mounted) return null
@@ -307,7 +396,7 @@ export function DrillDownMenu({
       aria-label="সাইড নেভিগেশন মেনু"
     >
       <div
-        onClick={onClose}
+        onClick={handleClose}
         className={`fixed inset-0 bg-slate-950/60 backdrop-blur-md transition-opacity duration-300 ${
           visible ? 'opacity-100' : 'opacity-0'
         }`}
@@ -363,7 +452,7 @@ export function DrillDownMenu({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="flex size-8.5 shrink-0 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)] active:scale-95 transition cursor-pointer"
               aria-label="মেনু বন্ধ করুন"
             >
@@ -467,7 +556,7 @@ export function DrillDownMenu({
           <div className="shrink-0 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)]/60 px-3.5 py-2.5">
             <Link
               href={userBanner.href || '/admin'}
-              onClick={onClose}
+              onClick={(e) => handleInternalLinkClick(e, userBanner.href || '/admin')}
               className="flex items-center gap-2.5 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-2 hover:border-[var(--theme-brand)] transition shadow-2xs"
             >
               {userBanner.avatarUrl ? (
@@ -625,8 +714,10 @@ export function DrillDownMenu({
                           <button
                             type="button"
                             onClick={() => {
-                              onClose()
-                              item.onSelect?.()
+                              onCloseRef.current()
+                              popMenuHistoryAndRun(() => {
+                                item.onSelect?.()
+                              })
                             }}
                             className={rowClass}
                           >
@@ -643,7 +734,7 @@ export function DrillDownMenu({
                             href={item.href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            onClick={onClose}
+                            onClick={handleClose}
                             className={rowClass}
                           >
                             {content}
@@ -657,7 +748,7 @@ export function DrillDownMenu({
                         <li key={item.id}>
                           <Link
                             href={targetHref}
-                            onClick={onClose}
+                            onClick={(e) => handleInternalLinkClick(e, targetHref)}
                             className={rowClass}
                           >
                             {content}
