@@ -48,8 +48,8 @@ interface DrillDownMenuProps {
   } | null
 }
 
-const SWIPE_THRESHOLD_PX = 64
-const TRANSITION_MS = 300
+const SWIPE_THRESHOLD_PX = 60
+const TRANSITION_MS = 280
 const THEME_KEY = 'mbstu_theme'
 
 export function DrillDownMenu({
@@ -73,18 +73,13 @@ export function DrillDownMenu({
   const [dragX, setDragX] = useState(0)
 
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const trimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const raf1Ref = useRef<number | null>(null)
-  const raf2Ref = useRef<number | null>(null)
   const breadcrumbScrollRef = useRef<HTMLDivElement>(null)
-
   const openRef = useRef(open)
   openRef.current = open
 
-  const guardCountRef = useRef(0)
-  const ignorePopCountRef = useRef(0)
-  const pendingActionRef = useRef<(() => void) | null>(null)
-  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const activeDepthRef = useRef(activeDepth)
+  activeDepthRef.current = activeDepth
+
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
@@ -135,151 +130,40 @@ export function DrillDownMenu({
   }, [items, trail, rootTitle])
 
   const safeActiveDepth = Math.min(activeDepth, panels.length - 1)
-  const safeActiveDepthRef = useRef(safeActiveDepth)
-  safeActiveDepthRef.current = safeActiveDepth
-
   const activePanel = panels[safeActiveDepth] || panels[0]
   const breadcrumbs = panels.slice(0, safeActiveDepth + 1)
 
-  const applyDepthUI = useCallback((targetDepth: number) => {
-    if (targetDepth < 0 || targetDepth >= safeActiveDepthRef.current) return
-    if (trimTimerRef.current) clearTimeout(trimTimerRef.current)
-
-    setActiveDepth(targetDepth)
-    trimTimerRef.current = setTimeout(() => {
-      setTrail((prev) => prev.slice(0, targetDepth))
-    }, TRANSITION_MS + 20)
-  }, [])
-
-  const applyDepthUIRef = useRef(applyDepthUI)
-  applyDepthUIRef.current = applyDepthUI
-
-  const goToDepth = useCallback(
-    (targetDepth: number) => {
-      const cur = safeActiveDepthRef.current
-      if (targetDepth < 0 || targetDepth >= cur) return
-
-      const diff = cur - targetDepth
-      const toPop = Math.min(diff, guardCountRef.current)
-      if (toPop > 0) {
-        guardCountRef.current -= toPop
-        ignorePopCountRef.current += 1
-        try {
-          window.history.go(-toPop)
-        } catch {
-          ignorePopCountRef.current = Math.max(0, ignorePopCountRef.current - 1)
-        }
-      }
-
-      applyDepthUI(targetDepth)
-    },
-    [applyDepthUI]
-  )
-
-  const dismissDrawer = useCallback(() => {
-    const toPop = guardCountRef.current
-    if (toPop > 0) {
-      guardCountRef.current = 0
-      ignorePopCountRef.current += 1
-      try {
-        window.history.go(-toPop)
-      } catch {
-        ignorePopCountRef.current = Math.max(0, ignorePopCountRef.current - 1)
-      }
-    }
-    onCloseRef.current()
-  }, [])
-
-  const runAfterClearingGuards = useCallback((action: () => void) => {
-    const steps = guardCountRef.current
-    if (steps <= 0) {
-      onCloseRef.current()
-      action()
-      return
-    }
-
-    guardCountRef.current = 0
-    if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current)
-
-    const fireOnce = () => {
-      const fn = pendingActionRef.current
-      pendingActionRef.current = null
-      if (pendingTimerRef.current) {
-        clearTimeout(pendingTimerRef.current)
-        pendingTimerRef.current = null
-      }
-      fn?.()
-    }
-
-    pendingActionRef.current = action
-    pendingTimerRef.current = setTimeout(fireOnce, 160)
-    onCloseRef.current()
-
-    try {
-      window.history.go(-steps)
-    } catch {
-      fireOnce()
-    }
-  }, [])
-
+  // অ্যান্ড্রয়েড ফিজিক্যাল ব্যাক বাটন হ্যান্ডলার
   useEffect(() => {
-    const onPopState = () => {
-      if (pendingActionRef.current) {
-        const fn = pendingActionRef.current
-        pendingActionRef.current = null
-        if (pendingTimerRef.current) {
-          clearTimeout(pendingTimerRef.current)
-          pendingTimerRef.current = null
-        }
-        setTimeout(() => fn(), 10)
-        return
-      }
-
-      if (ignorePopCountRef.current > 0) {
-        ignorePopCountRef.current -= 1
-        return
-      }
-
+    const handlePopState = (e: PopStateEvent) => {
       if (openRef.current) {
-        if (guardCountRef.current > 0) {
-          guardCountRef.current -= 1
-        }
-        const curDepth = safeActiveDepthRef.current
-        if (curDepth > 0) {
-          applyDepthUIRef.current(curDepth - 1)
+        if (activeDepthRef.current > 0) {
+          // সাব-মেনু খোলা থাকলে এক ধাপ পেছনে যাবে
+          setActiveDepth((d) => Math.max(0, d - 1))
+          setTrail((t) => t.slice(0, -1))
         } else {
+          // রুট মেনু থাকলে মেনু ড্রয়ার বন্ধ হবে (হোম পেজে যাবে না)
           onCloseRef.current()
         }
       }
     }
 
-    window.addEventListener('popstate', onPopState)
-    return () => {
-      window.removeEventListener('popstate', onPopState)
-      if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current)
-    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
   useEffect(() => {
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
-    if (raf1Ref.current) cancelAnimationFrame(raf1Ref.current)
-    if (raf2Ref.current) cancelAnimationFrame(raf2Ref.current)
 
     if (open) {
-      if (guardCountRef.current === 0) {
-        try {
-          window.history.pushState(
-            { ...(window.history.state || {}), __drillMenu: true, __drillDepth: 0 },
-            '',
-            window.location.href
-          )
-          guardCountRef.current = 1
-        } catch {}
-      }
-
       setMounted(true)
-      raf1Ref.current = requestAnimationFrame(() => {
-        raf2Ref.current = requestAnimationFrame(() => {
+      // মেনু ওপেন করার সময় হিস্ট্রি স্টেট যোগ যাতে মোবাইল ব্যাক চাপলে মেনু হ্যান্ডল করতে পারে
+      try {
+        window.history.pushState({ isMenuOpen: true }, '')
+      } catch {}
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
           setVisible(true)
         })
       })
@@ -295,15 +179,12 @@ export function DrillDownMenu({
 
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
-      if (raf1Ref.current) cancelAnimationFrame(raf1Ref.current)
-      if (raf2Ref.current) cancelAnimationFrame(raf2Ref.current)
     }
   }, [open])
 
   useEffect(() => {
     if (prevPathRef.current !== pathname) {
       prevPathRef.current = pathname
-      guardCountRef.current = 0
       if (open) onCloseRef.current()
     }
   }, [pathname, open])
@@ -313,14 +194,20 @@ export function DrillDownMenu({
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') dismissDrawer()
+      if (e.key === 'Escape') {
+        if (safeActiveDepth > 0) {
+          goToDepth(safeActiveDepth - 1)
+        } else {
+          onCloseRef.current()
+        }
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {
       document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [mounted, dismissDrawer])
+  }, [mounted, safeActiveDepth])
 
   useEffect(() => {
     const el = breadcrumbScrollRef.current
@@ -329,28 +216,16 @@ export function DrillDownMenu({
     }
   }, [safeActiveDepth])
 
+  const goToDepth = (targetDepth: number) => {
+    if (targetDepth < 0 || targetDepth >= safeActiveDepth) return
+    setActiveDepth(targetDepth)
+    setTrail((prev) => prev.slice(0, targetDepth))
+  }
+
   function drillDown(itemId: string, fromDepth: number) {
-    if (trimTimerRef.current) clearTimeout(trimTimerRef.current)
-    if (raf1Ref.current) cancelAnimationFrame(raf1Ref.current)
-    if (raf2Ref.current) cancelAnimationFrame(raf2Ref.current)
-
-    try {
-      window.history.pushState(
-        { ...(window.history.state || {}), __drillMenu: true, __drillDepth: fromDepth + 1 },
-        '',
-        window.location.href
-      )
-      guardCountRef.current += 1
-    } catch {}
-
     const nextTrail = [...trail.slice(0, fromDepth), itemId]
     setTrail(nextTrail)
-
-    raf1Ref.current = requestAnimationFrame(() => {
-      raf2Ref.current = requestAnimationFrame(() => {
-        setActiveDepth(fromDepth + 1)
-      })
-    })
+    setActiveDepth(fromDepth + 1)
   }
 
   function handleTouchStart(e: React.TouchEvent) {
@@ -409,7 +284,7 @@ export function DrillDownMenu({
       if (safeActiveDepth > 0) {
         goToDepth(safeActiveDepth - 1)
       } else {
-        dismissDrawer()
+        onClose()
       }
     }
   }
@@ -432,7 +307,7 @@ export function DrillDownMenu({
       aria-label="সাইড নেভিগেশন মেনু"
     >
       <div
-        onClick={dismissDrawer}
+        onClick={onClose}
         className={`fixed inset-0 bg-slate-950/60 backdrop-blur-md transition-opacity duration-300 ${
           visible ? 'opacity-100' : 'opacity-0'
         }`}
@@ -488,7 +363,7 @@ export function DrillDownMenu({
 
             <button
               type="button"
-              onClick={dismissDrawer}
+              onClick={onClose}
               className="flex size-8.5 shrink-0 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] hover:bg-[var(--theme-brand-soft)] hover:text-[var(--theme-brand)] active:scale-95 transition cursor-pointer"
               aria-label="মেনু বন্ধ করুন"
             >
@@ -592,10 +467,7 @@ export function DrillDownMenu({
           <div className="shrink-0 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)]/60 px-3.5 py-2.5">
             <Link
               href={userBanner.href || '/admin'}
-              onClick={(e) => {
-                e.preventDefault()
-                runAfterClearingGuards(() => router.push(userBanner.href || '/admin'))
-              }}
+              onClick={onClose}
               className="flex items-center gap-2.5 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-2 hover:border-[var(--theme-brand)] transition shadow-2xs"
             >
               {userBanner.avatarUrl ? (
@@ -752,7 +624,10 @@ export function DrillDownMenu({
                         <li key={item.id}>
                           <button
                             type="button"
-                            onClick={() => runAfterClearingGuards(() => item.onSelect?.())}
+                            onClick={() => {
+                              onClose()
+                              item.onSelect?.()
+                            }}
                             className={rowClass}
                           >
                             {content}
@@ -768,7 +643,7 @@ export function DrillDownMenu({
                             href={item.href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            onClick={dismissDrawer}
+                            onClick={onClose}
                             className={rowClass}
                           >
                             {content}
@@ -782,10 +657,7 @@ export function DrillDownMenu({
                         <li key={item.id}>
                           <Link
                             href={targetHref}
-                            onClick={(e) => {
-                              e.preventDefault()
-                              runAfterClearingGuards(() => router.push(targetHref))
-                            }}
+                            onClick={onClose}
                             className={rowClass}
                           >
                             {content}
