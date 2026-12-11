@@ -627,7 +627,7 @@ html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-cat
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -657,7 +657,7 @@ html:is([data-theme='daylight-light'], [data-theme='pure-frost']) .news-card-cat
   }
 }
 
-main {
+main:not(.admin-shell) {
   animation: pageEnter 300ms ease both;
 }
 
