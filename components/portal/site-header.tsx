@@ -102,6 +102,14 @@ let memHeaderCache: HeaderCachePayload | null = null
 let memHeaderPromise: Promise<HeaderCachePayload> | null = null
 let memMeCache: { token: string; ts: number; profile: Profile | null } | null = null
 
+function safeDecodePath(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
 async function fetchHeaderData(): Promise<HeaderCachePayload> {
   if (memHeaderPromise) return memHeaderPromise
 
@@ -165,6 +173,7 @@ async function fetchHeaderData(): Promise<HeaderCachePayload> {
 
 export function SiteHeader() {
   const pathname = usePathname() || '/'
+  const decodedPathname = safeDecodePath(pathname)
   const settings = useSiteSettings()
   const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -313,6 +322,12 @@ export function SiteHeader() {
     }
     router.push(`/clubs?club=${encodeURIComponent(clubId)}`)
   }, [router])
+
+  const closeOverlays = useCallback(() => {
+    setMenuOpen(false)
+    setBookmarksOpen(false)
+    setTipOpen(false)
+  }, [])
 
   const activeUnivLogo = settings.branding.univLogoUrl || univLogo
   const activeUnivLink = settings.branding.univLinkUrl || univLink || 'https://mbstu.ac.bd'
@@ -554,7 +569,7 @@ export function SiteHeader() {
       ...(isVisible('about-advisors') ? [{ id: 'about-advisors', label: getLabel('about-advisors', 'উপদেষ্টা পরিষদ', 'Advisory Council'), icon: ShieldCheck, iconClass: 'bg-purple-600 text-white', href: '/advisors' }] : []),
       ...(isVisible('about-members') ? [{ id: 'about-members', label: getLabel('about-members', 'সদস্য তালিকা', 'Member Directory'), icon: UserCheck, iconClass: 'bg-cyan-600 text-white', href: '/members' }] : []),
       ...(isVisible('about-constitution') ? [{ id: 'about-constitution', label: getLabel('about-constitution', 'গঠনতন্ত্র ও আচরণবিধি', 'Constitution & Ethics'), icon: Scale, iconClass: 'bg-blue-600 text-white', href: '/constitution' }] : []),
-      ...(isVisible('about-archive') ? [{ id: 'about-archive', label: getLabel('about-archive', 'প্রাক্তন কমিটি আর্কাইভ', 'Past Committee Archive'), icon: History, iconClass: 'bg-rose-600 text-white', href: '/committee/archive' }] : []),
+      ...(isVisible('about-archive') ? [{ id: 'about-archive', label: getLabel('about-archive', 'প্রাক্তন কমিটি আর্কাইভ', 'Past Committee Archive'), icon: History, iconClass: 'bg-rose-600 text-white', href: '/committee' }] : []),
       ...(isVisible('about-council') ? [{ id: 'about-council', label: getLabel('about-council', 'পরিচালনা পর্ষদ', 'Council'), icon: ShieldCheck, iconClass: 'bg-emerald-600 text-white', href: '/council' }] : []),
       ...(isVisible('about-contact') ? [{ id: 'about-contact', label: getLabel('about-contact', 'যোগাযোগ ও অভিযোগ বিভাগ', 'Contact and Grievances'), icon: Mail, iconClass: 'bg-pink-600 text-white', href: '/contact' }] : []),
       ...(isVisible('about-policies') ? [{ id: 'about-policies', label: getLabel('about-policies', 'নীতি ও স্বচ্ছতা', 'Policies & Transparency'), icon: ShieldCheck, iconClass: 'bg-emerald-600 text-white', href: '/policies' }] : []),
@@ -591,7 +606,7 @@ export function SiteHeader() {
       ...(isVisible('university') && univChildren.length > 0 ? [{ id: 'university', label: getLabel('university', 'বিশ্ববিদ্যালয়', 'University'), icon: Building2, iconClass: 'bg-cyan-600 text-white', children: univChildren }] : []),
       ...(isVisible('news-media') && newsChildren.length > 0 ? [{ id: 'news-media', label: getLabel('news-media', 'সংবাদ ও মিডিয়া', 'News & Media'), icon: Newspaper, iconClass: 'bg-amber-500 text-white', children: newsChildren }] : []),
       { id: 'menu-education', label: pick('শিক্ষা ও রিসোর্স', 'Education & Resources'), icon: BookOpen, iconClass: 'bg-emerald-600 text-white', children: educationChildren },
-      ...(isVisible('community-clubs') && commChildren.length > 0 ? [{ id: 'community-clubs', label: getLabel('community-clubs', 'কমিউনিটি ও ক্লাব', 'Community & Clubs'), icon: Star, iconClass: 'bg-orange-500 text-white', children: clubChildren }] : []),
+      ...(isVisible('community-clubs') && commChildren.length > 0 ? [{ id: 'community-clubs', label: getLabel('community-clubs', 'কমিউনিটি ও ক্লাব', 'Community & Clubs'), icon: Star, iconClass: 'bg-orange-500 text-white', children: commChildren }] : []),
       ...(isVisible('council-about') && aboutChildren.length > 0 ? [{ id: 'council-about', label: getLabel('council-about', 'পরিষদ ও পরিচিতি', 'Council & About'), icon: Users, iconClass: 'bg-teal-600 text-white', children: aboutChildren }] : []),
       ...customByPlacement('root'),
       ...(isVisible('emergency-services') ? [{ id: 'emergency-services', label: getLabel('emergency-services', 'জরুরি সেবা', 'Emergency Services'), badge: emergencyList.length ? `${emergencyList.length}` : undefined, icon: ShieldAlert, iconClass: 'bg-rose-600 text-white', children: emergencyChildren }] : []),
@@ -642,10 +657,11 @@ export function SiteHeader() {
     [categoriesList]
   )
 
+  const noOverlayOpen = !menuOpen && !bookmarksOpen && !tipOpen
   const isBottomHomeActive = pathname === '/'
   const isBottomCatActive = pathname === '/categories' || pathname.startsWith('/category/')
   const isBottomVideoActive = pathname === '/reels' || pathname.startsWith('/reel/')
-  const isBottomNoticeActive = pathname === '/notices'
+  const isBottomNoticeActive = pathname === '/notices' || pathname.startsWith('/notices/')
 
   return (
     <>
@@ -673,6 +689,7 @@ export function SiteHeader() {
             <Link
               href="/search"
               aria-label="Search"
+              aria-current={pathname === '/search' ? 'page' : undefined}
               title={pick('সংবাদ অনুসন্ধান করুন', 'Search News')}
               className="home-category-nav-link shrink-0 flex items-center gap-1 px-3 py-2.5 text-sm font-bold text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] transition whitespace-nowrap border-r border-[var(--theme-card-border)] mr-1"
             >
@@ -715,16 +732,21 @@ export function SiteHeader() {
             >
               {pick('দাপ্তরিক পোস্ট / Official post', 'Official Post')}
             </Link>
-            {categoryNavigation.map((category) => (
-              <Link
-                key={category}
-                href={`/category/${encodeURIComponent(category)}`}
-                aria-current={pathname === `/category/${encodeURIComponent(category)}` ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
-              >
-                {category}
-              </Link>
-            ))}
+            {categoryNavigation.map((category) => {
+              const encodedHref = `/category/${encodeURIComponent(category)}`
+              const isActive =
+                pathname === encodedHref || decodedPathname === `/category/${category}`
+              return (
+                <Link
+                  key={category}
+                  href={encodedHref}
+                  aria-current={isActive ? 'page' : undefined}
+                  className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
+                >
+                  {category}
+                </Link>
+              )
+            })}
           </div>
         </nav>
       </header>
@@ -737,9 +759,10 @@ export function SiteHeader() {
         <div className="mx-auto grid h-14 w-full grid-cols-5 items-stretch px-1">
           <Link
             href="/"
-            aria-current={isBottomHomeActive && !menuOpen && !bookmarksOpen ? 'page' : undefined}
+            onClick={closeOverlays}
+            aria-current={isBottomHomeActive && noOverlayOpen ? 'page' : undefined}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 ${
-              isBottomHomeActive && !menuOpen && !bookmarksOpen
+              isBottomHomeActive && noOverlayOpen
                 ? 'text-[var(--theme-brand)] font-bold'
                 : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-medium'
             }`}
@@ -750,9 +773,10 @@ export function SiteHeader() {
 
           <Link
             href="/categories"
-            aria-current={isBottomCatActive && !menuOpen && !bookmarksOpen ? 'page' : undefined}
+            onClick={closeOverlays}
+            aria-current={isBottomCatActive && noOverlayOpen ? 'page' : undefined}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 ${
-              isBottomCatActive && !menuOpen && !bookmarksOpen
+              isBottomCatActive && noOverlayOpen
                 ? 'text-[var(--theme-brand)] font-bold'
                 : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-medium'
             }`}
@@ -763,9 +787,10 @@ export function SiteHeader() {
 
           <Link
             href="/reels"
-            aria-current={isBottomVideoActive && !menuOpen && !bookmarksOpen ? 'page' : undefined}
+            onClick={closeOverlays}
+            aria-current={isBottomVideoActive && noOverlayOpen ? 'page' : undefined}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 ${
-              isBottomVideoActive && !menuOpen && !bookmarksOpen
+              isBottomVideoActive && noOverlayOpen
                 ? 'text-[var(--theme-brand)] font-bold'
                 : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-medium'
             }`}
@@ -778,9 +803,10 @@ export function SiteHeader() {
 
           <Link
             href="/notices"
-            aria-current={isBottomNoticeActive && !menuOpen && !bookmarksOpen ? 'page' : undefined}
+            onClick={closeOverlays}
+            aria-current={isBottomNoticeActive && noOverlayOpen ? 'page' : undefined}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 ${
-              isBottomNoticeActive && !menuOpen && !bookmarksOpen
+              isBottomNoticeActive && noOverlayOpen
                 ? 'text-[var(--theme-brand)] font-bold'
                 : 'text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] font-medium'
             }`}
