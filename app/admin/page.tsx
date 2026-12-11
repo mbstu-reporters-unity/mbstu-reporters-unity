@@ -56,6 +56,7 @@ import CouncilArchiveManager from "./council-archive-manager"
 import AlumniOpportunityManager from "./alumni-opportunity-manager"
 import AdManager from "./ad-manager"
 import OfficialPostManager from "./official-post-manager"
+import NewsPhotocardStudio from "../../components/admin/news-photocard-studio"
 import ImageSection, { useImageSection } from "../../components/portal/image-section"
 import { GlobalTextStudio } from "../../components/portal/global-text-studio"
 import FbPostComposer from "../../components/admin/fb-post-composer"
@@ -66,7 +67,7 @@ import {
   Sparkles, Sliders, Layers, Building2, GraduationCap, Users, UserCheck,
   Star, FileText, FileCheck2, BookOpen, Globe2, ShieldCheck, User, Settings, Upload, Trash2,
   Camera, Eye, EyeOff, Film, Briefcase, Inbox, Send, Feather, CreditCard, UserPlus,
-  CalendarDays, Mail, BarChart3, Database, Search, FileEdit, History,
+  CalendarDays, Mail, BarChart3, Database, Search, FileEdit, History, Palette,
 } from "lucide-react"
 
 const TOKEN_KEY = "mbstu_admin_token"
@@ -157,7 +158,7 @@ const lbl = "text-[11px] font-semibold text-cyan-200/90 block mb-1"
 const profileLbl = "text-xs font-bold text-slate-700 block mb-1"
 
 type Tab =
-  | "posts" | "official_posts" | "stories" | "comments" | "profile" | "leaders" | "notices"
+  | "posts" | "official_posts" | "photocard_studio" | "stories" | "comments" | "profile" | "leaders" | "notices"
   | "hero" | "hero_banner" | "ticker" | "students" | "limits" | "site_settings"
   | "directors" | "categories" | "clubs" | "faculties" | "associations"
   | "social_sites" | "administration" | "community_pages" | "send_submission"
@@ -284,6 +285,7 @@ export default function AdminPage() {
 
   const [fbPostMode, setFbPostMode] = useState(false)
   const [fbEditPost, setFbEditPost] = useState<Post | null>(null)
+  const [photocardModalOpen, setPhotocardModalOpen] = useState(false)
 
   const imgs = useImageSection("post")
 
@@ -1249,6 +1251,7 @@ export default function AdminPage() {
         { id: "teacher_columns", label: "শিক্ষকদের কলাম মনিটরিং", icon: Feather, adminOnly: true },
         { id: "posts", label: "সংবাদ ও পোস্ট", icon: Newspaper, modOrAdmin: true },
         { id: "official_posts", label: "দাপ্তরিক পোস্ট / Official post", icon: FileCheck2, modOrAdmin: true },
+        { id: "photocard_studio", label: "নিউজ ফটোকার্ড স্টুডিও", icon: Palette, modOrAdmin: true },
         { id: "stories", label: "ফেসবুক স্টোরিজ ও রিলস", icon: Film, modOrAdmin: true },
         { id: "notices", label: "ডিজিটাল নোটিশ", icon: Bell, noticeAccess: true },
         { id: "ticker", label: "ব্রেকিং টিকার", icon: Radio, adminOnly: true },
@@ -1523,6 +1526,16 @@ export default function AdminPage() {
           />
         )}
 
+        {tab === "photocard_studio" && canPublishMain && (
+          <NewsPhotocardStudio
+            mode="standalone"
+            token={token}
+            isAdmin={!!isAdmin}
+            authorName={me.full_name}
+            categories={dropdownCats}
+          />
+        )}
+
         {tab === "posts" && canPublishMain && (
           <div className="space-y-4">
             <div className="flex bg-white rounded-2xl p-1.5 shadow-xs border border-slate-200 gap-1.5 text-xs font-bold">
@@ -1769,6 +1782,47 @@ export default function AdminPage() {
                     ✕ ছবি সরান
                   </button>
                 </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
+                <div className="text-xs">
+                  <p className="font-bold text-indigo-950">🎨 নিউজ ফটোকার্ড (ঐচ্ছিক)</p>
+                  <p className="text-[11px] text-indigo-800">
+                    ক্যাটাগরি অনুযায়ী প্রফেশনাল স্কয়ার বা ইউটিউব ফটোকার্ড তৈরি ও এডিট করে সংবাদে যুক্ত করুন।
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPhotocardModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white px-3.5 py-2 text-xs font-bold shadow-xs cursor-pointer transition"
+                >
+                  <Palette className="size-3.5" />
+                  <span>ফটোকার্ড তৈরি / এডিট</span>
+                </button>
+              </div>
+
+              {photocardModalOpen && (
+                <NewsPhotocardStudio
+                  mode="modal"
+                  token={token}
+                  isAdmin={!!isAdmin}
+                  authorName={author || me.full_name}
+                  categories={dropdownCats}
+                  initialTitle={title}
+                  initialSubtitle={heading || body.split("\n")[0] || ""}
+                  initialCategory={category}
+                  initialPhotoUrls={[
+                    ...(oldImage ? [oldImage] : []),
+                    ...imgs.visible.map((v) => v.url),
+                    ...imgs.fresh.map((f) => f.preview),
+                  ]}
+                  onClose={() => setPhotocardModalOpen(false)}
+                  onAttachFile={(file) => {
+                    imgs.addFiles([file])
+                    setPhotocardModalOpen(false)
+                    setMsg("✅ ডিজাইনকৃত ফটোকার্ড সংবাদের ছবির তালিকায় যুক্ত হয়েছে!")
+                  }}
+                />
               )}
 
               <ImageSection s={imgs} />
