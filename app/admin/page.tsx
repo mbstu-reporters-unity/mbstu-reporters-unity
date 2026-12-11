@@ -136,7 +136,7 @@ function validateEmailAddress(raw: string): string | null {
   const labels = domain.split(".")
   const tld = labels[labels.length - 1]
   if (!/^[a-z]{2,}$/i.test(tld) || labels.some((l) => !l || l.startsWith("-") || l.endsWith("-") || !/^[a-z0-9-]+$/i.test(l))) {
-    return "❌ ইমেইলের ডোমেইন সঠিক নয় (যেমন: name@gmail.com)"
+    return "❌ ইমেইলের ডোমেইন সঠিক নয় (যেমন: gmail.com)"
   }
 
   if (DOMAIN_TYPOS[domain]) {
@@ -604,27 +604,25 @@ export default function AdminPage() {
     setBusy(true)
     setMsg("")
     try {
-      const otpRes: any = await (sendSignupOtp as (e: string, n?: string) => Promise<any>)(
-        cleanEmail,
-        fullName.trim()
-      )
-      const tokenVal =
-        typeof otpRes === "string"
-          ? otpRes
-          : otpRes?.otpToken || otpRes?.token || ""
-      setOtpToken(tokenVal)
+      const otpRes = await sendSignupOtp(cleanEmail)
+      setOtpToken(otpRes.otpToken)
       setPendingSignupInfo(info)
       setOtpCode("")
       setSignupStep("otp")
       setMsg(
         `✅ ${cleanEmail} ঠিকানায় ৬ ডিজিটের একটি যাচাইকরণ কোড (OTP) পাঠানো হয়েছে। অনুগ্রহ করে ইনবক্স ও স্প্যাম ফোল্ডার দেখুন।`
       )
-    } catch (e) { await fail(e) }
+    } catch (e) {
+      setMsg("❌ " + (e instanceof Error ? e.message : "ইমেইলে কোড পাঠানো যায়নি"))
+    }
     setBusy(false)
   }
 
   async function onVerifyOtp() {
-    const cleanOtp = otpCode.replace(/\s+/g, "").trim()
+    const cleanOtp = otpCode
+      .replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)))
+      .replace(/\s+/g, "")
+      .trim()
     if (!/^\d{6}$/.test(cleanOtp)) {
       setMsg("❌ আপনার ইমেইলে পাওয়া সঠিক ৬ ডিজিটের কোডটি লিখুন")
       return
@@ -634,17 +632,21 @@ export default function AdminPage() {
       setMsg("❌ অনুগ্রহ করে আবার নিবন্ধন ফর্ম পূরণ করুন")
       return
     }
+    if (!otpToken) {
+      setMsg("❌ যাচাইকরণ টোকেন পাওয়া যায়নি। 'পুনরায় কোড পাঠান' বাটনে চাপুন।")
+      return
+    }
 
     setBusy(true)
     setMsg("")
     try {
-      await (verifyOtpAndSignUp as (...args: any[]) => Promise<any>)(
-        email.trim().toLowerCase(),
+      await verifyOtpAndSignUp({
+        email: email.trim().toLowerCase(),
         password,
-        pendingSignupInfo,
-        cleanOtp,
-        otpToken
-      )
+        otp: cleanOtp,
+        otpToken,
+        info: pendingSignupInfo,
+      })
       const registeredType = pendingSignupInfo.user_type
       setMode("login")
       setSignupStep("form")
@@ -658,7 +660,9 @@ export default function AdminPage() {
           ? "✅ ইমেইল যাচাই ও নিবন্ধন সফল হয়েছে! এখন লগইন করুন।"
           : "✅ ইমেইল যাচাই ও নিবন্ধন সম্পন্ন হয়েছে। অ্যাডমিন অনুমোদন দিলে লগইন করতে পারবেন।"
       )
-    } catch (e) { await fail(e) }
+    } catch (e) {
+      setMsg("❌ " + (e instanceof Error ? e.message : "কোড যাচাই ও নিবন্ধন সম্পন্ন করা যায়নি"))
+    }
     setBusy(false)
   }
 
@@ -672,17 +676,12 @@ export default function AdminPage() {
     setBusy(true)
     setMsg("")
     try {
-      const otpRes: any = await (sendSignupOtp as (e: string, n?: string) => Promise<any>)(
-        cleanEmail,
-        fullName.trim()
-      )
-      const tokenVal =
-        typeof otpRes === "string"
-          ? otpRes
-          : otpRes?.otpToken || otpRes?.token || ""
-      if (tokenVal) setOtpToken(tokenVal)
+      const otpRes = await sendSignupOtp(cleanEmail)
+      if (otpRes.otpToken) setOtpToken(otpRes.otpToken)
       setMsg(`✅ ${cleanEmail} ঠিকানায় নতুন ৬ ডিজিটের কোড পাঠানো হয়েছে।`)
-    } catch (e) { await fail(e) }
+    } catch (e) {
+      setMsg("❌ " + (e instanceof Error ? e.message : "নতুন কোড পাঠানো যায়নি"))
+    }
     setBusy(false)
   }
 
@@ -970,7 +969,14 @@ export default function AdminPage() {
                   maxLength={6}
                   placeholder="000000"
                   value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  onChange={(e) =>
+                    setOtpCode(
+                      e.target.value
+                        .replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)))
+                        .replace(/\D/g, "")
+                        .slice(0, 6)
+                    )
+                  }
                 />
               </div>
 
