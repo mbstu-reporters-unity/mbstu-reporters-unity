@@ -209,11 +209,11 @@ function OverlayLeadCard({ post, nowMs }: { post: Post; nowMs: number }) {
       href={`/post/${post.id}`}
       className="hero-daylight-dark-surface group relative block overflow-hidden bg-slate-900"
     >
-      <div className="aspect-[16/10] max-h-80 w-full overflow-hidden">
+      <div className="w-full max-h-[520px] overflow-hidden">
         <KalbelaPostImage
           src={post.image_url}
           alt={post.title}
-          className="size-full transition-transform duration-300 group-hover:scale-105"
+          className="w-full aspect-[16/10] max-h-[520px] transition-transform duration-300 group-hover:scale-105"
           fit="cover"
         />
       </div>
@@ -246,11 +246,11 @@ function ClassicCategoryLeadCard({ post, nowMs }: { post: Post; nowMs: number })
   const excerpt = postExcerpt(post, 150)
   return (
     <Link href={`/post/${post.id}`} className="group block overflow-hidden">
-      <div className="aspect-[16/9] max-h-72 w-full overflow-hidden bg-[var(--theme-media-bg)]">
+      <div className="w-full max-h-[520px] overflow-hidden bg-[var(--theme-media-bg)]">
         <KalbelaPostImage
           src={post.image_url}
           alt={post.title}
-          className="size-full transition-transform duration-300 group-hover:scale-102"
+          className="w-full aspect-[16/9] max-h-[520px] transition-transform duration-300 group-hover:scale-102"
           fit="cover"
         />
       </div>
@@ -503,11 +503,11 @@ export function KalbelaHomeSections({
                   </h2>
                 </div>
 
-                <div className="aspect-[16/9] max-h-[520px] w-full overflow-hidden bg-[var(--theme-media-bg)]">
+                <div className="w-full max-h-[520px] overflow-hidden bg-[var(--theme-media-bg)]">
                   <KalbelaPostImage
                     src={leadPost.image_url}
                     alt={leadPost.title}
-                    className="size-full transition-transform duration-300 group-hover:scale-101"
+                    className="w-full aspect-[16/9] max-h-[520px] transition-transform duration-300 group-hover:scale-101"
                     fit="cover"
                   />
                 </div>
@@ -542,11 +542,11 @@ export function KalbelaHomeSections({
                 </div>
               ) : (
                 <Link href={`/post/${secondFeaturedPost.id}`} className="group block border-b border-[var(--theme-card-border)] pb-4">
-                  <div className="relative aspect-[16/9] max-h-80 w-full overflow-hidden bg-[var(--theme-media-bg)]">
+                  <div className="relative w-full max-h-[520px] overflow-hidden bg-[var(--theme-media-bg)]">
                     <KalbelaPostImage
                       src={secondFeaturedPost.image_url}
                       alt={secondFeaturedPost.title}
-                      className="size-full transition-transform duration-300 group-hover:scale-102"
+                      className="w-full aspect-[16/9] max-h-[520px] transition-transform duration-300 group-hover:scale-102"
                       fit="cover"
                     />
                     {secondFeaturedPost.video_url && (
