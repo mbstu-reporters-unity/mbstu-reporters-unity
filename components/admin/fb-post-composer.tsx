@@ -60,6 +60,7 @@ import {
   buildLayoutValue,
   type ViewerMode,
 } from "@/components/portal/rich-gallery"
+import NewsPhotocardStudio from "./news-photocard-studio"
 
 export type FbComposerMode = "post" | "notice" | "student"
 type FbLayoutKind = "fb-classic" | "fb-columns" | "fb-frame"
@@ -361,6 +362,7 @@ export default function FbPostComposer({
   const [oldVideoUrl, setOldVideoUrl] = useState<string | null>(null)
 
   const [creditEditUid, setCreditEditUid] = useState<string | null>(null)
+  const [photocardOpen, setPhotocardOpen] = useState(false)
 
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState("")
@@ -1159,6 +1161,17 @@ export default function FbPostComposer({
                     <span>Category</span>
                   </button>
                 )}
+
+                {mode === "post" && (
+                  <button
+                    type="button"
+                    onClick={() => setPhotocardOpen(true)}
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 px-3 py-1.5 text-xs font-bold cursor-pointer transition"
+                  >
+                    <Palette className="size-3.5" />
+                    <span>Photocard</span>
+                  </button>
+                )}
               </div>
 
               {activeChipPanel && (
@@ -1835,6 +1848,25 @@ export default function FbPostComposer({
           </>
         )}
       </div>
+
+      {photocardOpen && (
+        <NewsPhotocardStudio
+          mode="modal"
+          token={token}
+          isAdmin={isAdmin}
+          authorName={customAuthor || authorName}
+          categories={categories}
+          initialTitle={title}
+          initialSubtitle={heading || body.split("\n")[0] || ""}
+          initialCategory={category}
+          initialPhotoUrls={photos.map((p) => p.url)}
+          onClose={() => setPhotocardOpen(false)}
+          onAttachFile={async (file) => {
+            await handlePickedFiles([file])
+            setPhotocardOpen(false)
+          }}
+        />
+      )}
     </div>
   )
 }
