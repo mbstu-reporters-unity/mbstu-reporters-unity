@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import {
   X,
   ChevronLeft,
@@ -302,6 +303,7 @@ export default function FbPostComposer({
   onCancel,
   onSuccess,
 }: FbPostComposerProps) {
+  const [mounted, setMounted] = useState(false)
   const [step, setStep] = useState<StepView>("compose")
   const [layoutMenuOpen, setLayoutMenuOpen] = useState(false)
   const [activeChipPanel, setActiveChipPanel] = useState<
@@ -371,6 +373,7 @@ export default function FbPostComposer({
   const createdUrlsRef = useRef<string[]>([])
 
   useEffect(() => {
+    setMounted(true)
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
     return () => {
@@ -985,7 +988,9 @@ export default function FbPostComposer({
     )
   }
 
-  return (
+  if (!mounted) return null
+
+  return createPortal(
     <div className="fixed inset-0 z-[999] bg-black/70 backdrop-blur-sm flex items-center justify-center sm:p-4">
       <div className="relative w-full h-[100dvh] sm:h-[92vh] sm:max-w-xl bg-white text-slate-900 sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
         <input
@@ -1702,7 +1707,7 @@ export default function FbPostComposer({
                           {!lockToPage && <option value="">— শুধু সাধারণ পোস্ট —</option>}
                           {communityPages.map((cp) => (
                             <option key={cp.id} value={cp.id}>
-                              {cp.name} (/p/{cp.slug})
+                              📄 {cp.name}
                             </option>
                           ))}
                         </select>
@@ -1867,6 +1872,7 @@ export default function FbPostComposer({
           }}
         />
       )}
-    </div>
+    </div>,
+    document.body
   )
 }
