@@ -9,29 +9,81 @@ import { NewsletterBox } from './newsletter-box'
 import { useLang } from '@/lib/i18n'
 import { useSiteSettings } from './site-settings-context'
 
+const HASH_ROUTES: Record<string, string> = {
+  '#home': '/',
+  '#about': '/about',
+  '#administration': '/administration',
+  '#advisors': '/advisors',
+  '#alumni': '/alumni',
+  '#apply': '/apply',
+  '#associations': '/associations',
+  '#categories': '/categories',
+  '#leadership': '/committee',
+  '#committee': '/committee',
+  '#community-pages': '/community',
+  '#community-feed': '/community',
+  '#community': '/community',
+  '#constitution': '/constitution',
+  '#contact': '/contact',
+  '#council': '/council',
+  '#editorial': '/editorial',
+  '#emergency': '/emergency',
+  '#events': '/events',
+  '#fact-check': '/fact-check',
+  '#gallery': '/gallery',
+  '#members': '/members',
+  '#general-news': '/news',
+  '#news': '/news',
+  '#notices': '/notices',
+  '#official-posts': '/official-posts',
+  '#opportunities': '/opportunities',
+  '#podcast': '/podcast',
+  '#policies': '/policies',
+  '#polls': '/polls',
+  '#privacy': '/privacy',
+  '#publications': '/publications',
+  '#reels-hub': '/reels',
+  '#reels': '/reels',
+  '#resources': '/resources',
+  '#search': '/search',
+  '#social-sites': '/social-sites',
+  '#stories': '/stories',
+  '#student-corner': '/student-corner',
+  '#terms': '/terms',
+  '#timeline': '/timeline',
+  '#tip': '/tip',
+  '#verify-member': '/verify-member',
+  '#club-news': '/clubs',
+  '#club-latest': '/clubs',
+  '#clubs': '/clubs',
+}
+
+const LEGACY_PATH_MAP: Record<string, string> = {
+  '/home': '/',
+  '/committee/archive': '/committee',
+  '/privacy-policy': '/privacy',
+  '/terms-of-use': '/terms',
+}
+
+function resolveFooterHref(rawHref: string): string {
+  const trimmed = rawHref.trim()
+  if (!trimmed) return '/'
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+
+  const hash = trimmed.startsWith('/#') ? trimmed.slice(1) : trimmed
+  if (hash.startsWith('#')) {
+    return HASH_ROUTES[hash.toLowerCase()] || '/'
+  }
+
+  return LEGACY_PATH_MAP[trimmed] || trimmed
+}
+
 export function SiteFooter() {
   const settings = useSiteSettings()
   const { pick } = useLang()
   const [newsletterOpen, setNewsletterOpen] = useState(false)
 
   const f = settings.footer
-  const hashRoutes: Record<string, string> = {
-    '#home': '/',
-    '#about': '/about',
-    '#leadership': '/committee',
-    '#general-news': '/news',
-    '#club-news': '/clubs',
-    '#club-latest': '/clubs',
-    '#reels-hub': '/reels',
-    '#community-pages': '/community',
-    '#community-feed': '/community',
-    '#stories': '/stories',
-    '#polls': '/polls',
-    '#notices': '/notices',
-    '#student-corner': '/student-corner',
-    '#contact': '/contact',
-  }
-
   const visibleLinks = f.quickLinks.filter((l) => l.visible && l.href.trim())
 
   return (
@@ -52,10 +104,7 @@ export function SiteFooter() {
         <nav aria-label="Footer quick links" className="border-y border-[var(--theme-card-border)] py-4">
           <ul className="grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-wrap md:justify-center gap-x-6 gap-y-2.5 text-center text-xs sm:text-sm font-semibold">
             {visibleLinks.map((link) => {
-              const hash = link.href.startsWith('/#') ? link.href.slice(1) : link.href
-              const targetHref = hash.startsWith('#')
-                ? hashRoutes[hash] || `/${hash}`
-                : link.href
+              const targetHref = resolveFooterHref(link.href)
               const isExternal = /^https?:\/\//i.test(targetHref)
               return (
                 <li key={link.id}>
