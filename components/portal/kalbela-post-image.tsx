@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Newspaper } from "lucide-react"
 
 export function KalbelaPostImage({
@@ -22,6 +22,14 @@ export function KalbelaPostImage({
 }) {
   const [failed, setFailed] = useState(false)
   const [naturalAspect, setNaturalAspect] = useState<number | null>(null)
+  const imgRef = useRef<HTMLImageElement | null>(null)
+
+  // ব্রাউজার ক্যাশে থাকা ছবি তাৎক্ষণিক অনুপাত নির্ধারণের জন্য
+  useEffect(() => {
+    if (imgRef.current?.complete && imgRef.current.naturalWidth && imgRef.current.naturalHeight) {
+      setNaturalAspect(imgRef.current.naturalWidth / imgRef.current.naturalHeight)
+    }
+  }, [src])
 
   // ছবি লোড হওয়ার পর অনুপাত যদি স্কয়ার, পোর্ট্রেট বা নন-ওয়াইড হয় (aspect < 1.45),
   // তখন fit="cover" দিলে লেখার অংশ কেটে যায়।
@@ -41,6 +49,7 @@ export function KalbelaPostImage({
   const image = src && !failed ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      ref={imgRef}
       src={src}
       alt={alt}
       loading="lazy"
