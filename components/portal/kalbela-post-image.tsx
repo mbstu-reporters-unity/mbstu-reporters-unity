@@ -21,7 +21,22 @@ export function KalbelaPostImage({
   credit?: string | null
 }) {
   const [failed, setFailed] = useState(false)
-  const fitClass = fit === "cover" ? "object-cover" : fit === "fill" ? "object-fill" : "object-contain"
+  const [naturalAspect, setNaturalAspect] = useState<number | null>(null)
+
+  // ছবি লোড হওয়ার পর অনুপাত যদি স্কয়ার, পোর্ট্রেট বা নন-ওয়াইড হয় (aspect < 1.45),
+  // তখন fit="cover" দিলে লেখার অংশ কেটে যায়।
+  // তাই কোনো অংশ যাতে না কাটে, সেজন্য object-contain নিশ্চিত করা হয়েছে।
+  const isSquareOrPortrait = naturalAspect !== null && naturalAspect < 1.45
+  const effectiveFit =
+    fit === "contain" || isSquareOrPortrait
+      ? "object-contain"
+      : fit === "fill"
+        ? "object-fill"
+        : "object-cover"
+
+  // কার্ডের সাইজ অনুযায়ী কনটেইনার স্বয়ংক্রিয়ভাবে সেই সাইজে প্রদর্শিত হবে
+  const dynamicAspectStyle =
+    naturalAspect !== null ? { aspectRatio: `${naturalAspect}` } : undefined
 
   const image = src && !failed ? (
     // eslint-disable-next-line @next/next/no-img-element
@@ -29,7 +44,13 @@ export function KalbelaPostImage({
       src={src}
       alt={alt}
       loading="lazy"
-      className={`size-full ${fitClass} ${zoomOnHover ? "transition-transform duration-300 group-hover:scale-[1.01]" : ""}`}
+      onLoad={(e) => {
+        const { naturalWidth, naturalHeight } = e.currentTarget
+        if (naturalWidth && naturalHeight) {
+          setNaturalAspect(naturalWidth / naturalHeight)
+        }
+      }}
+      className={`size-full ${effectiveFit} ${zoomOnHover ? "transition-transform duration-300 group-hover:scale-[1.01]" : ""}`}
       onError={() => setFailed(true)}
     />
   ) : (
@@ -41,7 +62,10 @@ export function KalbelaPostImage({
   if (caption || credit) {
     return (
       <figure className="w-full overflow-hidden bg-transparent mb-4 sm:mb-5">
-        <span className={`relative block overflow-hidden ${className}`}>
+        <span
+          className={`relative block overflow-hidden ${className}`}
+          style={dynamicAspectStyle}
+        >
           {image}
         </span>
         <figcaption className="pt-2.5 pb-1 text-center text-xs sm:text-sm font-normal text-[var(--theme-text-muted)] opacity-85">
@@ -53,7 +77,10 @@ export function KalbelaPostImage({
   }
 
   return (
-    <span className={`relative block overflow-hidden ${className}`}>
+    <span
+      className={`relative block overflow-hidden ${className}`}
+      style={dynamicAspectStyle}
+    >
       {image}
     </span>
   )
