@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Send,
@@ -12,6 +12,30 @@ import {
 } from 'lucide-react'
 import { HumanVerification, useHumanVerification } from '@/components/portal/human-verification'
 import { useLang } from '@/lib/i18n'
+
+const MODAL_ID = 'tip-submission-dialog'
+
+type ModalWindowFlag = Window & {
+  __mbstuIgnoreModalPop?: boolean
+  __mbstuModalStack?: string[]
+}
+
+function addModalStack(id: string) {
+  if (typeof window === 'undefined') return
+  const w = window as ModalWindowFlag
+  const stack = Array.isArray(w.__mbstuModalStack) ? w.__mbstuModalStack : []
+  if (!stack.includes(id)) {
+    w.__mbstuModalStack = [...stack, id]
+  }
+}
+
+function removeModalStack(id: string) {
+  if (typeof window === 'undefined') return
+  const w = window as ModalWindowFlag
+  if (Array.isArray(w.__mbstuModalStack)) {
+    w.__mbstuModalStack = w.__mbstuModalStack.filter((item) => item !== id)
+  }
+}
 
 const TIP_BEATS = [
   'ক্যাম্পাস ও সুশাসন',
@@ -55,18 +79,118 @@ export function TipSubmissionDialog({
   const [mounted, setMounted] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
 
+  const openRef = useRef(open)
+  openRef.current = open
+
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  const hasModalHistoryRef = useRef(false)
+  const ignoreSelfPopRef = useRef(false)
+
   useEffect(() => {
     setMounted(true)
   }, [])
 
+  const popModalHistory = useCallback(() => {
+    removeModalStack(MODAL_ID)
+    if (typeof window === 'undefined' || !hasModalHistoryRef.current) {
+      hasModalHistoryRef.current = false
+      return
+    }
+
+    const state = window.history.state as { mbstuModalId?: string } | null
+    if (state?.mbstuModalId !== MODAL_ID || window.history.length <= 1) {
+      hasModalHistoryRef.current = false
+      return
+    }
+
+    hasModalHistoryRef.current = false
+    const w = window as ModalWindowFlag
+    w.__mbstuIgnoreModalPop = true
+    ignoreSelfPopRef.current = true
+
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      window.removeEventListener('popstate', onPopDone)
+      w.__mbstuIgnoreModalPop = false
+      ignoreSelfPopRef.current = false
+    }
+    const onPopDone = () => {
+      finish()
+    }
+
+    window.addEventListener('popstate', onPopDone)
+    try {
+      window.history.back()
+      setTimeout(finish, 120)
+    } catch {
+      finish()
+    }
+  }, [])
+
+  const handleClose = useCallback(() => {
+    onCloseRef.current()
+    popModalHistory()
+  }, [popModalHistory])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    if (open) {
+      addModalStack(MODAL_ID)
+      const state = window.history.state as { mbstuModalId?: string } | null
+      if (state?.mbstuModalId !== MODAL_ID) {
+        try {
+          const prev =
+            state && typeof state === 'object' ? (state as Record<string, unknown>) : {}
+          window.history.pushState({ ...prev, mbstuModalId: MODAL_ID }, '')
+          hasModalHistoryRef.current = true
+        } catch {
+          hasModalHistoryRef.current = false
+        }
+      } else {
+        hasModalHistoryRef.current = true
+      }
+    } else {
+      removeModalStack(MODAL_ID)
+      if (hasModalHistoryRef.current) {
+        popModalHistory()
+      }
+    }
+
+    return () => {
+      removeModalStack(MODAL_ID)
+    }
+  }, [open, popModalHistory])
+
   useEffect(() => {
     if (!open) return
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') handleClose()
     }
+
+    const onPopState = () => {
+      if (ignoreSelfPopRef.current) return
+      if (!openRef.current) return
+      const state = window.history.state as { mbstuModalId?: string } | null
+      if (state?.mbstuModalId !== MODAL_ID) {
+        hasModalHistoryRef.current = false
+        removeModalStack(MODAL_ID)
+        onCloseRef.current()
+      }
+    }
+
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+    window.addEventListener('popstate', onPopState)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('popstate', onPopState)
+    }
+  }, [open, handleClose])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -131,7 +255,7 @@ export function TipSubmissionDialog({
     setDept('')
     setSubmitted(false)
     setErrMsg('')
-    onClose()
+    handleClose()
   }
 
   if (!open || !mounted) return null
@@ -140,7 +264,7 @@ export function TipSubmissionDialog({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-md animate-in fade-in overflow-y-auto">
       <div
         className="fixed inset-0"
-        onClick={onClose}
+        onClick={handleClose}
         aria-hidden="true"
       />
 
@@ -173,7 +297,7 @@ export function TipSubmissionDialog({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label={pick('বন্ধ করুন', 'Close')}
             className="flex size-8 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:bg-[var(--theme-brand)] hover:text-white transition cursor-pointer"
           >
