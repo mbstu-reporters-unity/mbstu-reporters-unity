@@ -1,11 +1,36 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Bookmark, Trash2, X, BookOpen } from 'lucide-react'
 import { useBookmarks } from '@/lib/bookmarks'
 import { useLang } from '@/lib/i18n'
+
+const MODAL_ID = 'bookmarks-dialog'
+
+type ModalWindowFlag = Window & {
+  __mbstuIgnoreModalPop?: boolean
+  __mbstuModalStack?: string[]
+}
+
+function addModalStack(id: string) {
+  if (typeof window === 'undefined') return
+  const w = window as ModalWindowFlag
+  const stack = Array.isArray(w.__mbstuModalStack) ? w.__mbstuModalStack : []
+  if (!stack.includes(id)) {
+    w.__mbstuModalStack = [...stack, id]
+  }
+}
+
+function removeModalStack(id: string) {
+  if (typeof window === 'undefined') return
+  const w = window as ModalWindowFlag
+  if (Array.isArray(w.__mbstuModalStack)) {
+    w.__mbstuModalStack = w.__mbstuModalStack.filter((item) => item !== id)
+  }
+}
 
 export function BookmarksDialog({
   open,
@@ -14,23 +39,127 @@ export function BookmarksDialog({
   open: boolean
   onClose: () => void
 }) {
+  const router = useRouter()
   const { bookmarks, remove, clear, count } = useBookmarks()
   const { pick } = useLang()
   const boxRef = useRef<HTMLDivElement>(null)
   const [mounted, setMounted] = useState(false)
 
+  const openRef = useRef(open)
+  openRef.current = open
+
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  const hasModalHistoryRef = useRef(false)
+  const ignoreSelfPopRef = useRef(false)
+
   useEffect(() => {
     setMounted(true)
   }, [])
 
+  const popModalHistoryAndRun = useCallback((afterPop?: () => void) => {
+    removeModalStack(MODAL_ID)
+    if (typeof window === 'undefined' || !hasModalHistoryRef.current) {
+      hasModalHistoryRef.current = false
+      afterPop?.()
+      return
+    }
+
+    const state = window.history.state as { mbstuModalId?: string } | null
+    if (state?.mbstuModalId !== MODAL_ID || window.history.length <= 1) {
+      hasModalHistoryRef.current = false
+      afterPop?.()
+      return
+    }
+
+    hasModalHistoryRef.current = false
+    const w = window as ModalWindowFlag
+    w.__mbstuIgnoreModalPop = true
+    ignoreSelfPopRef.current = true
+
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      window.removeEventListener('popstate', onPopDone)
+      w.__mbstuIgnoreModalPop = false
+      ignoreSelfPopRef.current = false
+      afterPop?.()
+    }
+    const onPopDone = () => {
+      finish()
+    }
+
+    window.addEventListener('popstate', onPopDone)
+    try {
+      window.history.back()
+      setTimeout(finish, 120)
+    } catch {
+      finish()
+    }
+  }, [])
+
+  const handleClose = useCallback(() => {
+    onCloseRef.current()
+    popModalHistoryAndRun()
+  }, [popModalHistoryAndRun])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    if (open) {
+      addModalStack(MODAL_ID)
+      const state = window.history.state as { mbstuModalId?: string } | null
+      if (state?.mbstuModalId !== MODAL_ID) {
+        try {
+          const prev =
+            state && typeof state === 'object' ? (state as Record<string, unknown>) : {}
+          window.history.pushState({ ...prev, mbstuModalId: MODAL_ID }, '')
+          hasModalHistoryRef.current = true
+        } catch {
+          hasModalHistoryRef.current = false
+        }
+      } else {
+        hasModalHistoryRef.current = true
+      }
+    } else {
+      removeModalStack(MODAL_ID)
+      if (hasModalHistoryRef.current) {
+        popModalHistoryAndRun()
+      }
+    }
+
+    return () => {
+      removeModalStack(MODAL_ID)
+    }
+  }, [open, popModalHistoryAndRun])
+
   useEffect(() => {
     if (!open) return
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') handleClose()
     }
+
+    const onPopState = () => {
+      if (ignoreSelfPopRef.current) return
+      if (!openRef.current) return
+      const state = window.history.state as { mbstuModalId?: string } | null
+      if (state?.mbstuModalId !== MODAL_ID) {
+        hasModalHistoryRef.current = false
+        removeModalStack(MODAL_ID)
+        onCloseRef.current()
+      }
+    }
+
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+    window.addEventListener('popstate', onPopState)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('popstate', onPopState)
+    }
+  }, [open, handleClose])
 
   if (!open || !mounted) return null
 
@@ -38,7 +167,7 @@ export function BookmarksDialog({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-md animate-in fade-in">
       <div
         className="fixed inset-0"
-        onClick={onClose}
+        onClick={handleClose}
         aria-hidden="true"
       />
 
@@ -80,7 +209,7 @@ export function BookmarksDialog({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label={pick('বন্ধ করুন', 'Close')}
               className="flex size-8 items-center justify-center rounded-full bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] hover:bg-[var(--theme-brand)] hover:text-white transition cursor-pointer"
             >
@@ -133,7 +262,16 @@ export function BookmarksDialog({
                   )}
                   <Link
                     href={`/post/${b.id}`}
-                    onClick={onClose}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                        return
+                      }
+                      e.preventDefault()
+                      onCloseRef.current()
+                      popModalHistoryAndRun(() => {
+                        router.push(`/post/${b.id}`)
+                      })
+                    }}
                     className="block text-xs sm:text-sm font-bold text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] transition-colors line-clamp-2 leading-snug"
                   >
                     {b.title}
@@ -163,7 +301,7 @@ export function BookmarksDialog({
           <span>{pick('তথ্য আপনার ব্রাউজারেই সংরক্ষিত থাকে', 'Saved in your browser')}</span>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="font-bold text-[var(--theme-brand)] hover:underline cursor-pointer"
           >
             {pick('বন্ধ করুন', 'Close')}
