@@ -51,9 +51,19 @@ interface DrillDownMenuProps {
 const SWIPE_THRESHOLD_PX = 60
 const TRANSITION_MS = 280
 const THEME_KEY = 'mbstu_theme'
+const MENU_RESTORE_KEY = 'mbstu_menu_restore_v1'
+const MENU_RESTORE_MAX_AGE_MS = 15 * 60 * 1000
 
 type MenuWindowFlag = Window & {
   __mbstuIgnoreMenuPop?: boolean
+}
+
+type SavedMenuSnapshot = {
+  route: string
+  trail: string[]
+  activeDepth: number
+  scrolls: Record<number, number>
+  ts: number
 }
 
 function safeDecode(value: string): string {
@@ -62,6 +72,53 @@ function safeDecode(value: string): string {
   } catch {
     return value
   }
+}
+
+function getCurrentRouteKey(): string {
+  if (typeof window === 'undefined') return '/'
+  return `${safeDecode(window.location.pathname || '/')}${window.location.search || ''}`
+}
+
+function saveMenuSnapshot(snapshot: SavedMenuSnapshot) {
+  if (typeof window === 'undefined') return
+  try {
+    sessionStorage.setItem(MENU_RESTORE_KEY, JSON.stringify(snapshot))
+  } catch {}
+}
+
+function readMenuSnapshot(): SavedMenuSnapshot | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = sessionStorage.getItem(MENU_RESTORE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as SavedMenuSnapshot
+    if (!parsed || typeof parsed.ts !== 'number') return null
+    if (Date.now() - parsed.ts > MENU_RESTORE_MAX_AGE_MS) {
+      sessionStorage.removeItem(MENU_RESTORE_KEY)
+      return null
+    }
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function clearMenuSnapshot() {
+  if (typeof window === 'undefined') return
+  try {
+    sessionStorage.removeItem(MENU_RESTORE_KEY)
+  } catch {}
+}
+
+function pushMenuHistoryState() {
+  if (typeof window === 'undefined') return
+  try {
+    const prev =
+      window.history.state && typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : {}
+    window.history.pushState({ ...prev, mbstuMenuOpen: true }, '')
+  } catch {}
 }
 
 export function DrillDownMenu({
@@ -76,6 +133,9 @@ export function DrillDownMenu({
   const { pick } = useLang()
   const prevPathRef = useRef(pathname)
 
+  const [restoredOpen, setRestoredOpen] = useState(false)
+  const effectiveOpen = open || restoredOpen
+
   const [mounted, setMounted] = useState(false)
   const [visible, setVisible] = useState(false)
   const [activeTheme, setActiveTheme] = useState<ThemeId>('daylight-light')
@@ -86,16 +146,24 @@ export function DrillDownMenu({
 
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const breadcrumbScrollRef = useRef<HTMLDivElement>(null)
-  const openRef = useRef(open)
-  openRef.current = open
+  const panelScrollRefs = useRef<Record<number, HTMLDivElement | null>>({})
+  const savedPanelScrollsRef = useRef<Record<number, number>>({})
+  const pendingRestoreScrollsRef = useRef<Record<number, number>>({})
+
+  const openRef = useRef(effectiveOpen)
+  openRef.current = effectiveOpen
 
   const activeDepthRef = useRef(activeDepth)
   activeDepthRef.current = activeDepth
+
+  const trailRef = useRef(trail)
+  trailRef.current = trail
 
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
   const hasMenuHistoryRef = useRef(false)
+  const navigatingOutRef = useRef(false)
 
   const touchRef = useRef<{
     startX: number
@@ -106,12 +174,12 @@ export function DrillDownMenu({
   } | null>(null)
 
   useEffect(() => {
-    if (!open) return
+    if (!effectiveOpen) return
     const cur = document.documentElement.getAttribute('data-theme') as ThemeId | null
     if (cur && THEMES.some((t) => t.id === cur)) {
       setActiveTheme(cur)
     }
-  }, [open])
+  }, [effectiveOpen])
 
   const selectTheme = (id: ThemeId) => {
     setActiveTheme(id)
@@ -147,8 +215,57 @@ export function DrillDownMenu({
   const activePanel = panels[safeActiveDepth] || panels[0]
   const breadcrumbs = panels.slice(0, safeActiveDepth + 1)
 
+  const capturePanelScrolls = useCallback(() => {
+    const out: Record<number, number> = { ...savedPanelScrollsRef.current }
+    Object.entries(panelScrollRefs.current).forEach(([k, el]) => {
+      if (el) {
+        out[Number(k)] = Math.round(el.scrollTop)
+      }
+    })
+    savedPanelScrollsRef.current = out
+    return out
+  }, [])
+
+  const applyPendingScrollForDepth = useCallback((depth: number) => {
+    const targetScroll = pendingRestoreScrollsRef.current[depth]
+    if (typeof targetScroll !== 'number' || targetScroll <= 0) return
+    const el = panelScrollRefs.current[depth]
+    if (!el) return
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight)
+    if (maxScroll <= 0) return
+    el.scrollTop = Math.min(targetScroll, maxScroll)
+    savedPanelScrollsRef.current[depth] = el.scrollTop
+    if (maxScroll >= targetScroll - 4) {
+      delete pendingRestoreScrollsRef.current[depth]
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!mounted) return
+    let raf1 = 0
+    let raf2 = 0
+    raf1 = requestAnimationFrame(() => {
+      Object.keys(pendingRestoreScrollsRef.current).forEach((k) => {
+        applyPendingScrollForDepth(Number(k))
+      })
+      raf2 = requestAnimationFrame(() => {
+        Object.keys(pendingRestoreScrollsRef.current).forEach((k) => {
+          applyPendingScrollForDepth(Number(k))
+        })
+      })
+    })
+    return () => {
+      if (raf1) cancelAnimationFrame(raf1)
+      if (raf2) cancelAnimationFrame(raf2)
+    }
+  }, [mounted, safeActiveDepth, panels.length, items, applyPendingScrollForDepth])
+
   const goToDepth = useCallback((targetDepth: number) => {
     if (targetDepth < 0 || targetDepth >= activeDepthRef.current) return
+    const saved = savedPanelScrollsRef.current[targetDepth] ?? 0
+    if (saved > 0) {
+      pendingRestoreScrollsRef.current[targetDepth] = saved
+    }
     setActiveDepth(targetDepth)
     setTrail((prev) => prev.slice(0, targetDepth))
   }, [])
@@ -164,7 +281,11 @@ export function DrillDownMenu({
 
     if (!afterPop) {
       try {
-        window.history.back()
+        if (window.history.length > 1) {
+          window.history.back()
+        } else {
+          w.__mbstuIgnoreMenuPop = false
+        }
       } catch {
         w.__mbstuIgnoreMenuPop = false
       }
@@ -192,9 +313,36 @@ export function DrillDownMenu({
   }, [])
 
   const handleClose = useCallback(() => {
+    clearMenuSnapshot()
+    pendingRestoreScrollsRef.current = {}
+    savedPanelScrollsRef.current = {}
+    setRestoredOpen(false)
     onCloseRef.current()
     popMenuHistoryAndRun()
   }, [popMenuHistoryAndRun])
+
+  const tryRestoreMenuFromHistory = useCallback(() => {
+    if (typeof window === 'undefined') return
+    const state = window.history.state as { mbstuMenuOpen?: boolean } | null
+    if (!state?.mbstuMenuOpen) return
+    const snap = readMenuSnapshot()
+    if (!snap) return
+    if (snap.route !== getCurrentRouteKey()) return
+
+    pendingRestoreScrollsRef.current = { ...(snap.scrolls || {}) }
+    savedPanelScrollsRef.current = { ...(snap.scrolls || {}) }
+    setTrail(Array.isArray(snap.trail) ? snap.trail : [])
+    setActiveDepth(typeof snap.activeDepth === 'number' ? snap.activeDepth : 0)
+    hasMenuHistoryRef.current = true
+    setMounted(true)
+    setVisible(true)
+    setRestoredOpen(true)
+  }, [])
+
+  // পেজ মাউন্ট হওয়ার সময় ব্যাক করে মেনু স্টেটে ফিরলে মেনু আগের অবস্থায় ফিরিয়ে আনা
+  useEffect(() => {
+    tryRestoreMenuFromHistory()
+  }, [tryRestoreMenuFromHistory])
 
   // অ্যান্ড্রয়েড ফিজিক্যাল ব্যাক বাটন হ্যান্ডলার
   useEffect(() => {
@@ -206,10 +354,15 @@ export function DrillDownMenu({
       if (openRef.current) {
         if (activeDepthRef.current > 0) {
           // সাব-মেনু খোলা থাকলে এক ধাপ পেছনে যাবে এবং রুট মেনুর জন্য হিস্ট্রি স্টেট ধরে রাখবে
-          setActiveDepth((d) => Math.max(0, d - 1))
+          const targetDepth = Math.max(0, activeDepthRef.current - 1)
+          const saved = savedPanelScrollsRef.current[targetDepth] ?? 0
+          if (saved > 0) {
+            pendingRestoreScrollsRef.current[targetDepth] = saved
+          }
+          setActiveDepth(targetDepth)
           setTrail((t) => t.slice(0, -1))
           try {
-            window.history.pushState({ mbstuMenuOpen: true }, '')
+            pushMenuHistoryState()
             hasMenuHistoryRef.current = true
           } catch {
             hasMenuHistoryRef.current = false
@@ -217,25 +370,35 @@ export function DrillDownMenu({
         } else {
           // রুট মেনু থাকলে শুধু মেনু ড্রয়ার বন্ধ হবে (আগেই ব্রাউজার স্টেট পপ হয়েছে)
           hasMenuHistoryRef.current = false
+          clearMenuSnapshot()
+          pendingRestoreScrollsRef.current = {}
+          savedPanelScrollsRef.current = {}
+          setRestoredOpen(false)
           onCloseRef.current()
         }
+      } else {
+        setTimeout(() => {
+          tryRestoreMenuFromHistory()
+        }, 0)
       }
     }
 
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
+  }, [tryRestoreMenuFromHistory])
 
   useEffect(() => {
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
 
-    if (open) {
+    if (effectiveOpen) {
+      navigatingOutRef.current = false
       setMounted(true)
       if (!hasMenuHistoryRef.current) {
-        try {
-          window.history.pushState({ mbstuMenuOpen: true }, '')
-          hasMenuHistoryRef.current = true
-        } catch {}
+        const curState = window.history.state as { mbstuMenuOpen?: boolean } | null
+        if (!curState?.mbstuMenuOpen) {
+          pushMenuHistoryState()
+        }
+        hasMenuHistoryRef.current = true
       }
 
       requestAnimationFrame(() => {
@@ -246,28 +409,34 @@ export function DrillDownMenu({
     } else {
       setVisible(false)
       setDragX(0)
-      if (hasMenuHistoryRef.current) {
+      if (hasMenuHistoryRef.current && !navigatingOutRef.current) {
         popMenuHistoryAndRun()
       }
       closeTimerRef.current = setTimeout(() => {
         setMounted(false)
-        setTrail([])
-        setActiveDepth(0)
+        if (!navigatingOutRef.current) {
+          setTrail([])
+          setActiveDepth(0)
+          savedPanelScrollsRef.current = {}
+          pendingRestoreScrollsRef.current = {}
+        }
       }, TRANSITION_MS)
     }
 
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
     }
-  }, [open, popMenuHistoryAndRun])
+  }, [effectiveOpen, popMenuHistoryAndRun])
 
   useEffect(() => {
     if (prevPathRef.current !== pathname) {
       prevPathRef.current = pathname
-      if (openRef.current) {
+      if (!navigatingOutRef.current && openRef.current) {
         hasMenuHistoryRef.current = false
+        setRestoredOpen(false)
         onCloseRef.current()
       }
+      navigatingOutRef.current = false
     }
   }, [pathname])
 
@@ -299,6 +468,7 @@ export function DrillDownMenu({
   }, [safeActiveDepth])
 
   function drillDown(itemId: string, fromDepth: number) {
+    capturePanelScrolls()
     const nextTrail = [...trail.slice(0, fromDepth), itemId]
     setTrail(nextTrail)
     setActiveDepth(fromDepth + 1)
@@ -378,9 +548,37 @@ export function DrillDownMenu({
       return
     }
     e.preventDefault()
+
+    if (safeDecode(targetHref) === safeDecode(pathname)) {
+      handleClose()
+      return
+    }
+
+    const scrolls = capturePanelScrolls()
+    saveMenuSnapshot({
+      route: getCurrentRouteKey(),
+      trail: trailRef.current,
+      activeDepth: safeActiveDepth,
+      scrolls,
+      ts: Date.now(),
+    })
+
+    // মেনুর হিস্ট্রি স্টেট ধরে রেখে সামনে নেভিগেট করবে, যাতে ব্যাক করলে মেনুর ঠিক এই অবস্থানে ফেরা যায়
+    navigatingOutRef.current = true
+    hasMenuHistoryRef.current = false
+    setRestoredOpen(false)
     onCloseRef.current()
-    popMenuHistoryAndRun(() => {
-      router.push(targetHref)
+    router.push(targetHref)
+  }
+
+  function handleExternalLinkClick() {
+    const scrolls = capturePanelScrolls()
+    saveMenuSnapshot({
+      route: getCurrentRouteKey(),
+      trail: trailRef.current,
+      activeDepth: safeActiveDepth,
+      scrolls,
+      ts: Date.now(),
     })
   }
 
@@ -495,94 +693,7 @@ export function DrillDownMenu({
           )}
         </div>
 
-        {/* সেটিংস ও থিম কন্ট্রোল */}
-        {safeActiveDepth === 0 && (
-          <div
-            data-no-swipe="true"
-            className="shrink-0 border-b border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3.5 py-2.5 space-y-2.5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--theme-text-title)]">
-                <Palette className="size-3.5 text-[var(--theme-brand)]" />
-                <span>{pick('থিম', 'Theme')}</span>
-              </span>
-              <div className="flex items-center gap-1.5">
-                <LangSwitcher />
-                <FontSizeSwitcher />
-              </div>
-            </div>
-
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
-              {THEMES.map((t) => {
-                const selected = activeTheme === t.id
-                const shortLabel =
-                  t.id === 'daylight-light'
-                    ? pick('দিবালোক', 'Daylight')
-                    : t.id === 'pure-frost'
-                      ? pick('শুভ্র', 'Frost')
-                      : t.id === 'ocean-glass'
-                        ? pick('নীল', 'Ocean')
-                        : t.id === 'sunset-peach'
-                          ? pick('গোধূলি', 'Sunset')
-                          : pick('রাত', 'Dark')
-
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => selectTheme(t.id)}
-                    aria-pressed={selected}
-                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                      selected
-                        ? 'border-[var(--theme-brand)] bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] shadow-2xs'
-                        : 'border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)]'
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="size-3 rounded-full border border-black/15 shrink-0"
-                      style={{ background: `linear-gradient(135deg, ${t.bg} 45%, ${t.dot} 100%)` }}
-                    />
-                    <span>{shortLabel}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* ইউজার প্রোফাইল ব্যানার */}
-        {userBanner && safeActiveDepth === 0 && (
-          <div className="shrink-0 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)]/60 px-3.5 py-2.5">
-            <Link
-              href={userBanner.href || '/admin'}
-              onClick={(e) => handleInternalLinkClick(e, userBanner.href || '/admin')}
-              className="flex items-center gap-2.5 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-2 hover:border-[var(--theme-brand)] transition shadow-2xs"
-            >
-              {userBanner.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={userBanner.avatarUrl}
-                  alt=""
-                  className="size-9 rounded-full object-cover object-top ring-2 ring-[var(--theme-brand)] shrink-0"
-                />
-              ) : (
-                <div className="size-9 rounded-full bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] font-bold text-sm flex items-center justify-center shrink-0">
-                  {userBanner.name.charAt(0)}
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-[var(--theme-text-title)] truncate">{userBanner.name}</p>
-                {userBanner.subtitle && (
-                  <p className="text-[10px] text-[var(--theme-brand)] font-semibold truncate">{userBanner.subtitle}</p>
-                )}
-              </div>
-              <ChevronRight className="size-4 opacity-50 shrink-0" />
-            </Link>
-          </div>
-        )}
-
-        {/* মেনু আইটেম তালিকা */}
+        {/* মেনু আইটেম তালিকা (থিম ও প্রোফাইল ব্যানার স্ক্রলের ভেতরে রাখা হয়েছে যাতে মেনু দেখার জায়গা বড় থাকে) */}
         <div className="relative flex-1 overflow-hidden touch-pan-y overscroll-contain">
           {panels.map((panel) => {
             const isActive = panel.depth === safeActiveDepth
@@ -615,6 +726,13 @@ export function DrillDownMenu({
             return (
               <div
                 key={`${panel.depth}-${panel.id}`}
+                ref={(el) => {
+                  panelScrollRefs.current[panel.depth] = el
+                  if (el) applyPendingScrollForDepth(panel.depth)
+                }}
+                onScroll={(e) => {
+                  savedPanelScrollsRef.current[panel.depth] = e.currentTarget.scrollTop
+                }}
                 style={inlineStyle}
                 aria-hidden={!isActive}
                 className={`absolute inset-0 overflow-y-auto px-2.5 py-2.5 scrollbar-none touch-pan-y overscroll-y-contain ${
@@ -623,6 +741,93 @@ export function DrillDownMenu({
                     : 'transition-transform duration-300 ease-out '
                 } ${transformClass}`}
               >
+                {panel.depth === 0 && (
+                  <div className="mb-2.5 space-y-2">
+                    {/* সেটিংস ও থিম কন্ট্রোল */}
+                    <div
+                      data-no-swipe="true"
+                      className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3 py-2.5 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--theme-text-title)]">
+                          <Palette className="size-3.5 text-[var(--theme-brand)]" />
+                          <span>{pick('থিম', 'Theme')}</span>
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <LangSwitcher />
+                          <FontSizeSwitcher />
+                        </div>
+                      </div>
+
+                      <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+                        {THEMES.map((t) => {
+                          const selected = activeTheme === t.id
+                          const shortLabel =
+                            t.id === 'daylight-light'
+                              ? pick('দিবালোক', 'Daylight')
+                              : t.id === 'pure-frost'
+                                ? pick('শুভ্র', 'Frost')
+                                : t.id === 'ocean-glass'
+                                  ? pick('নীল', 'Ocean')
+                                  : t.id === 'sunset-peach'
+                                    ? pick('গোধূলি', 'Sunset')
+                                    : pick('রাত', 'Dark')
+
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => selectTheme(t.id)}
+                              aria-pressed={selected}
+                              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                                selected
+                                  ? 'border-[var(--theme-brand)] bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] shadow-2xs'
+                                  : 'border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)]'
+                              }`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="size-3 rounded-full border border-black/15 shrink-0"
+                                style={{ background: `linear-gradient(135deg, ${t.bg} 45%, ${t.dot} 100%)` }}
+                              />
+                              <span>{shortLabel}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* ইউজার প্রোফাইল ব্যানার */}
+                    {userBanner && (
+                      <Link
+                        href={userBanner.href || '/admin'}
+                        onClick={(e) => handleInternalLinkClick(e, userBanner.href || '/admin')}
+                        className="flex items-center gap-2.5 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-2 hover:border-[var(--theme-brand)] transition shadow-2xs"
+                      >
+                        {userBanner.avatarUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={userBanner.avatarUrl}
+                            alt=""
+                            className="size-9 rounded-full object-cover object-top ring-2 ring-[var(--theme-brand)] shrink-0"
+                          />
+                        ) : (
+                          <div className="size-9 rounded-full bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] font-bold text-sm flex items-center justify-center shrink-0">
+                            {userBanner.name.charAt(0)}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-[var(--theme-text-title)] truncate">{userBanner.name}</p>
+                          {userBanner.subtitle && (
+                            <p className="text-[10px] text-[var(--theme-brand)] font-semibold truncate">{userBanner.subtitle}</p>
+                          )}
+                        </div>
+                        <ChevronRight className="size-4 opacity-50 shrink-0" />
+                      </Link>
+                    )}
+                  </div>
+                )}
+
                 <ul className="space-y-1">
                   {panel.items.map((item) => {
                     const Icon = item.icon
@@ -714,6 +919,7 @@ export function DrillDownMenu({
                           <button
                             type="button"
                             onClick={() => {
+                              clearMenuSnapshot()
                               onCloseRef.current()
                               popMenuHistoryAndRun(() => {
                                 item.onSelect?.()
@@ -734,7 +940,7 @@ export function DrillDownMenu({
                             href={item.href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            onClick={handleClose}
+                            onClick={handleExternalLinkClick}
                             className={rowClass}
                           >
                             {content}
