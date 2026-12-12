@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -18,6 +18,9 @@ import { THEMES, type ThemeId } from './theme-switcher'
 import { LangSwitcher } from './lang-switcher'
 import { FontSizeSwitcher } from './font-size-switcher'
 import { useLang } from '@/lib/i18n'
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 export interface MenuItem {
   id: string
@@ -120,6 +123,12 @@ function clearMenuSnapshot() {
   } catch {}
 }
 
+function isOnMenuHistoryState(): boolean {
+  if (typeof window === 'undefined') return false
+  const s = window.history.state as { mbstuMenuOpen?: boolean } | null
+  return Boolean(s?.mbstuMenuOpen)
+}
+
 function pushMenuHistoryState(depth: number) {
   if (typeof window === 'undefined') return
   try {
@@ -134,7 +143,6 @@ function pushMenuHistoryState(depth: number) {
   } catch {}
 }
 
-// মডিউল-লেভেল ট্র্যাকার যাতে Next.js history.state মুছে ফেললেও ব্যাক করার সময় মেনু ফিরে আসে
 let moduleMenuRoute = ''
 let pendingMenuRestore = false
 let pendingMenuRestoreAt = 0
@@ -211,9 +219,10 @@ export function DrillDownMenu({
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
-  // মেনু খোলার পর থেকে মোট কয়টি হিস্ট্রি এন্ট্রি পুশ করা হয়েছে তার হিসাব
-  const menuHistoryCountRef = useRef(0)
   const ignoreSelfPopRef = useRef(false)
+  const unwindingToDepthRef = useRef<number | null>(null)
+  const unwindHopsRef = useRef(0)
+  const unwindCallbackRef = useRef<(() => void) | null>(null)
   const navigatingOutRef = useRef(false)
 
   useEffect(() => {
@@ -308,62 +317,43 @@ export function DrillDownMenu({
     }
   }, [mounted, safeActiveDepth, panels.length, items, applyPendingScrollForDepth])
 
-  const popMenuStepsAndRun = useCallback((steps: number, afterPop?: () => void) => {
-    if (typeof window === 'undefined' || steps <= 0) {
-      menuHistoryCountRef.current = Math.max(0, menuHistoryCountRef.current - steps)
-      afterPop?.()
+  // শুধু mbstuMenuOpen থাকা অবস্থায় ১ স্টেপ করে নিরাপদে হিস্ট্রি পরিষ্কার করা (যাতে কখনো Google-এ বের না হয়)
+  const startSafeMenuUnwind = useCallback((targetDepth: number, afterDone?: () => void) => {
+    if (typeof window === 'undefined') {
+      afterDone?.()
       return
     }
 
-    const maxSafeBack = Math.max(0, window.history.length - 1)
-    const safeSteps = Math.min(steps, maxSafeBack)
-    menuHistoryCountRef.current = Math.max(0, menuHistoryCountRef.current - steps)
+    const state = window.history.state as {
+      mbstuMenuOpen?: boolean
+      mbstuMenuDepth?: number
+    } | null
 
-    if (safeSteps <= 0) {
-      afterPop?.()
+    const currentStateDepth =
+      typeof state?.mbstuMenuDepth === 'number' ? state.mbstuMenuDepth : -1
+
+    if (!state?.mbstuMenuOpen || currentStateDepth <= targetDepth || window.history.length <= 1) {
+      unwindingToDepthRef.current = null
+      unwindHopsRef.current = 0
+      unwindCallbackRef.current = null
+      afterDone?.()
       return
     }
 
+    unwindingToDepthRef.current = targetDepth
+    unwindHopsRef.current = 1
+    unwindCallbackRef.current = afterDone || null
     const w = window as MenuWindowFlag
     w.__mbstuIgnoreMenuPop = true
     ignoreSelfPopRef.current = true
-
-    if (!afterPop) {
-      try {
-        if (safeSteps === 1) {
-          window.history.back()
-        } else {
-          window.history.go(-safeSteps)
-        }
-      } catch {
-        w.__mbstuIgnoreMenuPop = false
-        ignoreSelfPopRef.current = false
-      }
-      return
-    }
-
-    let executed = false
-    const finish = () => {
-      if (executed) return
-      executed = true
-      window.removeEventListener('popstate', onPopDone)
-      afterPop()
-    }
-    const onPopDone = () => {
-      finish()
-    }
-    window.addEventListener('popstate', onPopDone)
     try {
-      if (safeSteps === 1) {
-        window.history.back()
-      } else {
-        window.history.go(-safeSteps)
-      }
-      setTimeout(finish, 90)
+      window.history.back()
     } catch {
       w.__mbstuIgnoreMenuPop = false
       ignoreSelfPopRef.current = false
-      finish()
+      unwindingToDepthRef.current = null
+      unwindCallbackRef.current = null
+      afterDone?.()
     }
   }, [])
 
@@ -374,27 +364,21 @@ export function DrillDownMenu({
       if (saved > 0) {
         pendingRestoreScrollsRef.current[targetDepth] = saved
       }
-      const stepsToPop = Math.max(0, menuHistoryCountRef.current - (targetDepth + 1))
       setActiveDepth(targetDepth)
       setTrail((prev) => prev.slice(0, targetDepth))
-      if (stepsToPop > 0) {
-        popMenuStepsAndRun(stepsToPop)
-      }
+      startSafeMenuUnwind(targetDepth)
     },
-    [popMenuStepsAndRun]
+    [startSafeMenuUnwind]
   )
 
   const handleClose = useCallback(() => {
     clearMenuSnapshot()
     pendingRestoreScrollsRef.current = {}
     savedPanelScrollsRef.current = {}
-    const steps = menuHistoryCountRef.current
     setRestoredOpen(false)
     onCloseRef.current()
-    if (steps > 0) {
-      popMenuStepsAndRun(steps)
-    }
-  }, [popMenuStepsAndRun])
+    startSafeMenuUnwind(-1)
+  }, [startSafeMenuUnwind])
 
   const tryRestoreMenuFromBack = useCallback(() => {
     if (typeof window === 'undefined') return
@@ -416,32 +400,60 @@ export function DrillDownMenu({
     savedPanelScrollsRef.current = { ...(snap.scrolls || {}) }
     setTrail(Array.isArray(snap.trail) ? snap.trail : [])
     setActiveDepth(depth)
-    menuHistoryCountRef.current = Math.min(
-      depth + 1,
-      Math.max(0, window.history.length - 1)
-    )
     setMounted(true)
     setVisible(true)
     setRestoredOpen(true)
   }, [])
 
-  // পেজ মাউন্ট হওয়ার সময় ব্যাক করে ফিরলে মেনু আগের অবস্থায় ফিরিয়ে আনা
-  useEffect(() => {
+  // পেজ পেইন্ট হওয়ার আগেই মেনু রিস্টোর করা (যাতে হোমপেজ ফ্ল্যাশ না করে)
+  useIsomorphicLayoutEffect(() => {
     tryRestoreMenuFromBack()
   }, [tryRestoreMenuFromBack])
 
-  // অ্যান্ড্রয়েড ফিজিক্যাল ব্যাক বাটন হ্যান্ডলার (এখানে আর কোনো pushState করা হবে না)
   useEffect(() => {
     const handlePopState = () => {
       if (typeof window === 'undefined') return
+
       if (ignoreSelfPopRef.current) {
         ignoreSelfPopRef.current = false
+        const targetDepth = unwindingToDepthRef.current
+        if (targetDepth !== null) {
+          const state = window.history.state as {
+            mbstuMenuOpen?: boolean
+            mbstuMenuDepth?: number
+          } | null
+          const curDepth =
+            typeof state?.mbstuMenuDepth === 'number' ? state.mbstuMenuDepth : -1
+
+          if (
+            state?.mbstuMenuOpen &&
+            curDepth > targetDepth &&
+            unwindHopsRef.current < 4 &&
+            window.history.length > 1
+          ) {
+            unwindHopsRef.current += 1
+            const w = window as MenuWindowFlag
+            w.__mbstuIgnoreMenuPop = true
+            ignoreSelfPopRef.current = true
+            try {
+              window.history.back()
+              return
+            } catch {
+              w.__mbstuIgnoreMenuPop = false
+              ignoreSelfPopRef.current = false
+            }
+          }
+
+          const cb = unwindCallbackRef.current
+          unwindingToDepthRef.current = null
+          unwindHopsRef.current = 0
+          unwindCallbackRef.current = null
+          cb?.()
+        }
         return
       }
 
       if (openRef.current) {
-        menuHistoryCountRef.current = Math.max(0, menuHistoryCountRef.current - 1)
-
         if (activeDepthRef.current > 0) {
           const targetDepth = Math.max(0, activeDepthRef.current - 1)
           const saved = savedPanelScrollsRef.current[targetDepth] ?? 0
@@ -458,9 +470,7 @@ export function DrillDownMenu({
           onCloseRef.current()
         }
       } else {
-        setTimeout(() => {
-          tryRestoreMenuFromBack()
-        }, 0)
+        tryRestoreMenuFromBack()
       }
     }
 
@@ -474,12 +484,8 @@ export function DrillDownMenu({
     if (effectiveOpen) {
       navigatingOutRef.current = false
       setMounted(true)
-      if (menuHistoryCountRef.current === 0) {
-        const curState = window.history.state as { mbstuMenuOpen?: boolean } | null
-        if (!curState?.mbstuMenuOpen) {
-          pushMenuHistoryState(0)
-          menuHistoryCountRef.current = 1
-        }
+      if (!isOnMenuHistoryState()) {
+        pushMenuHistoryState(activeDepthRef.current)
       }
 
       requestAnimationFrame(() => {
@@ -490,8 +496,8 @@ export function DrillDownMenu({
     } else {
       setVisible(false)
       setDragX(0)
-      if (menuHistoryCountRef.current > 0 && !navigatingOutRef.current) {
-        popMenuStepsAndRun(menuHistoryCountRef.current)
+      if (isOnMenuHistoryState() && !navigatingOutRef.current) {
+        startSafeMenuUnwind(-1)
       }
       closeTimerRef.current = setTimeout(() => {
         setMounted(false)
@@ -507,13 +513,12 @@ export function DrillDownMenu({
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
     }
-  }, [effectiveOpen, popMenuStepsAndRun])
+  }, [effectiveOpen, startSafeMenuUnwind])
 
   useEffect(() => {
     if (prevPathRef.current !== pathname) {
       prevPathRef.current = pathname
       if (!navigatingOutRef.current && openRef.current) {
-        menuHistoryCountRef.current = 0
         setRestoredOpen(false)
         onCloseRef.current()
       }
@@ -551,9 +556,7 @@ export function DrillDownMenu({
   function drillDown(itemId: string, fromDepth: number) {
     capturePanelScrolls()
     const nextDepth = fromDepth + 1
-    // সরাসরি ইউজার ক্লিকের ভেতর থেকেই সাব-মেনুর হিস্ট্রি যোগ করা হচ্ছে (Chrome যেন স্কিপ না করে)
     pushMenuHistoryState(nextDepth)
-    menuHistoryCountRef.current += 1
     const nextTrail = [...trail.slice(0, fromDepth), itemId]
     setTrail(nextTrail)
     setActiveDepth(nextDepth)
@@ -661,7 +664,6 @@ export function DrillDownMenu({
     })
 
     navigatingOutRef.current = true
-    menuHistoryCountRef.current = 0
     setRestoredOpen(false)
     onCloseRef.current()
     router.push(targetHref)
@@ -1017,9 +1019,9 @@ export function DrillDownMenu({
                             type="button"
                             onClick={() => {
                               clearMenuSnapshot()
-                              const steps = menuHistoryCountRef.current
+                              setRestoredOpen(false)
                               onCloseRef.current()
-                              popMenuStepsAndRun(steps, () => {
+                              startSafeMenuUnwind(-1, () => {
                                 item.onSelect?.()
                               })
                             }}
