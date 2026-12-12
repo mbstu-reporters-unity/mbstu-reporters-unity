@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -18,6 +18,9 @@ import { THEMES, type ThemeId } from './theme-switcher'
 import { LangSwitcher } from './lang-switcher'
 import { FontSizeSwitcher } from './font-size-switcher'
 import { useLang } from '@/lib/i18n'
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 export interface MenuItem {
   id: string
@@ -51,10 +54,16 @@ interface DrillDownMenuProps {
 const SWIPE_THRESHOLD_PX = 60
 const TRANSITION_MS = 280
 const THEME_KEY = 'mbstu_theme'
-const MENU_MEMORY_KEY = 'mbstu_menu_memory_v1'
+const MENU_MEMORY_KEY = 'mbstu_menu_hash_memory_v1'
 const MENU_MEMORY_MAX_AGE_MS = 15 * 60 * 1000
+const MENU_HASH_PREFIX = '#mbstu-menu'
+
+type MenuWindowFlag = Window & {
+  __mbstuIgnoreMenuPop?: boolean
+}
 
 type SavedMenuMemory = {
+  fromRoute: string
   trail: string[]
   activeDepth: number
   scrolls: Record<number, number>
@@ -67,6 +76,40 @@ function safeDecode(value: string): string {
   } catch {
     return value
   }
+}
+
+function getCurrentRouteKey(): string {
+  if (typeof window === 'undefined') return '/'
+  return `${safeDecode(window.location.pathname || '/')}${window.location.search || ''}`
+}
+
+function getMenuDepthFromHash(): number | null {
+  if (typeof window === 'undefined') return null
+  const h = window.location.hash || ''
+  if (h === MENU_HASH_PREFIX || h === `${MENU_HASH_PREFIX}-0`) return 0
+  const m = h.match(/^#mbstu-menu-(\d+)$/)
+  if (m) return Number(m[1])
+  return null
+}
+
+function buildMenuHashUrl(depth: number): string {
+  const base = `${window.location.pathname}${window.location.search}`
+  return depth <= 0 ? `${base}${MENU_HASH_PREFIX}` : `${base}${MENU_HASH_PREFIX}-${depth}`
+}
+
+function pushMenuHash(depth: number) {
+  if (typeof window === 'undefined') return
+  try {
+    const prev =
+      window.history.state && typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : {}
+    window.history.pushState(
+      { ...prev, mbstuMenuOpen: true, mbstuMenuDepth: depth },
+      '',
+      buildMenuHashUrl(depth)
+    )
+  } catch {}
 }
 
 function saveMenuMemory(memory: SavedMenuMemory) {
@@ -112,6 +155,9 @@ export function DrillDownMenu({
   const { pick } = useLang()
   const prevPathRef = useRef(pathname)
 
+  const [restoredOpen, setRestoredOpen] = useState(false)
+  const effectiveOpen = open || restoredOpen
+
   const [mounted, setMounted] = useState(false)
   const [visible, setVisible] = useState(false)
   const [activeTheme, setActiveTheme] = useState<ThemeId>('daylight-light')
@@ -126,6 +172,9 @@ export function DrillDownMenu({
   const savedPanelScrollsRef = useRef<Record<number, number>>({})
   const pendingRestoreScrollsRef = useRef<Record<number, number>>({})
 
+  const openRef = useRef(effectiveOpen)
+  openRef.current = effectiveOpen
+
   const activeDepthRef = useRef(activeDepth)
   activeDepthRef.current = activeDepth
 
@@ -135,23 +184,19 @@ export function DrillDownMenu({
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
-  const preserveMemoryOnCloseRef = useRef(false)
-
-  const touchRef = useRef<{
-    startX: number
-    startY: number
-    startTime: number
-    lastDx: number
-    lock: 'none' | 'horizontal' | 'vertical'
-  } | null>(null)
+  const navigatingOutRef = useRef(false)
+  const ignoreSelfPopRef = useRef(false)
+  const unwindTargetDepthRef = useRef<number | null>(null)
+  const unwindHopsRef = useRef(0)
+  const unwindCallbackRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    if (!open) return
+    if (!effectiveOpen) return
     const cur = document.documentElement.getAttribute('data-theme') as ThemeId | null
     if (cur && THEMES.some((t) => t.id === cur)) {
       setActiveTheme(cur)
     }
-  }, [open])
+  }, [effectiveOpen])
 
   const selectTheme = (id: ThemeId) => {
     setActiveTheme(id)
@@ -232,37 +277,172 @@ export function DrillDownMenu({
     }
   }, [mounted, safeActiveDepth, panels.length, items, applyPendingScrollForDepth])
 
-  const goToDepth = useCallback((targetDepth: number) => {
-    if (targetDepth < 0 || targetDepth >= activeDepthRef.current) return
-    const saved = savedPanelScrollsRef.current[targetDepth] ?? 0
-    if (saved > 0) {
-      pendingRestoreScrollsRef.current[targetDepth] = saved
+  // শুধু #mbstu-menu হ্যাশ থাকা অবস্থায় ১ ধাপ করে পেছনে যাওয়া (কখনোই সাইটের বাইরে যাবে না)
+  const unwindMenuHashes = useCallback((targetDepth: number, afterDone?: () => void) => {
+    if (typeof window === 'undefined') {
+      afterDone?.()
+      return
     }
-    setActiveDepth(targetDepth)
-    setTrail((prev) => prev.slice(0, targetDepth))
+
+    const curDepth = getMenuDepthFromHash()
+    if (curDepth === null || curDepth <= targetDepth) {
+      unwindTargetDepthRef.current = null
+      unwindHopsRef.current = 0
+      unwindCallbackRef.current = null
+      afterDone?.()
+      return
+    }
+
+    if (window.history.length <= 1) {
+      try {
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${window.location.pathname}${window.location.search}`
+        )
+      } catch {}
+      unwindTargetDepthRef.current = null
+      unwindHopsRef.current = 0
+      unwindCallbackRef.current = null
+      afterDone?.()
+      return
+    }
+
+    unwindTargetDepthRef.current = targetDepth
+    unwindHopsRef.current = 1
+    unwindCallbackRef.current = afterDone || null
+    const w = window as MenuWindowFlag
+    w.__mbstuIgnoreMenuPop = true
+    ignoreSelfPopRef.current = true
+    try {
+      window.history.back()
+    } catch {
+      w.__mbstuIgnoreMenuPop = false
+      ignoreSelfPopRef.current = false
+      unwindTargetDepthRef.current = null
+      unwindCallbackRef.current = null
+      afterDone?.()
+    }
   }, [])
 
+  const goToDepth = useCallback(
+    (targetDepth: number) => {
+      if (targetDepth < 0 || targetDepth >= activeDepthRef.current) return
+      const saved = savedPanelScrollsRef.current[targetDepth] ?? 0
+      if (saved > 0) {
+        pendingRestoreScrollsRef.current[targetDepth] = saved
+      }
+      setActiveDepth(targetDepth)
+      setTrail((prev) => prev.slice(0, targetDepth))
+      unwindMenuHashes(targetDepth)
+    },
+    [unwindMenuHashes]
+  )
+
   const handleClose = useCallback(() => {
-    preserveMemoryOnCloseRef.current = false
     clearMenuMemory()
     pendingRestoreScrollsRef.current = {}
     savedPanelScrollsRef.current = {}
+    setRestoredOpen(false)
     onCloseRef.current()
+    unwindMenuHashes(-1)
+  }, [unwindMenuHashes])
+
+  const syncMenuFromCurrentHash = useCallback(() => {
+    const hashDepth = getMenuDepthFromHash()
+    if (hashDepth === null) return
+
+    const mem = readMenuMemory()
+    if (mem && mem.fromRoute === getCurrentRouteKey()) {
+      pendingRestoreScrollsRef.current = { ...(mem.scrolls || {}) }
+      savedPanelScrollsRef.current = { ...(mem.scrolls || {}) }
+      setTrail(Array.isArray(mem.trail) ? mem.trail.slice(0, hashDepth) : [])
+    } else if (hashDepth === 0) {
+      setTrail([])
+    }
+    setActiveDepth(hashDepth)
+    setMounted(true)
+    setVisible(true)
+    setRestoredOpen(true)
   }, [])
+
+  // পেজ পেইন্টের আগেই হ্যাশ দেখে মেনু খুলে ফেলা (যাতে হোমপেজ ফ্ল্যাশ না হয়)
+  useIsomorphicLayoutEffect(() => {
+    syncMenuFromCurrentHash()
+  }, [syncMenuFromCurrentHash])
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (typeof window === 'undefined') return
+
+      if (ignoreSelfPopRef.current) {
+        ignoreSelfPopRef.current = false
+        const targetDepth = unwindTargetDepthRef.current
+        if (targetDepth !== null) {
+          const curDepth = getMenuDepthFromHash()
+          if (
+            curDepth !== null &&
+            curDepth > targetDepth &&
+            unwindHopsRef.current < 5 &&
+            window.history.length > 1
+          ) {
+            unwindHopsRef.current += 1
+            const w = window as MenuWindowFlag
+            w.__mbstuIgnoreMenuPop = true
+            ignoreSelfPopRef.current = true
+            try {
+              window.history.back()
+              return
+            } catch {
+              w.__mbstuIgnoreMenuPop = false
+              ignoreSelfPopRef.current = false
+            }
+          }
+
+          const cb = unwindCallbackRef.current
+          unwindTargetDepthRef.current = null
+          unwindHopsRef.current = 0
+          unwindCallbackRef.current = null
+          cb?.()
+        }
+        return
+      }
+
+      const hashDepth = getMenuDepthFromHash()
+      if (hashDepth !== null) {
+        if (openRef.current) {
+          const saved = savedPanelScrollsRef.current[hashDepth] ?? 0
+          if (saved > 0) {
+            pendingRestoreScrollsRef.current[hashDepth] = saved
+          }
+          setActiveDepth(hashDepth)
+          setTrail((prev) => prev.slice(0, hashDepth))
+        } else {
+          syncMenuFromCurrentHash()
+        }
+      } else if (openRef.current) {
+        clearMenuMemory()
+        pendingRestoreScrollsRef.current = {}
+        savedPanelScrollsRef.current = {}
+        setRestoredOpen(false)
+        onCloseRef.current()
+      }
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [syncMenuFromCurrentHash])
 
   useEffect(() => {
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
 
-    if (open) {
-      preserveMemoryOnCloseRef.current = false
-      const mem = readMenuMemory()
-      if (mem) {
-        pendingRestoreScrollsRef.current = { ...(mem.scrolls || {}) }
-        savedPanelScrollsRef.current = { ...(mem.scrolls || {}) }
-        setTrail(Array.isArray(mem.trail) ? mem.trail : [])
-        setActiveDepth(typeof mem.activeDepth === 'number' ? mem.activeDepth : 0)
-      }
+    if (effectiveOpen) {
+      navigatingOutRef.current = false
       setMounted(true)
+      if (getMenuDepthFromHash() === null) {
+        pushMenuHash(activeDepthRef.current)
+      }
+
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           setVisible(true)
@@ -271,31 +451,39 @@ export function DrillDownMenu({
     } else {
       setVisible(false)
       setDragX(0)
+      if (
+        getMenuDepthFromHash() !== null &&
+        !navigatingOutRef.current &&
+        unwindTargetDepthRef.current === null
+      ) {
+        unwindMenuHashes(-1)
+      }
       closeTimerRef.current = setTimeout(() => {
         setMounted(false)
-        if (!preserveMemoryOnCloseRef.current) {
+        if (!navigatingOutRef.current) {
           setTrail([])
           setActiveDepth(0)
           savedPanelScrollsRef.current = {}
           pendingRestoreScrollsRef.current = {}
         }
-        preserveMemoryOnCloseRef.current = false
       }, TRANSITION_MS)
     }
 
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
     }
-  }, [open])
+  }, [effectiveOpen, unwindMenuHashes])
 
   useEffect(() => {
     if (prevPathRef.current !== pathname) {
       prevPathRef.current = pathname
-      if (open) {
+      if (!navigatingOutRef.current && openRef.current && getMenuDepthFromHash() === null) {
+        setRestoredOpen(false)
         onCloseRef.current()
       }
+      navigatingOutRef.current = false
     }
-  }, [pathname, open])
+  }, [pathname])
 
   useEffect(() => {
     if (!mounted) return
@@ -326,10 +514,20 @@ export function DrillDownMenu({
 
   function drillDown(itemId: string, fromDepth: number) {
     capturePanelScrolls()
+    const nextDepth = fromDepth + 1
+    pushMenuHash(nextDepth)
     const nextTrail = [...trail.slice(0, fromDepth), itemId]
     setTrail(nextTrail)
-    setActiveDepth(fromDepth + 1)
+    setActiveDepth(nextDepth)
   }
+
+  const touchRef = useRef<{
+    startX: number
+    startY: number
+    startTime: number
+    lastDx: number
+    lock: 'none' | 'horizontal' | 'vertical'
+  } | null>(null)
 
   function handleTouchStart(e: React.TouchEvent) {
     if (e.touches.length !== 1) return
@@ -414,16 +612,17 @@ export function DrillDownMenu({
       return
     }
 
-    // পরবর্তীতে 'আরও' চাপলে যেন ঠিক এই সাব-মেনু ও স্ক্রল পজিশনেই ফিরে আসা যায়
     const scrolls = capturePanelScrolls()
     saveMenuMemory({
+      fromRoute: getCurrentRouteKey(),
       trail: trailRef.current,
       activeDepth: safeActiveDepth,
       scrolls,
       ts: Date.now(),
     })
 
-    preserveMemoryOnCloseRef.current = true
+    navigatingOutRef.current = true
+    setRestoredOpen(false)
     onCloseRef.current()
     router.push(targetHref)
   }
@@ -431,6 +630,7 @@ export function DrillDownMenu({
   function handleExternalLinkClick() {
     const scrolls = capturePanelScrolls()
     saveMenuMemory({
+      fromRoute: getCurrentRouteKey(),
       trail: trailRef.current,
       activeDepth: safeActiveDepth,
       scrolls,
@@ -775,8 +975,12 @@ export function DrillDownMenu({
                           <button
                             type="button"
                             onClick={() => {
-                              handleClose()
-                              item.onSelect?.()
+                              clearMenuMemory()
+                              setRestoredOpen(false)
+                              onCloseRef.current()
+                              unwindMenuHashes(-1, () => {
+                                item.onSelect?.()
+                              })
                             }}
                             className={rowClass}
                           >
