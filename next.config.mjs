@@ -2,6 +2,7 @@
 const nextConfig = {
   experimental: {
     agentUpgrade: 'security',
+    scrollRestoration: true,
   },
   typescript: {
     ignoreBuildErrors: true,
