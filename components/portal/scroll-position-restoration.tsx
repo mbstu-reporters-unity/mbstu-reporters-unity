@@ -17,6 +17,20 @@ type MenuWindowFlag = Window & {
   __mbstuModalStack?: string[]
 }
 
+function getScrollY(): number {
+  if (typeof window === 'undefined') return 0
+  return Math.max(
+    window.scrollY || 0,
+    document.documentElement?.scrollTop || 0,
+    document.body?.scrollTop || 0
+  )
+}
+
+function isLoadingScreenActive(): boolean {
+  if (typeof document === 'undefined') return false
+  return Boolean(document.querySelector('div[aria-busy="true"]'))
+}
+
 function getSavedMap(): Record<string, number> {
   if (typeof window === 'undefined') return {}
   try {
@@ -101,7 +115,6 @@ function ScrollPositionRestorationInner() {
   const prevPathnameRef = useRef(pathname)
   const hasMountedOnceRef = useRef(false)
 
-  // লিংকে ক্লিক করার সময় Next.js স্ক্রল=0 করে দিলে যেন আগের সেভ করা পজিশন মুছে না যায়
   const lastUserScrollGestureRef = useRef(0)
   const navigatingAtRef = useRef(0)
   const lastKnownYRef = useRef(0)
@@ -113,7 +126,6 @@ function ScrollPositionRestorationInner() {
       window.history.scrollRestoration = 'manual'
     }
 
-    // হার্ড-রিলোড বা পূর্ণ পেজ নেভিগেশন থেকে ব্যাক করলেও যেন স্ক্রল রিস্টোর হয়
     try {
       const navEntry = performance.getEntriesByType?.('navigation')?.[0] as
         | PerformanceNavigationTiming
@@ -141,14 +153,14 @@ function ScrollPositionRestorationInner() {
       }
     }
 
-    // যেকোনো লিংক বা কার্ডে চাপ দেওয়ার সাথে সাথে (নেভিগেশন শুরুর আগেই) বর্তমান স্ক্রল সেভ করে রাখা
     const onCapturePress = (e: Event) => {
       const target = e.target as HTMLElement | null
       if (!target) return
       if (target.closest('a[href], [role="link"], button, article')) {
-        if (!isRestoringRef.current && currentKeyRef.current && window.scrollY > 0) {
-          lastKnownYRef.current = window.scrollY
-          setSavedPosition(currentKeyRef.current, window.scrollY)
+        const y = getScrollY()
+        if (!isRestoringRef.current && !isLoadingScreenActive() && currentKeyRef.current && y > 0) {
+          lastKnownYRef.current = y
+          setSavedPosition(currentKeyRef.current, y)
         }
         if (target.closest('a[href], [role="link"]')) {
           navigatingAtRef.current = Date.now()
@@ -157,16 +169,20 @@ function ScrollPositionRestorationInner() {
     }
 
     const onScroll = () => {
-      if (isPopStateRef.current || isRestoringRef.current || !currentKeyRef.current) {
+      if (
+        isPopStateRef.current ||
+        isRestoringRef.current ||
+        isLoadingScreenActive() ||
+        !currentKeyRef.current
+      ) {
         return
       }
 
-      const y = window.scrollY
+      const y = getScrollY()
       const now = Date.now()
 
-      // নেভিগেশনের ঠিক পরেই Next.js যদি scrollY=0 করে দেয়, সেটি সেভ/ডিলিট হতে দেবে না
       if (y <= 5 && lastKnownYRef.current > 80) {
-        const recentNavClick = now - navigatingAtRef.current < 1500
+        const recentNavClick = now - navigatingAtRef.current < 3000
         const recentUserScroll = now - lastUserScrollGestureRef.current < 500
         if (recentNavClick || !recentUserScroll) {
           return
@@ -190,12 +206,23 @@ function ScrollPositionRestorationInner() {
       if (nextKey === currentKeyRef.current) {
         return
       }
+      const currentY = getScrollY()
+      if (!isRestoringRef.current && !isLoadingScreenActive() && currentKeyRef.current && currentY > 0) {
+        setSavedPosition(currentKeyRef.current, currentY)
+      }
       isPopStateRef.current = true
     }
 
-    const onPageHide = () => {
-      if (!isRestoringRef.current && currentKeyRef.current && window.scrollY > 0) {
-        setSavedPosition(currentKeyRef.current, window.scrollY)
+    const saveCurrentOnLeave = () => {
+      const y = getScrollY()
+      if (!isRestoringRef.current && !isLoadingScreenActive() && currentKeyRef.current && y > 0) {
+        setSavedPosition(currentKeyRef.current, y)
+      }
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        saveCurrentOnLeave()
       }
     }
 
@@ -206,7 +233,8 @@ function ScrollPositionRestorationInner() {
     document.addEventListener('click', onCapturePress, true)
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('popstate', onPopState)
-    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pagehide', saveCurrentOnLeave)
+    document.addEventListener('visibilitychange', onVisibilityChange)
 
     return () => {
       window.removeEventListener('wheel', markUserGesture)
@@ -216,7 +244,8 @@ function ScrollPositionRestorationInner() {
       document.removeEventListener('click', onCapturePress, true)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('popstate', onPopState)
-      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pagehide', saveCurrentOnLeave)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [])
 
@@ -230,12 +259,13 @@ function ScrollPositionRestorationInner() {
     currentKeyRef.current = routeKey
     prevPathnameRef.current = pathname
     navigatingAtRef.current = 0
-    lastKnownYRef.current = typeof window !== 'undefined' ? window.scrollY : 0
+    lastKnownYRef.current = typeof window !== 'undefined' ? getScrollY() : 0
 
     if (isPopStateRef.current) {
       syncInternalHistoryOnPop(routeKey)
       const map = getSavedMap()
       const targetY = map[routeKey] ?? 0
+      hasMountedOnceRef.current = true
 
       if (targetY <= 0) {
         isPopStateRef.current = false
@@ -244,30 +274,55 @@ function ScrollPositionRestorationInner() {
       }
 
       isRestoringRef.current = true
+      const restoreStartTime = Date.now()
       let cancelled = false
       let settleTimer: ReturnType<typeof setTimeout> | null = null
       let hardStopTimer: ReturnType<typeof setTimeout> | null = null
       let pollInterval: ReturnType<typeof setInterval> | null = null
       let resizeObserver: ResizeObserver | null = null
       let mutationObserver: MutationObserver | null = null
+      let touchStartY: number | null = null
 
       const finishRestore = () => {
         if (cancelled) return
         cancelled = true
         isPopStateRef.current = false
         isRestoringRef.current = false
-        lastKnownYRef.current = typeof window !== 'undefined' ? window.scrollY : 0
+        lastKnownYRef.current = typeof window !== 'undefined' ? getScrollY() : 0
         if (settleTimer) clearTimeout(settleTimer)
         if (hardStopTimer) clearTimeout(hardStopTimer)
         if (pollInterval) clearInterval(pollInterval)
         if (resizeObserver) resizeObserver.disconnect()
         if (mutationObserver) mutationObserver.disconnect()
-        window.removeEventListener('wheel', finishRestore)
-        window.removeEventListener('touchmove', finishRestore)
+        window.removeEventListener('wheel', onWheelCancel)
+        window.removeEventListener('touchstart', onTouchStart)
+        window.removeEventListener('touchmove', onTouchMoveCancel)
         window.removeEventListener('keydown', onUserKeyCancel)
       }
 
+      const onWheelCancel = () => {
+        if (Date.now() - restoreStartTime < 400 || isLoadingScreenActive()) return
+        finishRestore()
+      }
+
+      const onTouchStart = (e: TouchEvent) => {
+        if (e.touches.length === 1) {
+          touchStartY = e.touches[0].clientY
+        }
+      }
+
+      const onTouchMoveCancel = (e: TouchEvent) => {
+        if (Date.now() - restoreStartTime < 500 || isLoadingScreenActive()) return
+        if (touchStartY !== null && e.touches.length === 1) {
+          const dy = Math.abs(e.touches[0].clientY - touchStartY)
+          if (dy > 24) {
+            finishRestore()
+          }
+        }
+      }
+
       const onUserKeyCancel = (e: KeyboardEvent) => {
+        if (Date.now() - restoreStartTime < 400 || isLoadingScreenActive()) return
         if (
           e.key === 'ArrowUp' ||
           e.key === 'ArrowDown' ||
@@ -284,6 +339,7 @@ function ScrollPositionRestorationInner() {
       const applyScroll = () => {
         if (cancelled) return
 
+        const loadingActive = isLoadingScreenActive()
         const docHeight = Math.max(
           document.documentElement.scrollHeight,
           document.body.scrollHeight
@@ -291,25 +347,29 @@ function ScrollPositionRestorationInner() {
         const maxScroll = Math.max(0, docHeight - window.innerHeight)
         const desiredY = Math.min(targetY, maxScroll)
 
-        if (Math.abs(window.scrollY - desiredY) > 6) {
+        if (!loadingActive && Math.abs(getScrollY() - desiredY) > 6) {
           window.scrollTo({
             top: desiredY,
             behavior: 'instant' as ScrollBehavior,
           })
+          if (Math.abs(getScrollY() - desiredY) > 6) {
+            window.scrollTo(0, desiredY)
+          }
         }
 
-        // কাঙ্ক্ষিত উচ্চতায় পৌঁছানোর পর লেআউট স্থির থাকলে ৪৫০ms পর রিস্টোর শেষ হবে
-        if (maxScroll >= targetY && Math.abs(window.scrollY - targetY) <= 8) {
-          if (settleTimer) clearTimeout(settleTimer)
-          settleTimer = setTimeout(finishRestore, 450)
+        if (!loadingActive && maxScroll >= targetY && Math.abs(getScrollY() - targetY) <= 8) {
+          if (!settleTimer) {
+            settleTimer = setTimeout(finishRestore, 500)
+          }
         } else if (settleTimer) {
           clearTimeout(settleTimer)
           settleTimer = null
         }
       }
 
-      window.addEventListener('wheel', finishRestore, { passive: true, once: true })
-      window.addEventListener('touchmove', finishRestore, { passive: true, once: true })
+      window.addEventListener('wheel', onWheelCancel, { passive: true })
+      window.addEventListener('touchstart', onTouchStart, { passive: true })
+      window.addEventListener('touchmove', onTouchMoveCancel, { passive: true })
       window.addEventListener('keydown', onUserKeyCancel)
 
       if (typeof ResizeObserver !== 'undefined') {
@@ -326,11 +386,10 @@ function ScrollPositionRestorationInner() {
         mutationObserver.observe(document.body, { childList: true, subtree: true })
       }
 
-      // তাৎক্ষণিক ও রেন্ডার-পরবর্তী চেক (loading.tsx -> page.tsx ও async ফিডের জন্য)
       applyScroll()
       requestAnimationFrame(applyScroll)
       pollInterval = setInterval(applyScroll, 80)
-      hardStopTimer = setTimeout(finishRestore, 4000)
+      hardStopTimer = setTimeout(finishRestore, 6500)
 
       restoreCleanupRef.current = finishRestore
       return () => {
@@ -341,14 +400,12 @@ function ScrollPositionRestorationInner() {
       isRestoringRef.current = false
       pushInternalHistory(routeKey)
 
-      // নতুন পেজে যাওয়ার সময় (পাথ বদলালে ও হ্যাশ না থাকলে) পরিষ্কারভাবে শুরুতে নেবে
       if (hasMountedOnceRef.current && prevPath !== pathname && !window.location.hash) {
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
         lastKnownYRef.current = 0
       }
+      hasMountedOnceRef.current = true
     }
-
-    hasMountedOnceRef.current = true
   }, [routeKey, pathname])
 
   return null
