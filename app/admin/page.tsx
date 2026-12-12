@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
   SB_URL, SB_KEY,
-  login, signUp, sendSignupOtp, verifyOtpAndSignUp, getMe, getAllPosts, getAllProfilesAdmin, setPostHidden, setPostAuthorAvatarVisible,
+  login, sendSignupOtp, verifyOtpAndSignUp, getMe, getAllPosts, getAllProfilesAdmin, setPostHidden, setPostAuthorAvatarVisible,
   getCategoryNames, getCategories, updatePost, deletePost, uploadImage, uploadVideo,
   getPendingComments, approveComment, deleteComment,
   getReporters, updateMyProfile, createPostReturningId, removeAllImages,
@@ -73,6 +73,12 @@ import {
 const TOKEN_KEY = "mbstu_admin_token"
 const MAX_VIDEO_MB = 50
 const CATS = ["ক্যাম্পাস সংবাদ", "ক্লাব", "একাডেমিক", "গবেষণা", "খেলাধুলা", "সংস্কৃতি", "পরিবেশ"]
+const ADMIN_SIDEBAR_MODAL_ID = "admin-sidebar-drawer"
+
+type AdminHistoryWindow = Window & {
+  __mbstuModalStack?: string[]
+  __mbstuIgnoreModalPop?: boolean
+}
 
 const DOMAIN_TYPOS: Record<string, string> = {
   "gail.com": "gmail.com",
@@ -82,7 +88,6 @@ const DOMAIN_TYPOS: Record<string, string> = {
   "gamil.com": "gmail.com",
   "gmaill.com": "gmail.com",
   "gnail.com": "gmail.com",
-  "gmai.com": "gmail.com",
   "gmail.con": "gmail.com",
   "gmail.co": "gmail.com",
   "gmail.cm": "gmail.com",
@@ -125,7 +130,7 @@ function validateEmailAddress(raw: string): string | null {
   }
 
   const [local, domain] = parts
-  if (!local || local.length > 64 || local.startsWith(".") || local.endsWith(".") || local.includes("..")) {
+  if (!local || domain === undefined || local.length > 64 || local.startsWith(".") || local.endsWith(".") || local.includes("..")) {
     return "❌ সঠিক ইমেইল ঠিকানা দিন (যেমন: name@gmail.com)"
   }
   if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(local)) {
@@ -249,6 +254,7 @@ export default function AdminPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const sidebarOpenRef = useRef(false)
   sidebarOpenRef.current = sidebarOpen
+  const hasSidebarHistoryRef = useRef(false)
 
   const [posts, setPosts] = useState<Post[]>([])
   const [pending, setPending] = useState<PendingComment[]>([])
@@ -341,6 +347,43 @@ export default function AdminPage() {
     return communityPages.filter((cp) => cp.creator_id === me?.id)
   }, [isAdmin, communityPages, me?.id])
 
+  // মোবাইল সাইডবার খোলা থাকলে অ্যান্ড্রয়েড ব্যাক বাটনে শুধু সাইডবার বন্ধ হবে
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const w = window as AdminHistoryWindow
+
+    if (sidebarOpen) {
+      if (!Array.isArray(w.__mbstuModalStack)) {
+        w.__mbstuModalStack = []
+      }
+      if (!w.__mbstuModalStack.includes(ADMIN_SIDEBAR_MODAL_ID)) {
+        w.__mbstuModalStack.push(ADMIN_SIDEBAR_MODAL_ID)
+      }
+      if (!hasSidebarHistoryRef.current) {
+        try {
+          window.history.pushState({ mbstuModalId: ADMIN_SIDEBAR_MODAL_ID }, "")
+          hasSidebarHistoryRef.current = true
+        } catch {
+          hasSidebarHistoryRef.current = false
+        }
+      }
+    } else {
+      w.__mbstuModalStack = (w.__mbstuModalStack || []).filter(
+        (id) => id !== ADMIN_SIDEBAR_MODAL_ID
+      )
+      if (hasSidebarHistoryRef.current) {
+        hasSidebarHistoryRef.current = false
+        w.__mbstuIgnoreModalPop = true
+        try {
+          window.history.back()
+        } catch {}
+        setTimeout(() => {
+          w.__mbstuIgnoreModalPop = false
+        }, 120)
+      }
+    }
+  }, [sidebarOpen])
+
   // অ্যান্ড্রয়েড ও ব্রাউজার হিস্ট্রি সিঙ্ক: ড্যাশবোর্ডে ব্যাক বাটন চাপলে আগের ট্যাবে যাবে
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -356,7 +399,25 @@ export default function AdminPage() {
     }
 
     const onPop = () => {
-      // যদি মোবাইল সাইডবার মেনু খোলা থাকে, তবে পাতা ব্যাক না করে সাইডবার বন্ধ করবে
+      const w = window as AdminHistoryWindow
+      if (w.__mbstuIgnoreModalPop) return
+
+      const stack = w.__mbstuModalStack || []
+      const topModal = stack[stack.length - 1]
+
+      // যদি মোবাইল সাইডবার শীর্ষে থাকে, তবে সাইডবার বন্ধ করবে
+      if (topModal === ADMIN_SIDEBAR_MODAL_ID && sidebarOpenRef.current) {
+        w.__mbstuModalStack = stack.filter((id) => id !== ADMIN_SIDEBAR_MODAL_ID)
+        hasSidebarHistoryRef.current = false
+        setSidebarOpen(false)
+        return
+      }
+
+      // যদি কোনো মডাল (যেমন Photocard Studio বা FB Post Composer) খোলা থাকে, তবে ট্যাব বদলাবে না
+      if (stack.length > 0) {
+        return
+      }
+
       if (sidebarOpenRef.current) {
         setSidebarOpen(false)
         return
@@ -1229,7 +1290,7 @@ export default function AdminPage() {
               {msg}
             </p>
           )}
-          <a href="/" className="block text-center text-xs text-white/50 hover:text-white">← সাইটে ফিরুন</a>
+          <Link href="/" className="block text-center text-xs text-white/50 hover:text-white">← সাইটে ফিরুন</Link>
         </div>
       </main>
     )
@@ -1366,13 +1427,32 @@ export default function AdminPage() {
   // অ্যান্ড্রয়েড সিস্টেমে ট্যাব পরিবর্তনের সময় ব্রাউজার হিস্ট্রি স্টেট যোগ করা
   const selectTab = (t: Tab) => {
     setTab(t)
-    setSidebarOpen(false)
     window.scrollTo({ top: 0, behavior: "smooth" })
 
     if (typeof window !== "undefined") {
+      const w = window as AdminHistoryWindow
       const url = new URL(window.location.href)
-      url.searchParams.set("tab", t)
-      window.history.pushState({ tab: t }, "", url.toString())
+      const currentUrlTab = url.searchParams.get("tab")
+
+      // সাইডবার খোলা থেকে ট্যাব বেছে নিলে সাইডবারের হিস্ট্রি স্টেটটি নতুন ট্যাবে প্রতিস্থাপন করে
+      if (hasSidebarHistoryRef.current) {
+        hasSidebarHistoryRef.current = false
+        w.__mbstuModalStack = (w.__mbstuModalStack || []).filter(
+          (id) => id !== ADMIN_SIDEBAR_MODAL_ID
+        )
+        setSidebarOpen(false)
+        url.searchParams.set("tab", t)
+        window.history.replaceState({ tab: t }, "", url.toString())
+        return
+      }
+
+      setSidebarOpen(false)
+      if (currentUrlTab !== t) {
+        url.searchParams.set("tab", t)
+        window.history.pushState({ tab: t }, "", url.toString())
+      }
+    } else {
+      setSidebarOpen(false)
     }
   }
 
