@@ -54,8 +54,9 @@ interface DrillDownMenuProps {
 const SWIPE_THRESHOLD_PX = 60
 const TRANSITION_MS = 280
 const THEME_KEY = 'mbstu_theme'
-const MENU_MEMORY_KEY = 'mbstu_menu_hash_memory_v1'
-const MENU_MEMORY_MAX_AGE_MS = 15 * 60 * 1000
+const MENU_MEMORY_KEY = 'mbstu_menu_hash_memory_v2'
+const MENU_MEMORY_MAX_AGE_MS = 20 * 60 * 1000
+const MAX_SAVED_MENU_ROUTES = 20
 const MENU_HASH_PREFIX = '#mbstu-menu'
 
 type MenuWindowFlag = Window & {
@@ -112,34 +113,54 @@ function pushMenuHash(depth: number) {
   } catch {}
 }
 
-function saveMenuMemory(memory: SavedMenuMemory) {
+function getMenuMemoryMap(): Record<string, SavedMenuMemory> {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = sessionStorage.getItem(MENU_MEMORY_KEY)
+    return raw ? (JSON.parse(raw) as Record<string, SavedMenuMemory>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveMenuMemoryForRoute(route: string, memory: SavedMenuMemory) {
   if (typeof window === 'undefined') return
   try {
-    sessionStorage.setItem(MENU_MEMORY_KEY, JSON.stringify(memory))
+    const map = getMenuMemoryMap()
+    map[route] = memory
+    const keys = Object.keys(map)
+    if (keys.length > MAX_SAVED_MENU_ROUTES) {
+      delete map[keys[0]]
+    }
+    sessionStorage.setItem(MENU_MEMORY_KEY, JSON.stringify(map))
   } catch {}
 }
 
-function readMenuMemory(): SavedMenuMemory | null {
+function readMenuMemoryForRoute(route: string): SavedMenuMemory | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = sessionStorage.getItem(MENU_MEMORY_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as SavedMenuMemory
-    if (!parsed || typeof parsed.ts !== 'number') return null
-    if (Date.now() - parsed.ts > MENU_MEMORY_MAX_AGE_MS) {
-      sessionStorage.removeItem(MENU_MEMORY_KEY)
+    const map = getMenuMemoryMap()
+    const entry = map[route]
+    if (!entry || typeof entry.ts !== 'number') return null
+    if (Date.now() - entry.ts > MENU_MEMORY_MAX_AGE_MS) {
+      delete map[route]
+      sessionStorage.setItem(MENU_MEMORY_KEY, JSON.stringify(map))
       return null
     }
-    return parsed
+    return entry
   } catch {
     return null
   }
 }
 
-function clearMenuMemory() {
+function clearMenuMemoryForRoute(route: string) {
   if (typeof window === 'undefined') return
   try {
-    sessionStorage.removeItem(MENU_MEMORY_KEY)
+    const map = getMenuMemoryMap()
+    if (route in map) {
+      delete map[route]
+      sessionStorage.setItem(MENU_MEMORY_KEY, JSON.stringify(map))
+    }
   } catch {}
 }
 
@@ -277,7 +298,6 @@ export function DrillDownMenu({
     }
   }, [mounted, safeActiveDepth, panels.length, items, applyPendingScrollForDepth])
 
-  // শুধু #mbstu-menu হ্যাশ থাকা অবস্থায় ১ ধাপ করে পেছনে যাওয়া (কখনোই সাইটের বাইরে যাবে না)
   const unwindMenuHashes = useCallback((targetDepth: number, afterDone?: () => void) => {
     if (typeof window === 'undefined') {
       afterDone?.()
@@ -340,7 +360,7 @@ export function DrillDownMenu({
   )
 
   const handleClose = useCallback(() => {
-    clearMenuMemory()
+    clearMenuMemoryForRoute(getCurrentRouteKey())
     pendingRestoreScrollsRef.current = {}
     savedPanelScrollsRef.current = {}
     setRestoredOpen(false)
@@ -352,8 +372,9 @@ export function DrillDownMenu({
     const hashDepth = getMenuDepthFromHash()
     if (hashDepth === null) return
 
-    const mem = readMenuMemory()
-    if (mem && mem.fromRoute === getCurrentRouteKey()) {
+    const routeKey = getCurrentRouteKey()
+    const mem = readMenuMemoryForRoute(routeKey)
+    if (mem) {
       pendingRestoreScrollsRef.current = { ...(mem.scrolls || {}) }
       savedPanelScrollsRef.current = { ...(mem.scrolls || {}) }
       setTrail(Array.isArray(mem.trail) ? mem.trail.slice(0, hashDepth) : [])
@@ -366,7 +387,6 @@ export function DrillDownMenu({
     setRestoredOpen(true)
   }, [])
 
-  // পেজ পেইন্টের আগেই হ্যাশ দেখে মেনু খুলে ফেলা (যাতে হোমপেজ ফ্ল্যাশ না হয়)
   useIsomorphicLayoutEffect(() => {
     syncMenuFromCurrentHash()
   }, [syncMenuFromCurrentHash])
@@ -383,7 +403,7 @@ export function DrillDownMenu({
           if (
             curDepth !== null &&
             curDepth > targetDepth &&
-            unwindHopsRef.current < 5 &&
+            unwindHopsRef.current < 6 &&
             window.history.length > 1
           ) {
             unwindHopsRef.current += 1
@@ -421,7 +441,7 @@ export function DrillDownMenu({
           syncMenuFromCurrentHash()
         }
       } else if (openRef.current) {
-        clearMenuMemory()
+        clearMenuMemoryForRoute(getCurrentRouteKey())
         pendingRestoreScrollsRef.current = {}
         savedPanelScrollsRef.current = {}
         setRestoredOpen(false)
@@ -487,8 +507,6 @@ export function DrillDownMenu({
 
   useEffect(() => {
     if (!mounted) return
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (activeDepthRef.current > 0) {
@@ -500,7 +518,6 @@ export function DrillDownMenu({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {
-      document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [mounted, goToDepth, handleClose])
@@ -513,10 +530,20 @@ export function DrillDownMenu({
   }, [safeActiveDepth])
 
   function drillDown(itemId: string, fromDepth: number) {
-    capturePanelScrolls()
+    const scrolls = capturePanelScrolls()
     const nextDepth = fromDepth + 1
-    pushMenuHash(nextDepth)
     const nextTrail = [...trail.slice(0, fromDepth), itemId]
+    const currentRoute = getCurrentRouteKey()
+
+    saveMenuMemoryForRoute(currentRoute, {
+      fromRoute: currentRoute,
+      trail: nextTrail,
+      activeDepth: nextDepth,
+      scrolls,
+      ts: Date.now(),
+    })
+
+    pushMenuHash(nextDepth)
     setTrail(nextTrail)
     setActiveDepth(nextDepth)
   }
@@ -612,9 +639,10 @@ export function DrillDownMenu({
       return
     }
 
+    const currentRoute = getCurrentRouteKey()
     const scrolls = capturePanelScrolls()
-    saveMenuMemory({
-      fromRoute: getCurrentRouteKey(),
+    saveMenuMemoryForRoute(currentRoute, {
+      fromRoute: currentRoute,
       trail: trailRef.current,
       activeDepth: safeActiveDepth,
       scrolls,
@@ -628,9 +656,10 @@ export function DrillDownMenu({
   }
 
   function handleExternalLinkClick() {
+    const currentRoute = getCurrentRouteKey()
     const scrolls = capturePanelScrolls()
-    saveMenuMemory({
-      fromRoute: getCurrentRouteKey(),
+    saveMenuMemoryForRoute(currentRoute, {
+      fromRoute: currentRoute,
       trail: trailRef.current,
       activeDepth: safeActiveDepth,
       scrolls,
@@ -651,7 +680,8 @@ export function DrillDownMenu({
     >
       <div
         onClick={handleClose}
-        className={`fixed inset-0 bg-slate-950/60 backdrop-blur-md transition-opacity duration-300 ${
+        onWheel={(e) => e.preventDefault()}
+        className={`fixed inset-0 touch-none bg-slate-950/60 backdrop-blur-md transition-opacity duration-300 ${
           visible ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -975,7 +1005,7 @@ export function DrillDownMenu({
                           <button
                             type="button"
                             onClick={() => {
-                              clearMenuMemory()
+                              clearMenuMemoryForRoute(getCurrentRouteKey())
                               setRestoredOpen(false)
                               onCloseRef.current()
                               unwindMenuHashes(-1, () => {
