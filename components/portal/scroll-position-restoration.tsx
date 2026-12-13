@@ -1,11 +1,10 @@
 'use client'
 
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 
 const STORAGE_KEY = 'mbstu_scroll_map_v2'
 const HISTORY_STACK_KEY = 'mbstu_internal_history_v1'
-const DEBUG_FLAG_KEY = 'mbstu_debug_scroll'
 const MAX_SAVED_KEYS = 40
 const MAX_HISTORY_ITEMS = 50
 
@@ -26,10 +25,24 @@ function safeDecode(value: string): string {
   }
 }
 
+function stripMenuParam(searchStr: string): string {
+  if (!searchStr) return ''
+  try {
+    const params = new URLSearchParams(
+      searchStr.startsWith('?') ? searchStr.slice(1) : searchStr
+    )
+    params.delete('mbstu_menu')
+    const out = params.toString()
+    return out ? `?${out}` : ''
+  } catch {
+    return ''
+  }
+}
+
 function getWindowRouteKey(): string {
   if (typeof window === 'undefined') return '/'
   const p = safeDecode(window.location.pathname || '/')
-  const s = window.location.search || ''
+  const s = stripMenuParam(window.location.search || '')
   return `${p}${s}`
 }
 
@@ -42,13 +55,9 @@ function getScrollY(): number {
   )
 }
 
-function getBusyElement(): Element | null {
-  if (typeof document === 'undefined') return null
-  return document.querySelector('div[aria-busy="true"]')
-}
-
 function isLoadingScreenActive(): boolean {
-  return Boolean(getBusyElement())
+  if (typeof document === 'undefined') return false
+  return Boolean(document.querySelector('div[aria-busy="true"]'))
 }
 
 function getSavedMap(): Record<string, number> {
@@ -78,18 +87,11 @@ function setSavedPosition(key: string, y: number) {
   } catch {}
 }
 
-// মডিউল লেভেলে গ্লোবাল ক্যাপচার-ফেজ popstate ট্র্যাকার (যাতে Next.js-এর আগেই ব্যাক বাটন ধরা পড়ে)
 let moduleActiveKey = ''
 let moduleIsRestoring = false
 let pendingPopKey = ''
 let pendingPopAt = 0
-let modulePopLogs: string[] = []
 let popListenerAttached = false
-
-function pushModuleLog(msg: string) {
-  modulePopLogs.push(msg)
-  if (modulePopLogs.length > 8) modulePopLogs.shift()
-}
 
 function ensureCapturePopListener() {
   if (typeof window === 'undefined' || popListenerAttached) return
@@ -102,17 +104,14 @@ function ensureCapturePopListener() {
       const w = window as MenuWindowFlag
       if (w.__mbstuIgnoreMenuPop) {
         w.__mbstuIgnoreMenuPop = false
-        pushModuleLog('pop:ignoredMenu')
         return
       }
       if (w.__mbstuIgnoreModalPop || (w.__mbstuModalStack?.length ?? 0) > 0) {
-        pushModuleLog(`pop:ignoredModal(${w.__mbstuModalStack?.length ?? 0})`)
         return
       }
 
       const nextKey = getWindowRouteKey()
       if (nextKey === moduleActiveKey) {
-        pushModuleLog(`pop:same(${nextKey})`)
         return
       }
 
@@ -123,7 +122,6 @@ function ensureCapturePopListener() {
 
       pendingPopKey = nextKey
       pendingPopAt = Date.now()
-      pushModuleLog(`popCap:OK->${nextKey}`)
     },
     true
   )
@@ -178,21 +176,11 @@ function syncInternalHistoryOnPop(key: string) {
   } catch {}
 }
 
-type DebugInfo = {
-  route: string
-  winY: number
-  docTop: number
-  bodyTop: number
-  docH: number
-  saved: string
-  logs: string[]
-}
-
 function ScrollPositionRestorationInner() {
   const pathname = safeDecode(usePathname() || '/')
   const searchParams = useSearchParams()
-  const searchStr = searchParams ? searchParams.toString() : ''
-  const routeKey = searchStr ? `${pathname}?${searchStr}` : pathname
+  const searchStr = stripMenuParam(searchParams ? searchParams.toString() : '')
+  const routeKey = searchStr ? `${pathname}${searchStr}` : pathname
 
   const initialBackRef = useRef(false)
   const isRestoringRef = useRef(false)
@@ -206,36 +194,6 @@ function ScrollPositionRestorationInner() {
   const lastKnownYRef = useRef(0)
 
   const restoreCleanupRef = useRef<(() => void) | null>(null)
-  const [debugEnabled, setDebugEnabled] = useState(false)
-  const [debugInfo, setDebugInfo] = useState<DebugInfo | null>(null)
-
-  useEffect(() => {
-    ensureCapturePopListener()
-    try {
-      if (window.location.search.includes('debug_scroll=1')) {
-        sessionStorage.setItem(DEBUG_FLAG_KEY, '1')
-      }
-      if (sessionStorage.getItem(DEBUG_FLAG_KEY) === '1') {
-        setDebugEnabled(true)
-      }
-    } catch {}
-  }, [routeKey])
-
-  useEffect(() => {
-    if (!debugEnabled) return
-    const timer = setInterval(() => {
-      setDebugInfo({
-        route: currentKeyRef.current,
-        winY: Math.round(window.scrollY || 0),
-        docTop: Math.round(document.documentElement?.scrollTop || 0),
-        bodyTop: Math.round(document.body?.scrollTop || 0),
-        docH: Math.round(document.documentElement?.scrollHeight || 0),
-        saved: JSON.stringify(getSavedMap()),
-        logs: [...modulePopLogs],
-      })
-    }, 250)
-    return () => clearInterval(timer)
-  }, [debugEnabled])
 
   useEffect(() => {
     ensureCapturePopListener()
@@ -250,7 +208,6 @@ function ScrollPositionRestorationInner() {
         | undefined
       if (navEntry?.type === 'back_forward') {
         initialBackRef.current = true
-        pushModuleLog('nav:back_forward')
       }
     } catch {}
 
@@ -300,7 +257,6 @@ function ScrollPositionRestorationInner() {
       const y = getScrollY()
       const now = Date.now()
 
-      // রাউট পরিবর্তন বা নেভিগেশনের পর পরই অটোমেটিক y=0 হলে আগের সেভ করা পজিশন মুছবে না
       if (y <= 5) {
         if (now - routeChangedAtRef.current < 1200) {
           return
@@ -384,7 +340,6 @@ function ScrollPositionRestorationInner() {
       const map = getSavedMap()
       const targetY = map[routeKey] ?? 0
       hasMountedOnceRef.current = true
-      pushModuleLog(`effPop:${routeKey},t=${targetY}`)
 
       if (targetY <= 0) {
         isRestoringRef.current = false
@@ -403,10 +358,9 @@ function ScrollPositionRestorationInner() {
       let mutationObserver: MutationObserver | null = null
       let touchStartY: number | null = null
 
-      const finishRestore = (reason = 'unknown') => {
+      const finishRestore = () => {
         if (cancelled) return
         cancelled = true
-        pushModuleLog(`done:${reason}@y=${Math.round(getScrollY())}`)
         isRestoringRef.current = false
         moduleIsRestoring = false
         lastKnownYRef.current = typeof window !== 'undefined' ? getScrollY() : 0
@@ -423,7 +377,7 @@ function ScrollPositionRestorationInner() {
 
       const onWheelCancel = () => {
         if (Date.now() - restoreStartTime < 400 || isLoadingScreenActive()) return
-        finishRestore('wheel')
+        finishRestore()
       }
 
       const onTouchStart = (e: TouchEvent) => {
@@ -437,7 +391,7 @@ function ScrollPositionRestorationInner() {
         if (touchStartY !== null && e.touches.length === 1) {
           const dy = Math.abs(e.touches[0].clientY - touchStartY)
           if (dy > 24) {
-            finishRestore(`touch(${Math.round(dy)})`)
+            finishRestore()
           }
         }
       }
@@ -453,7 +407,7 @@ function ScrollPositionRestorationInner() {
           e.key === 'End' ||
           e.key === ' '
         ) {
-          finishRestore('key')
+          finishRestore()
         }
       }
 
@@ -480,7 +434,7 @@ function ScrollPositionRestorationInner() {
 
         if (!loadingActive && maxScroll >= targetY && Math.abs(getScrollY() - targetY) <= 8) {
           if (!settleTimer) {
-            settleTimer = setTimeout(() => finishRestore('settled'), 500)
+            settleTimer = setTimeout(finishRestore, 500)
           }
         } else if (settleTimer) {
           clearTimeout(settleTimer)
@@ -510,17 +464,16 @@ function ScrollPositionRestorationInner() {
       applyScroll()
       requestAnimationFrame(applyScroll)
       pollInterval = setInterval(applyScroll, 80)
-      hardStopTimer = setTimeout(() => finishRestore('timeout'), 6500)
+      hardStopTimer = setTimeout(finishRestore, 6500)
 
-      restoreCleanupRef.current = () => finishRestore('cleanup')
+      restoreCleanupRef.current = finishRestore
       return () => {
-        finishRestore('unmount')
+        finishRestore()
       }
     } else {
       isRestoringRef.current = false
       moduleIsRestoring = false
       pushInternalHistory(routeKey)
-      pushModuleLog(`effPush:${routeKey}`)
 
       if (hasMountedOnceRef.current && prevPath !== pathname && !window.location.hash) {
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
@@ -530,51 +483,7 @@ function ScrollPositionRestorationInner() {
     }
   }, [routeKey, pathname])
 
-  if (!debugEnabled || !debugInfo) return null
-
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 6,
-        left: 6,
-        zIndex: 999999,
-        maxWidth: '92vw',
-        background: 'rgba(0,0,0,0.88)',
-        color: '#4ade80',
-        fontSize: 10,
-        lineHeight: 1.3,
-        padding: '6px 8px',
-        borderRadius: 6,
-        fontFamily: 'monospace',
-        pointerEvents: 'auto',
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 3 }}>
-        <strong style={{ color: '#facc15' }}>SCROLL DEBUG</strong>
-        <button
-          type="button"
-          onClick={() => {
-            try {
-              sessionStorage.removeItem(DEBUG_FLAG_KEY)
-            } catch {}
-            setDebugEnabled(false)
-          }}
-          style={{ color: '#f87171', fontWeight: 'bold' }}
-        >
-          [×]
-        </button>
-      </div>
-      <div>route: {debugInfo.route}</div>
-      <div>
-        winY:{debugInfo.winY} | docTop:{debugInfo.docTop} | bodyTop:{debugInfo.bodyTop} | docH:{debugInfo.docH}
-      </div>
-      <div style={{ wordBreak: 'break-all', color: '#38bdf8' }}>map: {debugInfo.saved}</div>
-      <div style={{ color: '#e2e8f0', marginTop: 2 }}>
-        {debugInfo.logs.join(' -> ')}
-      </div>
-    </div>
-  )
+  return null
 }
 
 export function ScrollPositionRestoration() {
