@@ -818,17 +818,21 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => {
-              if (typeof window !== 'undefined' && !window.location.hash.startsWith('#mbstu-menu')) {
+              if (typeof window !== 'undefined') {
                 try {
-                  const prev =
-                    window.history.state && typeof window.history.state === 'object'
-                      ? (window.history.state as Record<string, unknown>)
-                      : {}
-                  window.history.pushState(
-                    { ...prev, mbstuMenuOpen: true, mbstuMenuDepth: 0 },
-                    '',
-                    `${window.location.pathname}${window.location.search}#mbstu-menu`
-                  )
+                  const url = new URL(window.location.href)
+                  if (!url.searchParams.has('mbstu_menu')) {
+                    url.searchParams.set('mbstu_menu', '0')
+                    const prev =
+                      window.history.state && typeof window.history.state === 'object'
+                        ? (window.history.state as Record<string, unknown>)
+                        : {}
+                    window.history.pushState(
+                      { ...prev, mbstuMenuOpen: true, mbstuMenuDepth: 0 },
+                      '',
+                      `${url.pathname}${url.search}${url.hash}`
+                    )
+                  }
                 } catch {}
               }
               setMenuOpen(true)
