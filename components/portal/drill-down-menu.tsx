@@ -54,10 +54,10 @@ interface DrillDownMenuProps {
 const SWIPE_THRESHOLD_PX = 60
 const TRANSITION_MS = 280
 const THEME_KEY = 'mbstu_theme'
-const MENU_MEMORY_KEY = 'mbstu_menu_hash_memory_v2'
+const MENU_MEMORY_KEY = 'mbstu_menu_query_memory_v1'
 const MENU_MEMORY_MAX_AGE_MS = 20 * 60 * 1000
 const MAX_SAVED_MENU_ROUTES = 20
-const MENU_HASH_PREFIX = '#mbstu-menu'
+const MENU_PARAM = 'mbstu_menu'
 
 type MenuWindowFlag = Window & {
   __mbstuIgnoreMenuPop?: boolean
@@ -81,24 +81,33 @@ function safeDecode(value: string): string {
 
 function getCurrentRouteKey(): string {
   if (typeof window === 'undefined') return '/'
-  return `${safeDecode(window.location.pathname || '/')}${window.location.search || ''}`
+  const p = safeDecode(window.location.pathname || '/')
+  const params = new URLSearchParams(window.location.search || '')
+  params.delete(MENU_PARAM)
+  const s = params.toString()
+  return s ? `${p}?${s}` : p
 }
 
-function getMenuDepthFromHash(): number | null {
+function getMenuDepthFromUrl(): number | null {
   if (typeof window === 'undefined') return null
-  const h = window.location.hash || ''
-  if (h === MENU_HASH_PREFIX || h === `${MENU_HASH_PREFIX}-0`) return 0
-  const m = h.match(/^#mbstu-menu-(\d+)$/)
-  if (m) return Number(m[1])
-  return null
+  const params = new URLSearchParams(window.location.search || '')
+  const raw = params.get(MENU_PARAM)
+  if (raw === null) return null
+  const num = Number(raw)
+  return Number.isInteger(num) && num >= 0 ? num : 0
 }
 
-function buildMenuHashUrl(depth: number): string {
-  const base = `${window.location.pathname}${window.location.search}`
-  return depth <= 0 ? `${base}${MENU_HASH_PREFIX}` : `${base}${MENU_HASH_PREFIX}-${depth}`
+function buildMenuUrl(depth: number | null): string {
+  const url = new URL(window.location.href)
+  if (depth === null) {
+    url.searchParams.delete(MENU_PARAM)
+  } else {
+    url.searchParams.set(MENU_PARAM, String(Math.max(0, depth)))
+  }
+  return `${url.pathname}${url.search}${url.hash}`
 }
 
-function pushMenuHash(depth: number) {
+function pushMenuUrl(depth: number) {
   if (typeof window === 'undefined') return
   try {
     const prev =
@@ -108,7 +117,7 @@ function pushMenuHash(depth: number) {
     window.history.pushState(
       { ...prev, mbstuMenuOpen: true, mbstuMenuDepth: depth },
       '',
-      buildMenuHashUrl(depth)
+      buildMenuUrl(depth)
     )
   } catch {}
 }
@@ -298,13 +307,13 @@ export function DrillDownMenu({
     }
   }, [mounted, safeActiveDepth, panels.length, items, applyPendingScrollForDepth])
 
-  const unwindMenuHashes = useCallback((targetDepth: number, afterDone?: () => void) => {
+  const unwindMenuParams = useCallback((targetDepth: number, afterDone?: () => void) => {
     if (typeof window === 'undefined') {
       afterDone?.()
       return
     }
 
-    const curDepth = getMenuDepthFromHash()
+    const curDepth = getMenuDepthFromUrl()
     if (curDepth === null || curDepth <= targetDepth) {
       unwindTargetDepthRef.current = null
       unwindHopsRef.current = 0
@@ -315,11 +324,7 @@ export function DrillDownMenu({
 
     if (window.history.length <= 1) {
       try {
-        window.history.replaceState(
-          window.history.state,
-          '',
-          `${window.location.pathname}${window.location.search}`
-        )
+        window.history.replaceState(window.history.state, '', buildMenuUrl(null))
       } catch {}
       unwindTargetDepthRef.current = null
       unwindHopsRef.current = 0
@@ -354,9 +359,9 @@ export function DrillDownMenu({
       }
       setActiveDepth(targetDepth)
       setTrail((prev) => prev.slice(0, targetDepth))
-      unwindMenuHashes(targetDepth)
+      unwindMenuParams(targetDepth)
     },
-    [unwindMenuHashes]
+    [unwindMenuParams]
   )
 
   const handleClose = useCallback(() => {
@@ -365,31 +370,31 @@ export function DrillDownMenu({
     savedPanelScrollsRef.current = {}
     setRestoredOpen(false)
     onCloseRef.current()
-    unwindMenuHashes(-1)
-  }, [unwindMenuHashes])
+    unwindMenuParams(-1)
+  }, [unwindMenuParams])
 
-  const syncMenuFromCurrentHash = useCallback(() => {
-    const hashDepth = getMenuDepthFromHash()
-    if (hashDepth === null) return
+  const syncMenuFromCurrentUrl = useCallback(() => {
+    const urlDepth = getMenuDepthFromUrl()
+    if (urlDepth === null) return
 
     const routeKey = getCurrentRouteKey()
     const mem = readMenuMemoryForRoute(routeKey)
     if (mem) {
       pendingRestoreScrollsRef.current = { ...(mem.scrolls || {}) }
       savedPanelScrollsRef.current = { ...(mem.scrolls || {}) }
-      setTrail(Array.isArray(mem.trail) ? mem.trail.slice(0, hashDepth) : [])
-    } else if (hashDepth === 0) {
+      setTrail(Array.isArray(mem.trail) ? mem.trail.slice(0, urlDepth) : [])
+    } else if (urlDepth === 0) {
       setTrail([])
     }
-    setActiveDepth(hashDepth)
+    setActiveDepth(urlDepth)
     setMounted(true)
     setVisible(true)
     setRestoredOpen(true)
   }, [])
 
   useIsomorphicLayoutEffect(() => {
-    syncMenuFromCurrentHash()
-  }, [syncMenuFromCurrentHash])
+    syncMenuFromCurrentUrl()
+  }, [syncMenuFromCurrentUrl])
 
   useEffect(() => {
     const handlePopState = () => {
@@ -399,7 +404,7 @@ export function DrillDownMenu({
         ignoreSelfPopRef.current = false
         const targetDepth = unwindTargetDepthRef.current
         if (targetDepth !== null) {
-          const curDepth = getMenuDepthFromHash()
+          const curDepth = getMenuDepthFromUrl()
           if (
             curDepth !== null &&
             curDepth > targetDepth &&
@@ -428,17 +433,17 @@ export function DrillDownMenu({
         return
       }
 
-      const hashDepth = getMenuDepthFromHash()
-      if (hashDepth !== null) {
+      const urlDepth = getMenuDepthFromUrl()
+      if (urlDepth !== null) {
         if (openRef.current) {
-          const saved = savedPanelScrollsRef.current[hashDepth] ?? 0
+          const saved = savedPanelScrollsRef.current[urlDepth] ?? 0
           if (saved > 0) {
-            pendingRestoreScrollsRef.current[hashDepth] = saved
+            pendingRestoreScrollsRef.current[urlDepth] = saved
           }
-          setActiveDepth(hashDepth)
-          setTrail((prev) => prev.slice(0, hashDepth))
+          setActiveDepth(urlDepth)
+          setTrail((prev) => prev.slice(0, urlDepth))
         } else {
-          syncMenuFromCurrentHash()
+          syncMenuFromCurrentUrl()
         }
       } else if (openRef.current) {
         clearMenuMemoryForRoute(getCurrentRouteKey())
@@ -451,7 +456,7 @@ export function DrillDownMenu({
 
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
-  }, [syncMenuFromCurrentHash])
+  }, [syncMenuFromCurrentUrl])
 
   useEffect(() => {
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
@@ -459,8 +464,8 @@ export function DrillDownMenu({
     if (effectiveOpen) {
       navigatingOutRef.current = false
       setMounted(true)
-      if (getMenuDepthFromHash() === null) {
-        pushMenuHash(activeDepthRef.current)
+      if (getMenuDepthFromUrl() === null) {
+        pushMenuUrl(activeDepthRef.current)
       }
 
       requestAnimationFrame(() => {
@@ -472,11 +477,11 @@ export function DrillDownMenu({
       setVisible(false)
       setDragX(0)
       if (
-        getMenuDepthFromHash() !== null &&
+        getMenuDepthFromUrl() !== null &&
         !navigatingOutRef.current &&
         unwindTargetDepthRef.current === null
       ) {
-        unwindMenuHashes(-1)
+        unwindMenuParams(-1)
       }
       closeTimerRef.current = setTimeout(() => {
         setMounted(false)
@@ -492,12 +497,12 @@ export function DrillDownMenu({
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
     }
-  }, [effectiveOpen, unwindMenuHashes])
+  }, [effectiveOpen, unwindMenuParams])
 
   useEffect(() => {
     if (prevPathRef.current !== pathname) {
       prevPathRef.current = pathname
-      if (!navigatingOutRef.current && openRef.current && getMenuDepthFromHash() === null) {
+      if (!navigatingOutRef.current && openRef.current && getMenuDepthFromUrl() === null) {
         setRestoredOpen(false)
         onCloseRef.current()
       }
@@ -543,7 +548,7 @@ export function DrillDownMenu({
       ts: Date.now(),
     })
 
-    pushMenuHash(nextDepth)
+    pushMenuUrl(nextDepth)
     setTrail(nextTrail)
     setActiveDepth(nextDepth)
   }
@@ -1008,7 +1013,7 @@ export function DrillDownMenu({
                               clearMenuMemoryForRoute(getCurrentRouteKey())
                               setRestoredOpen(false)
                               onCloseRef.current()
-                              unwindMenuHashes(-1, () => {
+                              unwindMenuParams(-1, () => {
                                 item.onSelect?.()
                               })
                             }}
