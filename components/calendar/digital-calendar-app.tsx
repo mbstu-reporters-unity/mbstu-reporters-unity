@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import {
@@ -105,6 +106,7 @@ export function DigitalCalendarApp() {
   const searchParams = useSearchParams()
   const urlTab = searchParams?.get('tab') as CalendarTab | null
 
+  const [mounted, setMounted] = useState(false)
   const [activeTab, setActiveTab] = useState<CalendarTab>('home')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [locationModalOpen, setLocationModalOpen] = useState(false)
@@ -117,23 +119,19 @@ export function DigitalCalendarApp() {
   const [asrMethod, setAsrMethod] = useState<AsrMethod>('hanafi')
   const [showDetailedTimes, setShowDetailedTimes] = useState(false)
 
-  // Config & DB events from Supabase
   const [config, setConfig] = useState<CalendarConfig>(DEFAULT_CALENDAR_CONFIG)
   const [dbEvents, setDbEvents] = useState<CalendarEventItem[]>([])
 
-  // Admin detection & modal
   const [adminToken, setAdminToken] = useState<string | null>(null)
   const [isAdminUser, setIsAdminUser] = useState(false)
   const [adminModalOpen, setAdminModalOpen] = useState(false)
 
-  // MBSTU Calendar grid states
   const [viewYear, setViewYear] = useState<number>(2026)
   const [viewMonth, setViewMonth] = useState<number>(11)
   const [selectedIsoDate, setSelectedIsoDate] = useState<string>('2026-12-15')
   const [eventFilter, setEventFilter] = useState<'all' | CalendarEventType>('all')
   const [eventSearch, setEventSearch] = useState('')
 
-  // Tasbih state
   const [tasbihType, setTasbihType] = useState<'subhanallah' | 'alhamdulillah' | 'allahuakbar'>('subhanallah')
   const [tasbihTarget, setTasbihTarget] = useState<number>(33)
   const [tasbihCounts, setTasbihCounts] = useState<Record<string, number>>({
@@ -144,7 +142,6 @@ export function DigitalCalendarApp() {
   const [tasbihRounds, setTasbihRounds] = useState<number>(0)
   const [tasbihTotal, setTasbihTotal] = useState<number>(0)
 
-  // Tracker & Qaza state
   const [trackerMap, setTrackerMap] = useState<Record<string, PrayerLogDay>>({})
   const [qazaCounts, setQazaCounts] = useState<QazaCounts>({
     fajr: 0,
@@ -177,6 +174,7 @@ export function DigitalCalendarApp() {
   }, [])
 
   useEffect(() => {
+    setMounted(true)
     const initialNow = new Date()
     setNow(initialNow)
     setViewYear(initialNow.getFullYear())
@@ -365,7 +363,6 @@ export function DigitalCalendarApp() {
     )
   }
 
-  // Tasbih handlers
   const persistTasbih = (
     nextCounts: Record<string, number>,
     nextRounds: number,
@@ -405,7 +402,6 @@ export function DigitalCalendarApp() {
     persistTasbih(nextCounts, tasbihRounds, tasbihTotal, tasbihTarget)
   }
 
-  // Namaz Tracker handlers
   const todayLog: PrayerLogDay = trackerMap[todayIso] || {}
   const togglePrayerLog = (key: keyof PrayerLogDay) => {
     const updatedDay = { ...todayLog, [key]: !todayLog[key] }
@@ -441,7 +437,6 @@ export function DigitalCalendarApp() {
     return out
   }, [currentNow, trackerMap])
 
-  // MBSTU Calendar Grid
   const calendarGridDays = useMemo(() => {
     const firstDay = new Date(viewYear, viewMonth, 1, 12, 0, 0)
     const startWeekday = firstDay.getDay()
@@ -543,7 +538,7 @@ export function DigitalCalendarApp() {
 
   return (
     <div className="hero-daylight-dark-surface relative min-h-[calc(100vh-110px)] bg-gradient-to-b from-[#07261c] via-[#051d15] to-[#03130d] text-slate-100 pb-20 sm:pb-12">
-      {/* অ্যাপের টপ-বার (লোগো অ্যাডমিন প্যানেল থেকে নিয়ন্ত্রিত) */}
+      {/* অ্যাপের টপ-বার */}
       <div className="sticky top-0 z-30 border-b border-emerald-500/20 bg-[#062218]/95 backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -628,7 +623,6 @@ export function DigitalCalendarApp() {
 
       {/* মূল কন্টেন্ট */}
       <div className="mx-auto max-w-5xl px-3 py-4 sm:px-5 sm:py-6 space-y-5">
-        {/* ======================== TAB: HOME ======================== */}
         {activeTab === 'home' && (
           <div className="space-y-4">
             <div className="rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-[#0c3527] to-[#08241a] p-4 shadow-lg">
@@ -664,7 +658,6 @@ export function DigitalCalendarApp() {
               )}
             </div>
 
-            {/* রাত/দিন আকাশ আর্ক ও চলমান ওয়াক্ত */}
             <div className="rounded-2xl border border-emerald-500/25 bg-gradient-to-b from-[#0a2f22] to-[#061e16] p-4 sm:p-5 shadow-lg">
               <div className="flex items-center justify-between text-[11px] text-emerald-200/80 mb-2">
                 <span>মধ্যরাত {formatHourToBn12(todayPrayer.midnight)}</span>
@@ -886,7 +879,6 @@ export function DigitalCalendarApp() {
               </div>
             )}
 
-            {/* আসন্ন বিশ্ববিদ্যালয় ছুটি ও দিবস */}
             <div className="rounded-2xl border border-emerald-500/25 bg-[#0a2c20] p-4">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
@@ -927,7 +919,6 @@ export function DigitalCalendarApp() {
               </div>
             </div>
 
-            {/* ফিচারসমূহ গ্রিড */}
             <div className="rounded-2xl border border-emerald-500/25 bg-[#0a2c20] p-4">
               <h2 className="text-sm font-bold text-emerald-200 mb-3">সকল ফিচার</h2>
               <div className="grid grid-cols-4 gap-2.5">
@@ -978,7 +969,6 @@ export function DigitalCalendarApp() {
           </div>
         )}
 
-        {/* ======================== TAB: MBSTU UNIVERSITY CALENDAR ======================== */}
         {activeTab === 'mbstu' && (
           <div className="space-y-4">
             <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-[#0d3b2b] to-[#08281d] p-4">
@@ -1177,7 +1167,7 @@ export function DigitalCalendarApp() {
                     value={eventSearch}
                     onChange={(e) => setEventSearch(e.target.value)}
                     placeholder="দিবস বা ছুটি খুঁজুন..."
-                    className="w-full rounded-xl border border-emerald-500/30 bg-emerald-950/70 pl-9 pr-3 py-2 text-xs text-white placeholder:text-emerald-300/60"
+                    className="w-full rounded-xl border border-emerald-500/30 bg-emerald-950/70 pl-9 pr-3 py-2 text-xs text-white placeholder:text-slate-400"
                   />
                 </div>
               </div>
@@ -1320,181 +1310,197 @@ export function DigitalCalendarApp() {
         )}
       </div>
 
-      {/* স্লাইড ড্রয়ার মেনু (ডেমো ভিডিওর বাম পাশের ড্রয়ার মেনু) */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-[130] flex">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
-          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-emerald-500/25 bg-[#062218] text-white shadow-2xl">
-            <div className="border-b border-emerald-500/20 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={config.calendarLogoUrl || '/logo.png'}
-                    alt="MBSTU"
-                    className="size-10 rounded-xl bg-white p-0.5 object-contain"
-                  />
-                  <div>
-                    <p className="text-sm font-black leading-tight">{config.calendarTitleBn}</p>
-                    <p className="text-[11px] text-emerald-300">{todayHijri.formatted}</p>
-                    <p className="text-[10px] text-amber-300 flex items-center gap-1">
-                      <MapPin className="size-2.5" /> {activeCoords.label}
-                    </p>
+      {/* স্লাইড ড্রয়ার মেনু (Portal দিয়ে সরাসরি viewport-এ রেন্ডার) */}
+      {mounted &&
+        drawerOpen &&
+        createPortal(
+          <div className="hero-daylight-dark-surface fixed inset-0 z-[130] flex h-[100dvh]">
+            <div
+              className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+              onClick={() => setDrawerOpen(false)}
+            />
+            <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-emerald-500/25 bg-[#062218] text-white shadow-2xl">
+              <div className="border-b border-emerald-500/20 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={config.calendarLogoUrl || '/logo.png'}
+                      alt="MBSTU"
+                      className="size-10 shrink-0 rounded-xl bg-white p-0.5 object-contain"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-black leading-tight truncate">{config.calendarTitleBn}</p>
+                      <p className="text-[11px] text-emerald-300 truncate">{todayHijri.formatted}</p>
+                      <p className="text-[10px] text-amber-300 flex items-center gap-1 truncate">
+                        <MapPin className="size-2.5 shrink-0" /> {activeCoords.label}
+                      </p>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setDrawerOpen(false)}
+                    className="rounded-lg p-1.5 hover:bg-emerald-900 cursor-pointer shrink-0"
+                  >
+                    <X className="size-4" />
+                  </button>
                 </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
+                {visibleTabs.map((t) => {
+                  const Icon = t.icon
+                  const active = activeTab === t.id
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => changeTab(t.id)}
+                      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                        active
+                          ? 'bg-emerald-700/70 text-amber-300'
+                          : 'text-emerald-100 hover:bg-emerald-900/50'
+                      }`}
+                    >
+                      <Icon className="size-4 shrink-0" />
+                      <span>{t.label}</span>
+                    </button>
+                  )
+                })}
+
+                {isAdminUser && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false)
+                      setAdminModalOpen(true)
+                    }}
+                    className="mt-2 flex w-full items-center gap-3 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-2.5 text-left text-xs font-bold text-amber-200 cursor-pointer"
+                  >
+                    <Settings className="size-4 shrink-0" />
+                    <span>অ্যাডমিন ও লোগো সেটিংস</span>
+                  </button>
+                )}
+
+                <Link
+                  href="/"
+                  className="mt-2 flex w-full items-center gap-3 rounded-xl border border-emerald-500/20 px-3 py-2.5 text-xs font-bold text-emerald-200 hover:bg-emerald-900/50"
+                >
+                  <ArrowLeft className="size-4 shrink-0" />
+                  <span>মূল ওয়েবসাইটে ফিরে যান</span>
+                </Link>
+              </div>
+            </aside>
+          </div>,
+          document.body
+        )}
+
+      {/* অবস্থান নির্বাচন মডাল (Portal দিয়ে একদম স্ক্রিনের মাঝখানে) */}
+      {mounted &&
+        locationModalOpen &&
+        createPortal(
+          <div className="hero-daylight-dark-surface fixed inset-0 z-[140] flex h-[100dvh] items-center justify-center p-3 sm:p-4">
+            <div
+              className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+              onClick={() => setLocationModalOpen(false)}
+            />
+            <div className="relative z-10 flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-emerald-500/30 bg-[#07261c] p-4 text-white shadow-2xl">
+              <div className="flex shrink-0 items-center justify-between border-b border-emerald-500/20 pb-3">
+                <h3 className="text-base font-bold text-white">অবস্থান নির্বাচন (৬৪ জেলা)</h3>
                 <button
                   type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  className="rounded-lg p-1.5 hover:bg-emerald-900 cursor-pointer"
+                  onClick={() => setLocationModalOpen(false)}
+                  className="rounded-lg p-1.5 text-emerald-200 hover:bg-emerald-900 cursor-pointer"
                 >
                   <X className="size-4" />
                 </button>
               </div>
+
+              <div className="mt-3 shrink-0 space-y-2.5">
+                <div className="relative">
+                  <Search className="absolute left-3 top-2.5 size-4 text-emerald-300" />
+                  <input
+                    type="text"
+                    value={districtSearch}
+                    onChange={(e) => setDistrictSearch(e.target.value)}
+                    placeholder="জেলা বা বিভাগ খুঁজুন..."
+                    className="w-full rounded-xl border border-emerald-500/35 bg-emerald-950/90 pl-9 pr-3 py-2.5 text-xs text-white placeholder:text-emerald-300/60 focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={detectGpsLocation}
+                  disabled={gpsLoading}
+                  className="flex w-full items-center gap-2.5 rounded-xl border border-emerald-400/40 bg-emerald-800/45 px-3 py-2.5 text-left text-xs font-bold text-amber-300 hover:bg-emerald-800/65 cursor-pointer"
+                >
+                  <Navigation className="size-4 shrink-0" />
+                  <span>
+                    {gpsLoading ? 'GPS অবস্থান খোঁজা হচ্ছে...' : 'GPS দিয়ে বর্তমান অবস্থান নির্ণয় করুন'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="mt-3 min-h-0 flex-1 overflow-y-auto space-y-1.5 pr-1">
+                {filteredDistricts.map((d) => {
+                  const selected = !gpsCoords && d.id === selectedDistrictId
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => selectDistrict(d)}
+                      className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition cursor-pointer ${
+                        selected
+                          ? 'border-amber-400 bg-emerald-800/75'
+                          : 'border-emerald-500/20 bg-emerald-950/55 hover:border-emerald-400/50'
+                      }`}
+                    >
+                      <div>
+                        <p className="text-xs sm:text-sm font-bold text-white">{d.nameBn}</p>
+                        <p className="text-[10px] text-emerald-300">{d.divisionBn}</p>
+                      </div>
+                      {selected && <Check className="size-4 text-amber-300" />}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
+          </div>,
+          document.body
+        )}
 
-            <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
-              {visibleTabs.map((t) => {
-                const Icon = t.icon
-                const active = activeTab === t.id
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => changeTab(t.id)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
-                      active
-                        ? 'bg-emerald-700/70 text-amber-300'
-                        : 'text-emerald-100 hover:bg-emerald-900/50'
-                    }`}
-                  >
-                    <Icon className="size-4 shrink-0" />
-                    <span>{t.label}</span>
-                  </button>
-                )
-              })}
-
-              {isAdminUser && (
+      {/* অ্যাডমিন ও লোগো সেটিংস মডাল (Portal দিয়ে সরাসরি viewport-এ) */}
+      {mounted &&
+        adminModalOpen &&
+        isAdminUser &&
+        createPortal(
+          <div className="fixed inset-0 z-[150] flex h-[100dvh] items-center justify-center p-2 sm:p-4">
+            <div
+              className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+              onClick={() => {
+                setAdminModalOpen(false)
+                void loadRemoteData()
+              }}
+            />
+            <div className="relative z-10 max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 shadow-2xl">
+              <div className="sticky top-0 z-20 flex items-center justify-between bg-slate-900 px-4 py-3 text-white border-b border-white/10">
+                <span className="text-sm font-bold">MBSTU ক্যালেন্ডার অ্যাডমিন ও লোগো সেটিংস</span>
                 <button
                   type="button"
                   onClick={() => {
-                    setDrawerOpen(false)
-                    setAdminModalOpen(true)
+                    setAdminModalOpen(false)
+                    void loadRemoteData()
                   }}
-                  className="mt-2 flex w-full items-center gap-3 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-2.5 text-left text-xs font-bold text-amber-200 cursor-pointer"
+                  className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20 cursor-pointer"
                 >
-                  <Settings className="size-4 shrink-0" />
-                  <span>অ্যাডমিন ও লোগো সেটিংস</span>
+                  <X className="size-4" />
                 </button>
-              )}
-
-              <Link
-                href="/"
-                className="mt-2 flex w-full items-center gap-3 rounded-xl border border-emerald-500/20 px-3 py-2.5 text-xs font-bold text-emerald-200 hover:bg-emerald-900/50"
-              >
-                <ArrowLeft className="size-4 shrink-0" />
-                <span>মূল ওয়েবসাইটে ফিরে যান</span>
-              </Link>
-            </div>
-          </aside>
-        </div>
-      )}
-
-      {/* অবস্থান নির্বাচন মডাল (৬৪ জেলা + GPS) */}
-      {locationModalOpen && (
-        <div className="fixed inset-0 z-[140] flex items-center justify-center p-3">
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setLocationModalOpen(false)} />
-          <div className="relative z-10 flex max-h-[82vh] w-full max-w-md flex-col rounded-2xl border border-emerald-500/30 bg-[#07261c] p-4 text-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-emerald-500/20 pb-3">
-              <h3 className="text-base font-bold">অবস্থান নির্বাচন (৬৪ জেলা)</h3>
-              <button
-                type="button"
-                onClick={() => setLocationModalOpen(false)}
-                className="rounded-lg p-1 hover:bg-emerald-900 cursor-pointer"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <div className="mt-3 space-y-2.5">
-              <div className="relative">
-                <Search className="absolute left-3 top-2.5 size-4 text-emerald-300" />
-                <input
-                  type="text"
-                  value={districtSearch}
-                  onChange={(e) => setDistrictSearch(e.target.value)}
-                  placeholder="জেলা বা বিভাগ খুঁজুন..."
-                  className="w-full rounded-xl border border-emerald-500/30 bg-emerald-950/70 pl-9 pr-3 py-2 text-xs text-white placeholder:text-emerald-300/60"
-                />
               </div>
-
-              <button
-                type="button"
-                onClick={detectGpsLocation}
-                disabled={gpsLoading}
-                className="flex w-full items-center gap-2.5 rounded-xl border border-emerald-400/40 bg-emerald-800/40 px-3 py-2.5 text-left text-xs font-bold text-amber-300 hover:bg-emerald-800/60 cursor-pointer"
-              >
-                <Navigation className="size-4 shrink-0" />
-                <span>
-                  {gpsLoading ? 'GPS অবস্থান খোঁজা হচ্ছে...' : 'GPS দিয়ে বর্তমান অবস্থান নির্ণয় করুন'}
-                </span>
-              </button>
+              <CalendarManager token={adminToken || undefined} />
             </div>
-
-            <div className="mt-3 flex-1 overflow-y-auto space-y-1.5 pr-1">
-              {filteredDistricts.map((d) => {
-                const selected = !gpsCoords && d.id === selectedDistrictId
-                return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => selectDistrict(d)}
-                    className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition cursor-pointer ${
-                      selected
-                        ? 'border-amber-400 bg-emerald-800/70'
-                        : 'border-emerald-500/20 bg-emerald-950/50 hover:border-emerald-400/50'
-                    }`}
-                  >
-                    <div>
-                      <p className="text-xs sm:text-sm font-bold text-white">{d.nameBn}</p>
-                      <p className="text-[10px] text-emerald-300">{d.divisionBn}</p>
-                    </div>
-                    {selected && <Check className="size-4 text-amber-300" />}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* অ্যাডমিন ও সাইট সেটিংস মডাল (শুধু অ্যাডমিন/মডারেটরের জন্য) */}
-      {adminModalOpen && isAdminUser && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-2 sm:p-4">
-          <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
-            onClick={() => {
-              setAdminModalOpen(false)
-              void loadRemoteData()
-            }}
-          />
-          <div className="relative z-10 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl shadow-2xl">
-            <div className="sticky top-0 z-20 flex items-center justify-between bg-slate-900 px-4 py-3 text-white border-b border-white/10">
-              <span className="text-sm font-bold">MBSTU ক্যালেন্ডার অ্যাডমিন ও লোগো সেটিংস</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setAdminModalOpen(false)
-                  void loadRemoteData()
-                }}
-                className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20 cursor-pointer"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <CalendarManager token={adminToken || undefined} />
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   )
 }
