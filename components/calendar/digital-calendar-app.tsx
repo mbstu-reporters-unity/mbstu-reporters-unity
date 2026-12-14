@@ -102,6 +102,18 @@ const STORAGE_TASBIH = 'mbstu_cal_tasbih_v1'
 const STORAGE_TRACKER = 'mbstu_cal_tracker_v1'
 const STORAGE_QAZA = 'mbstu_cal_qaza_v1'
 
+const ALL_CORE_TABS: Array<{ id: CalendarTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'home', label: 'হোম', icon: Home },
+  { id: 'mbstu', label: 'মাভাবিপ্রবি ক্যালেন্ডার', icon: GraduationCap },
+  { id: 'namaz', label: 'নামাজের সময়সূচি', icon: Clock },
+  { id: 'ramadan', label: 'রমজান', icon: Moon },
+  { id: 'hijri', label: 'হিজরি ও বাংলা', icon: CalendarDays },
+  { id: 'days', label: 'দিবস ও কর্মসূচি', icon: Flag },
+  { id: 'qibla', label: 'কিবলা', icon: Compass },
+  { id: 'tasbih', label: 'তাসবিহ', icon: Sparkles },
+  { id: 'tracker', label: 'নামাজ ট্র্যাকার', icon: CheckCircle2 },
+]
+
 export function DigitalCalendarApp() {
   const searchParams = useSearchParams()
   const urlTab = searchParams?.get('tab') as CalendarTab | null
@@ -511,20 +523,6 @@ export function DigitalCalendarApp() {
     )
   }, [districtSearch])
 
-  const visibleTabs = useMemo(() => {
-    return [
-      { id: 'home' as CalendarTab, label: 'হোম', icon: Home, show: true },
-      { id: 'mbstu' as CalendarTab, label: 'মাভাবিপ্রবি ক্যালেন্ডার', icon: GraduationCap, show: true },
-      { id: 'namaz' as CalendarTab, label: 'নামাজের সময়সূচি', icon: Clock, show: config.showNamazTab },
-      { id: 'ramadan' as CalendarTab, label: 'রমজান', icon: Moon, show: config.showRamadanTab },
-      { id: 'hijri' as CalendarTab, label: 'হিজরি ও বাংলা', icon: CalendarDays, show: config.showHijriTab },
-      { id: 'days' as CalendarTab, label: 'দিবস ও কর্মসূচি', icon: Flag, show: true },
-      { id: 'qibla' as CalendarTab, label: 'কিবলা', icon: Compass, show: config.showQiblaTab },
-      { id: 'tasbih' as CalendarTab, label: 'তাসবিহ', icon: Sparkles, show: config.showTasbihTab },
-      { id: 'tracker' as CalendarTab, label: 'নামাজ ট্র্যাকার', icon: CheckCircle2, show: config.showTrackerTab },
-    ].filter((t) => t.show)
-  }, [config])
-
   const changeTab = (t: CalendarTab) => {
     setActiveTab(t)
     setDrawerOpen(false)
@@ -599,7 +597,7 @@ export function DigitalCalendarApp() {
 
         {/* দ্রুত ট্যাব সুইচার */}
         <div className="mx-auto flex max-w-5xl items-center gap-1.5 overflow-x-auto px-3 pb-2 scrollbar-none sm:px-5">
-          {visibleTabs.map((tab) => {
+          {ALL_CORE_TABS.map((tab) => {
             const Icon = tab.icon
             const active = activeTab === tab.id
             return (
@@ -831,53 +829,51 @@ export function DigitalCalendarApp() {
               </div>
             </div>
 
-            {config.showTrackerTab && (
-              <div className="rounded-2xl border border-emerald-500/25 bg-[#0a2c20] p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-sm font-bold text-white inline-flex items-center gap-2">
-                    <Calendar className="size-4 text-emerald-300" />
-                    আজকের নামাজ
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => changeTab('tracker')}
-                    className="text-xs font-bold text-amber-300 hover:underline cursor-pointer"
-                  >
-                    {toBnDigits(todayCompletedCount)}/৫ আদায় →
-                  </button>
-                </div>
-                <div className="grid grid-cols-5 gap-2">
-                  {(
-                    [
-                      { key: 'fajr', label: 'ফজর' },
-                      { key: 'dhuhr', label: 'যোহর' },
-                      { key: 'asr', label: 'আসর' },
-                      { key: 'maghrib', label: 'মাগরিব' },
-                      { key: 'isha', label: 'এশা' },
-                    ] as Array<{ key: keyof PrayerLogDay; label: string }>
-                  ).map((w) => {
-                    const done = Boolean(todayLog[w.key])
-                    return (
-                      <button
-                        key={w.key}
-                        type="button"
-                        onClick={() => togglePrayerLog(w.key)}
-                        className={`flex flex-col items-center justify-center rounded-xl border py-2.5 transition cursor-pointer ${
-                          done
-                            ? 'border-emerald-400 bg-emerald-500 text-[#041d14] font-bold'
-                            : 'border-emerald-500/25 bg-emerald-950/60 text-emerald-200'
-                        }`}
-                      >
-                        <span className="flex size-6 items-center justify-center rounded-full border border-current mb-1">
-                          {done ? <Check className="size-3.5" /> : <span className="size-1.5 rounded-full bg-current opacity-50" />}
-                        </span>
-                        <span className="text-xs font-bold">{w.label}</span>
-                      </button>
-                    )
-                  })}
-                </div>
+            <div className="rounded-2xl border border-emerald-500/25 bg-[#0a2c20] p-4">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-sm font-bold text-white inline-flex items-center gap-2">
+                  <Calendar className="size-4 text-emerald-300" />
+                  আজকের নামাজ
+                </span>
+                <button
+                  type="button"
+                  onClick={() => changeTab('tracker')}
+                  className="text-xs font-bold text-amber-300 hover:underline cursor-pointer"
+                >
+                  {toBnDigits(todayCompletedCount)}/৫ আদায় →
+                </button>
               </div>
-            )}
+              <div className="grid grid-cols-5 gap-2">
+                {(
+                  [
+                    { key: 'fajr', label: 'ফজর' },
+                    { key: 'dhuhr', label: 'যোহর' },
+                    { key: 'asr', label: 'আসর' },
+                    { key: 'maghrib', label: 'মাগরিব' },
+                    { key: 'isha', label: 'এশা' },
+                  ] as Array<{ key: keyof PrayerLogDay; label: string }>
+                ).map((w) => {
+                  const done = Boolean(todayLog[w.key])
+                  return (
+                    <button
+                      key={w.key}
+                      type="button"
+                      onClick={() => togglePrayerLog(w.key)}
+                      className={`flex flex-col items-center justify-center rounded-xl border py-2.5 transition cursor-pointer ${
+                        done
+                          ? 'border-emerald-400 bg-emerald-500 text-[#041d14] font-bold'
+                          : 'border-emerald-500/25 bg-emerald-950/60 text-emerald-200'
+                      }`}
+                    >
+                      <span className="flex size-6 items-center justify-center rounded-full border border-current mb-1">
+                        {done ? <Check className="size-3.5" /> : <span className="size-1.5 rounded-full bg-current opacity-50" />}
+                      </span>
+                      <span className="text-xs font-bold">{w.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
 
             <div className="rounded-2xl border border-emerald-500/25 bg-[#0a2c20] p-4">
               <div className="flex items-center justify-between mb-3">
@@ -922,22 +918,20 @@ export function DigitalCalendarApp() {
             <div className="rounded-2xl border border-emerald-500/25 bg-[#0a2c20] p-4">
               <h2 className="text-sm font-bold text-emerald-200 mb-3">সকল ফিচার</h2>
               <div className="grid grid-cols-4 gap-2.5">
-                {visibleTabs
-                  .filter((t) => t.id !== 'home')
-                  .map((t) => {
-                    const Icon = t.icon
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => changeTab(t.id)}
-                        className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-950/60 p-2.5 text-center hover:border-amber-400/50 hover:bg-emerald-900/50 transition cursor-pointer"
-                      >
-                        <Icon className="size-5 text-emerald-300" />
-                        <span className="text-[11px] font-bold text-emerald-100 leading-tight">{t.label}</span>
-                      </button>
-                    )
-                  })}
+                {ALL_CORE_TABS.filter((t) => t.id !== 'home').map((t) => {
+                  const Icon = t.icon
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => changeTab(t.id)}
+                      className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-950/60 p-2.5 text-center hover:border-amber-400/50 hover:bg-emerald-900/50 transition cursor-pointer"
+                    >
+                      <Icon className="size-5 text-emerald-300" />
+                      <span className="text-[11px] font-bold text-emerald-100 leading-tight">{t.label}</span>
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
@@ -1310,7 +1304,7 @@ export function DigitalCalendarApp() {
         )}
       </div>
 
-      {/* স্লাইড ড্রয়ার মেনু (Portal দিয়ে সরাসরি viewport-এ রেন্ডার) */}
+      {/* স্লাইড ড্রয়ার মেনু (Portal দিয়ে সরাসরি viewport-এ) */}
       {mounted &&
         drawerOpen &&
         createPortal(
@@ -1348,7 +1342,7 @@ export function DigitalCalendarApp() {
               </div>
 
               <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
-                {visibleTabs.map((t) => {
+                {ALL_CORE_TABS.map((t) => {
                   const Icon = t.icon
                   const active = activeTab === t.id
                   return (
@@ -1469,7 +1463,7 @@ export function DigitalCalendarApp() {
           document.body
         )}
 
-      {/* অ্যাডমিন ও লোগো সেটিংস মডাল (Portal দিয়ে সরাসরি viewport-এ) */}
+      {/* অ্যাডমিন ও লোগো সেটিংস মডাল */}
       {mounted &&
         adminModalOpen &&
         isAdminUser &&
