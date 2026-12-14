@@ -11,12 +11,15 @@ import {
   Building2,
   CalendarDays,
   Camera,
+  CheckCircle2,
   Clock,
+  Compass,
   Download,
   Feather,
   FileCheck2,
   FileText,
   Film,
+  Flag,
   Globe,
   Globe2,
   GraduationCap,
@@ -32,6 +35,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  Moon,
   Newspaper,
   Phone,
   Play,
@@ -356,6 +360,83 @@ export function SiteHeader() {
           external: cl.external || /^https?:\/\//i.test(cl.href.trim()),
         }))
 
+    const calendarChildren: MenuItem[] = [
+      {
+        id: 'cal-home',
+        label: pick('আজকের সময়সূচি ও ড্যাশবোর্ড', 'Today & Dashboard'),
+        icon: CalendarDays,
+        iconClass: 'bg-emerald-600 text-white',
+        href: '/calendar?tab=home',
+      },
+      {
+        id: 'cal-mbstu',
+        label: pick('মাভাবিপ্রবি ক্যালেন্ডার (২০২৬–২৭+)', 'MBSTU Calendar (2026–27+)'),
+        icon: GraduationCap,
+        iconClass: 'bg-teal-600 text-white',
+        href: '/calendar?tab=mbstu',
+      },
+      {
+        id: 'cal-namaz',
+        label: pick('নামাজের চিরস্থায়ী সময়সূচি', 'Permanent Namaz Schedule'),
+        icon: Clock,
+        iconClass: 'bg-emerald-700 text-white',
+        href: '/calendar?tab=namaz',
+      },
+      {
+        id: 'cal-ramadan',
+        label: pick('রমজান ক্যালেন্ডার ও দোয়া', 'Ramadan Calendar & Duas'),
+        icon: Moon,
+        iconClass: 'bg-amber-600 text-white',
+        href: '/calendar?tab=ramadan',
+      },
+      {
+        id: 'cal-hijri',
+        label: pick('হিজরি ও বাংলা ক্যালেন্ডার', 'Hijri & Bengali Calendar'),
+        icon: Sparkles,
+        iconClass: 'bg-cyan-600 text-white',
+        href: '/calendar?tab=hijri',
+      },
+      {
+        id: 'cal-days',
+        label: pick('জাতীয় ও বিশেষ দিবস', 'National & Special Days'),
+        icon: Flag,
+        iconClass: 'bg-rose-600 text-white',
+        href: '/calendar?tab=days',
+      },
+      {
+        id: 'cal-qibla',
+        label: pick('কিবলা কম্পাস', 'Qibla Compass'),
+        icon: Compass,
+        iconClass: 'bg-emerald-600 text-white',
+        href: '/calendar?tab=qibla',
+      },
+      {
+        id: 'cal-tasbih',
+        label: pick('ডিজিটাল তাসবিহ', 'Digital Tasbih'),
+        icon: Star,
+        iconClass: 'bg-amber-500 text-white',
+        href: '/calendar?tab=tasbih',
+      },
+      {
+        id: 'cal-tracker',
+        label: pick('নামাজ ট্র্যাকার ও কাজা', 'Namaz Tracker & Qaza'),
+        icon: CheckCircle2,
+        iconClass: 'bg-lime-600 text-white',
+        href: '/calendar?tab=tracker',
+      },
+      ...(me && me.approved && (me.role === 'admin' || me.role === 'moderator')
+        ? [
+            {
+              id: 'cal-admin',
+              label: pick('ক্যালেন্ডার অ্যাডমিন ও লোগো সেটিংস', 'Calendar Admin & Logo Settings'),
+              icon: Settings,
+              iconClass: 'bg-slate-700 text-white',
+              href: '/admin/calendar',
+            },
+          ]
+        : []),
+    ]
+
     const adminChildren: MenuItem[] = [
       {
         id: 'admin-all',
@@ -588,6 +669,15 @@ export function SiteHeader() {
 
     return [
       ...(isVisible('home') ? [{ id: 'home', label: getLabel('home', 'হোম', 'Home'), icon: Home, iconClass: 'bg-blue-600 text-white', href: '/' }] : []),
+      {
+        id: 'digital-calendar',
+        label: pick('ডিজিটাল ক্যালেন্ডার ও সময়সূচি', 'Digital Calendar & Schedule'),
+        sublabel: pick('ক্যালেন্ডার, নামাজ, রমজান, হিজরি, দিবস, কিবলা', 'MBSTU Calendar, Namaz, Ramadan, Hijri'),
+        badge: 'NEW',
+        icon: CalendarDays,
+        iconClass: 'bg-emerald-600 text-white',
+        children: calendarChildren,
+      },
       { id: 'all-categories', label: pick('সকল ক্যাটাগরি', 'All Categories'), icon: LayoutGrid, iconClass: 'bg-rose-600 text-white', href: '/categories' },
       ...(isVisible('official-posts') ? [{ id: 'official-posts', label: getLabel('official-posts', 'দাপ্তরিক পোস্ট / Official post', 'Official Post'), icon: FileCheck2, iconClass: 'bg-cyan-700 text-white', href: '/official-posts' }] : []),
       { id: 'epaper-publications', label: pick('ই-পেপার ও প্রকাশনা', 'E-Paper & Publications'), icon: BookOpen, iconClass: 'bg-emerald-600 text-white', href: '/publications' },
@@ -666,14 +756,14 @@ export function SiteHeader() {
   return (
     <>
       <header className="site-header sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))] text-[var(--theme-text-title)] shadow-2xs backdrop-blur-xl">
-        {/* হেডারের মাঝখানে বিশাল লোগো ও ব্র্যান্ড নাম (ডানদিকের সার্চ আইকন সরিয়ে নেওয়া হয়েছে) */}
+        {/* হেডারের মাঝখানে বিশাল লোগো ও ব্র্যান্ড নাম */}
         <div className="mx-auto flex h-22 sm:h-26 max-w-7xl items-center justify-center px-2 sm:px-4">
           <div className="flex items-center justify-center min-w-0 px-0 text-center overflow-visible">
             <Logo compact />
           </div>
         </div>
 
-        {/* ক্যাটাগরি বার: যার একদম শুরুতে সার্চ আইকন যোগ করা হয়েছে এবং তার পরেই 'সর্বশেষ' */}
+        {/* ক্যাটাগরি বার */}
         <nav className="home-category-nav border-t border-[var(--theme-card-border)] bg-[var(--theme-nav-bg)]" aria-label="সংবাদ বিভাগ">
           <div className="mx-auto flex max-w-7xl items-center overflow-x-auto px-2 sm:px-4 scrollbar-none">
             <Link
@@ -685,7 +775,6 @@ export function SiteHeader() {
               <Home className="size-4" aria-hidden="true" />
             </Link>
 
-            {/* সার্চ আইকনটি ক্যাটাগরি বারের ভেতরে 'সর্বশেষ'-এর ঠিক আগে যুক্ত করা হলো */}
             <Link
               href="/search"
               aria-label="Search"
@@ -724,6 +813,13 @@ export function SiteHeader() {
               className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
             >
               {pick('নোটিশ', 'Notices')}
+            </Link>
+            <Link
+              href="/calendar"
+              aria-current={pathname === '/calendar' ? 'page' : undefined}
+              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
+            >
+              {pick('ক্যালেন্ডার', 'Calendar')}
             </Link>
             <Link
               href="/official-posts"
