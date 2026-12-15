@@ -661,6 +661,9 @@ export function SiteHeader() {
       ? [
           { id: 'my-profile', label: pick('আমার প্রোফাইল ও প্রেস কার্ড', 'My Profile & Press Card'), sublabel: me.full_name, icon: User, iconClass: 'bg-pink-600 text-white', href: `/u/${me.id}` },
           { id: 'my-dashboard', label: pick('ড্যাশবোর্ড', 'Dashboard'), icon: Settings, iconClass: 'bg-emerald-600 text-white', href: '/admin' },
+          ...(me.approved && (me.role === 'admin' || me.role === 'moderator')
+            ? [{ id: 'admin-newspapers', label: pick('নিউজপেপার অ্যাডমিন ম্যানেজার', 'Newspapers Admin Manager'), icon: Newspaper, iconClass: 'bg-teal-700 text-white', href: '/admin/newspapers' }]
+            : []),
           { id: 'my-logout', label: pick('লগআউট', 'Log Out'), icon: LogOut, iconClass: 'bg-rose-600/80 text-white', onSelect: handleLogout },
         ]
       : [
@@ -677,6 +680,14 @@ export function SiteHeader() {
         icon: CalendarDays,
         iconClass: 'bg-emerald-600 text-white',
         children: calendarChildren,
+      },
+      {
+        id: 'all-newspapers',
+        label: pick('সকল নিউজপেপার', 'All Newspapers'),
+        sublabel: pick('বাংলা, ইংরেজি, আঞ্চলিক ও টিভি মিডিয়া', 'Bangla, English, Local & Media'),
+        icon: Newspaper,
+        iconClass: 'bg-teal-600 text-white',
+        href: '/newspapers',
       },
       { id: 'all-categories', label: pick('সকল ক্যাটাগরি', 'All Categories'), icon: LayoutGrid, iconClass: 'bg-rose-600 text-white', href: '/categories' },
       ...(isVisible('official-posts') ? [{ id: 'official-posts', label: getLabel('official-posts', 'দাপ্তরিক পোস্ট / Official post', 'Official Post'), icon: FileCheck2, iconClass: 'bg-cyan-700 text-white', href: '/official-posts' }] : []),
@@ -820,6 +831,13 @@ export function SiteHeader() {
               className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
             >
               {pick('ক্যালেন্ডার', 'Calendar')}
+            </Link>
+            <Link
+              href="/newspapers"
+              aria-current={pathname === '/newspapers' ? 'page' : undefined}
+              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
+            >
+              {pick('সকল নিউজপেপার', 'All Newspapers')}
             </Link>
             <Link
               href="/official-posts"
