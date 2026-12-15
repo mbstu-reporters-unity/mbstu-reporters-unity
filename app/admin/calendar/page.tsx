@@ -24,7 +24,7 @@ export default function AdminCalendarPage() {
         }
         const me = await getMe(tok).catch(() => null)
         if (!alive) return
-        if (me && me.approved && (me.role === 'admin' || me.role === 'moderator')) {
+        if (me && me.approved && me.role === 'admin') {
           setToken(tok)
           setStatus('ok')
         } else {
@@ -68,13 +68,13 @@ export default function AdminCalendarPage() {
           <div className="rounded-2xl bg-white dark:bg-slate-900 p-8 text-center space-y-3">
             <Lock className="mx-auto size-8 text-amber-500" />
             <p className="text-sm font-bold">
-              ক্যালেন্ডার ও লোগো সেটিংস পরিবর্তন করতে অ্যাডমিন/মডারেটর হিসেবে লগইন করুন।
+              ক্যালেন্ডার ও লোগো সেটিংস শুধুমাত্র প্রধান অ্যাডমিনের জন্য সংরক্ষিত।
             </p>
             <Link
               href="/admin"
               className="inline-block rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white"
             >
-              লগইন পেজে যান
+              অ্যাডমিন ড্যাশবোর্ডে ফিরে যান
             </Link>
           </div>
         )}
