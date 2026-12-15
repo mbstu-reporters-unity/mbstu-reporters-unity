@@ -675,6 +675,14 @@ export function SiteHeader() {
         iconClass: 'bg-teal-600 text-white',
         href: '/newspapers',
       },
+      {
+        id: 'tangail-newspapers',
+        label: pick('টাঙ্গাইল নিউজপেপার', 'Tangail Newspapers'),
+        sublabel: pick('টাঙ্গাইলের ২৯টি দৈনিক, সাপ্তাহিক ও মাসিক পত্রিকা', 'Daily, Weekly & Monthly in Tangail'),
+        icon: Newspaper,
+        iconClass: 'bg-cyan-700 text-white',
+        href: '/tangail-newspapers',
+      },
       { id: 'all-categories', label: pick('সকল ক্যাটাগরি', 'All Categories'), icon: LayoutGrid, iconClass: 'bg-rose-600 text-white', href: '/categories' },
       ...(isVisible('official-posts') ? [{ id: 'official-posts', label: getLabel('official-posts', 'দাপ্তরিক পোস্ট / Official post', 'Official Post'), icon: FileCheck2, iconClass: 'bg-cyan-700 text-white', href: '/official-posts' }] : []),
       { id: 'epaper-publications', label: pick('ই-পেপার ও প্রকাশনা', 'E-Paper & Publications'), icon: BookOpen, iconClass: 'bg-emerald-600 text-white', href: '/publications' },
@@ -824,6 +832,13 @@ export function SiteHeader() {
               className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
             >
               {pick('সকল নিউজপেপার', 'All Newspapers')}
+            </Link>
+            <Link
+              href="/tangail-newspapers"
+              aria-current={pathname === '/tangail-newspapers' ? 'page' : undefined}
+              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
+            >
+              {pick('টাঙ্গাইল নিউজপেপার', 'Tangail News')}
             </Link>
             <Link
               href="/official-posts"
