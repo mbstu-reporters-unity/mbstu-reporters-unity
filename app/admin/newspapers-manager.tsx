@@ -27,6 +27,7 @@ import {
   type NewspaperScope,
   type NewspaperUiSettings,
 } from '@/lib/newspapers-data'
+import { DEFAULT_TANGAIL_NEWSPAPERS } from '@/lib/tangail-newspapers-data'
 import { uploadImage } from '@/lib/sb'
 
 const ALL_TABS = [
@@ -56,11 +57,9 @@ export function NewspapersManager({
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
-  // Filters
   const [tabFilter, setTabFilter] = useState<string>('all')
   const [query, setQuery] = useState('')
 
-  // Form state (Add or Edit)
   const [editingItem, setEditingItem] = useState<NewspaperItem | null>(null)
   const [tabGroup, setTabGroup] = useState<string>(defaultScope === 'tangail' ? 'daily' : 'bengali')
   const [subGroup, setSubGroup] = useState<string>('')
@@ -109,9 +108,9 @@ export function NewspapersManager({
 
   const mergedList = useMemo(() => {
     const dbForScope = dbItems.filter((i) => i.scope === scope)
-    if (scope === 'tangail') return dbForScope
+    const defaults = scope === 'tangail' ? DEFAULT_TANGAIL_NEWSPAPERS : DEFAULT_ALL_NEWSPAPERS
     const map = new Map<string, NewspaperItem>()
-    DEFAULT_ALL_NEWSPAPERS.forEach((item) => {
+    defaults.forEach((item) => {
       map.set(`${item.tab_group}:${item.name_bn.trim().toLowerCase()}`, item)
     })
     dbForScope.forEach((item) => {
@@ -128,7 +127,9 @@ export function NewspapersManager({
         return (
           item.name_bn.toLowerCase().includes(q) ||
           (item.name_en || '').toLowerCase().includes(q) ||
-          (item.sub_group || '').toLowerCase().includes(q)
+          (item.sub_group || '').toLowerCase().includes(q) ||
+          (item.editor_info || '').toLowerCase().includes(q) ||
+          (item.address || '').toLowerCase().includes(q)
         )
       }
       return true
@@ -241,20 +242,21 @@ export function NewspapersManager({
     }
   }
 
-  const handleSeedAllNewspapers = async () => {
+  const handleSeedScopeNewspapers = async () => {
     if (!token) return
     setSeeding(true)
     try {
+      const defaults = scope === 'tangail' ? DEFAULT_TANGAIL_NEWSPAPERS : DEFAULT_ALL_NEWSPAPERS
       const existingKeys = new Set(
         dbItems
-          .filter((d) => d.scope === 'all')
+          .filter((d) => d.scope === scope)
           .map((d) => `${d.tab_group}:${d.name_bn.trim().toLowerCase()}`)
       )
-      for (const item of DEFAULT_ALL_NEWSPAPERS) {
+      for (const item of defaults) {
         const key = `${item.tab_group}:${item.name_bn.trim().toLowerCase()}`
         if (!existingKeys.has(key)) {
           await saveNewspaperToSupabase(token, {
-            scope: 'all',
+            scope,
             tab_group: item.tab_group,
             sub_group: item.sub_group,
             name_bn: item.name_bn,
@@ -262,13 +264,22 @@ export function NewspapersManager({
             website_url: item.website_url,
             logo_url: item.logo_url,
             brand_color: item.brand_color,
+            editor_info: item.editor_info,
+            address: item.address,
+            phone: item.phone,
+            email: item.email,
             sort_order: item.sort_order,
             is_active: true,
           })
         }
       }
       await loadAll()
-      showNotice('ok', 'পিডিএফের সকল পত্রিকা সুপাবেজ ডাটাবেজে যুক্ত হয়েছে! এখন যেকোনোটি এডিট/মুছতে পারবেন।')
+      showNotice(
+        'ok',
+        scope === 'tangail'
+          ? 'টাঙ্গাইলের ২৯টি পত্রিকা সুপাবেজে যুক্ত হয়েছে! এখন যেকোনোটি এডিট/ডিলিট করতে পারবেন।'
+          : 'পিডিএফের সকল পত্রিকা সুপাবেজ ডাটাবেজে যুক্ত হয়েছে! এখন যেকোনোটি এডিট/মুছতে পারবেন।'
+      )
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'ডাটাবেজে নেওয়া যায়নি')
     } finally {
@@ -379,12 +390,12 @@ export function NewspapersManager({
               required
               value={nameBn}
               onChange={(e) => setNameBn(e.target.value)}
-              placeholder="যেমন: প্রথম আলো"
+              placeholder="যেমন: প্রথম আলো / দৈনিক মজলুমের কন্ঠ"
               className="w-full rounded-lg border border-slate-300 dark:border-white/20 bg-transparent px-3 py-2 text-xs"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold mb-1">ইংরেজি নাম (লোগো/সার্চের জন্য)</label>
+            <label className="block text-xs font-bold mb-1">ইংরেজি নাম (ঐচ্ছিক)</label>
             <input
               type="text"
               value={nameEn}
@@ -400,7 +411,7 @@ export function NewspapersManager({
               type="text"
               value={websiteUrl}
               onChange={(e) => setWebsiteUrl(e.target.value)}
-              placeholder="https://www.prothomalo.com"
+              placeholder="https://..."
               className="w-full rounded-lg border border-slate-300 dark:border-white/20 bg-transparent px-3 py-2 text-xs"
             />
           </div>
@@ -447,12 +458,12 @@ export function NewspapersManager({
           </div>
 
           <div>
-            <label className="block text-xs font-bold mb-1">সাব-গ্রুপ (যেমন: NATIONAL, ঢাকা, TV CHANNELS)</label>
+            <label className="block text-xs font-bold mb-1">সাব-গ্রুপ (যেমন: NATIONAL, ঢাকা, দৈনিক পত্রিকা)</label>
             <input
               type="text"
               value={subGroup}
               onChange={(e) => setSubGroup(e.target.value)}
-              placeholder="ফাঁকা রাখলে সাধারণ তালিকায় থাকবে"
+              placeholder="ঐচ্ছিক"
               className="w-full rounded-lg border border-slate-300 dark:border-white/20 bg-transparent px-3 py-2 text-xs"
             />
           </div>
@@ -534,7 +545,7 @@ export function NewspapersManager({
       <form onSubmit={handleSaveSettings} className="space-y-3 rounded-xl border border-slate-200 dark:border-white/10 p-4">
         <h3 className="flex items-center gap-2 text-sm font-bold text-teal-600 dark:text-teal-400">
           <Palette className="size-4" />
-          ব্যাকগ্রাউন্ড কালার ও শিরোনাম সেটিংস
+          ব্যাকগ্রাউন্ড কালার ও শিরোনাম সেটিংস ({scope === 'tangail' ? 'টাঙ্গাইল' : 'সকল নিউজপেপার'})
         </h3>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
@@ -607,17 +618,19 @@ export function NewspapersManager({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold">পত্রিকার তালিকা ({filteredList.length}টি)</h3>
-          {scope === 'all' && (
-            <button
-              type="button"
-              onClick={handleSeedAllNewspapers}
-              disabled={seeding}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
-            >
-              <Sparkles className="size-3.5" />
-              {seeding ? 'ডাটাবেজে যাচ্ছে...' : 'পিডিএফের সব পত্রিকা ডাটাবেজে নিন'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleSeedScopeNewspapers}
+            disabled={seeding}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+          >
+            <Sparkles className="size-3.5" />
+            {seeding
+              ? 'ডাটাবেজে যাচ্ছে...'
+              : scope === 'tangail'
+                ? 'টাঙ্গাইলের ২৯টি পত্রিকা ডাটাবেজে নিন'
+                : 'পিডিএফের সব পত্রিকা ডাটাবেজে নিন'}
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -677,7 +690,7 @@ export function NewspapersManager({
                     </p>
                     <p className="text-[11px] opacity-75 truncate">
                       {item.tab_group.toUpperCase()}
-                      {item.sub_group ? ` • ${item.sub_group}` : ''}
+                      {item.phone ? ` • ${item.phone}` : ''}
                       {item.website_url ? ` • ${item.website_url}` : ' • লিংক যুক্ত নেই'}
                     </p>
                   </div>
@@ -700,7 +713,7 @@ export function NewspapersManager({
                     onClick={() => startEdit(item)}
                     className="inline-flex items-center gap-1 rounded-lg bg-amber-500/20 px-2 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 cursor-pointer"
                   >
-                    <Edit3 className="size-3.5" /> লিংক/লোগো
+                    <Edit3 className="size-3.5" /> এডিট / লিংক
                   </button>
                   {item.from_db && (
                     <button
