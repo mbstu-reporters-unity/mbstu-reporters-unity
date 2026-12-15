@@ -1359,8 +1359,8 @@ export default function AdminPage() {
         { id: "notices", label: "ডিজিটাল নোটিশ", icon: Bell, noticeAccess: true },
         { id: "ticker", label: "ব্রেকিং টিকার", icon: Radio, adminOnly: true },
         { id: "content_hub", label: "টাইমলাইন, ফ্যাক্ট-চেক ও প্রকাশনা", icon: BookOpen, adminOnly: true },
-        { id: "newspapers_manager", label: "নিউজপেপার ম্যানেজার (সকল ও টাঙ্গাইল)", icon: Newspaper, modOrAdmin: true },
-        { id: "calendar_manager", label: "ডিজিটাল ক্যালেন্ডার ও লোগো", icon: CalendarDays, modOrAdmin: true },
+        { id: "newspapers_manager", label: "নিউজপেপার ম্যানেজার (সকল ও টাঙ্গাইল)", icon: Newspaper, adminOnly: true },
+        { id: "calendar_manager", label: "ডিজিটাল ক্যালেন্ডার ও লোগো", icon: CalendarDays, adminOnly: true },
         { id: "resource_manager", label: "রিসোর্স সেন্টার ম্যানেজার", icon: BookOpen, adminOnly: true },
         { id: "event_manager", label: "ইভেন্ট ও সার্টিফিকেট ম্যানেজার", icon: CalendarDays, adminOnly: true },
         { id: "feedback_newsletter", label: "যোগাযোগ, অভিযোগ ও নিউজলেটার", icon: Mail, adminOnly: true },
@@ -1625,11 +1625,11 @@ export default function AdminPage() {
           <ContentHubManager token={token} shrink={shrink} />
         )}
 
-        {tab === "newspapers_manager" && canPublishMain && (
+        {tab === "newspapers_manager" && isAdmin && (
           <NewspapersManager token={token} defaultScope="all" />
         )}
 
-        {tab === "calendar_manager" && canPublishMain && (
+        {tab === "calendar_manager" && isAdmin && (
           <CalendarManager token={token} />
         )}
 
