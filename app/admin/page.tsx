@@ -56,6 +56,8 @@ import CouncilArchiveManager from "./council-archive-manager"
 import AlumniOpportunityManager from "./alumni-opportunity-manager"
 import AdManager from "./ad-manager"
 import OfficialPostManager from "./official-post-manager"
+import { CalendarManager } from "./calendar-manager"
+import { NewspapersManager } from "./newspapers-manager"
 import NewsPhotocardStudio from "../../components/admin/news-photocard-studio"
 import ImageSection, { useImageSection } from "../../components/portal/image-section"
 import { GlobalTextStudio } from "../../components/portal/global-text-studio"
@@ -173,6 +175,7 @@ type Tab =
   | "resource_manager" | "event_manager" | "feedback_newsletter" | "polls_podcast" | "backup_export"
   | "newsroom" | "council_archive" | "ad_manager"
   | "alumni_opportunities"
+  | "newspapers_manager" | "calendar_manager"
   | "users_teacher" | "users_student" | "users_staff" | "users_reporter"
 
 type NavItem = {
@@ -347,7 +350,6 @@ export default function AdminPage() {
     return communityPages.filter((cp) => cp.creator_id === me?.id)
   }, [isAdmin, communityPages, me?.id])
 
-  // মোবাইল সাইডবার খোলা থাকলে অ্যান্ড্রয়েড ব্যাক বাটনে শুধু সাইডবার বন্ধ হবে
   useEffect(() => {
     if (typeof window === "undefined") return
     const w = window as AdminHistoryWindow
@@ -384,7 +386,6 @@ export default function AdminPage() {
     }
   }, [sidebarOpen])
 
-  // অ্যান্ড্রয়েড ও ব্রাউজার হিস্ট্রি সিঙ্ক: ড্যাশবোর্ডে ব্যাক বাটন চাপলে আগের ট্যাবে যাবে
   useEffect(() => {
     if (typeof window === "undefined") return
 
@@ -405,7 +406,6 @@ export default function AdminPage() {
       const stack = w.__mbstuModalStack || []
       const topModal = stack[stack.length - 1]
 
-      // যদি মোবাইল সাইডবার শীর্ষে থাকে, তবে সাইডবার বন্ধ করবে
       if (topModal === ADMIN_SIDEBAR_MODAL_ID && sidebarOpenRef.current) {
         w.__mbstuModalStack = stack.filter((id) => id !== ADMIN_SIDEBAR_MODAL_ID)
         hasSidebarHistoryRef.current = false
@@ -413,7 +413,6 @@ export default function AdminPage() {
         return
       }
 
-      // যদি কোনো মডাল (যেমন Photocard Studio বা FB Post Composer) খোলা থাকে, তবে ট্যাব বদলাবে না
       if (stack.length > 0) {
         return
       }
@@ -452,7 +451,6 @@ export default function AdminPage() {
       setPBloodGroup(parsedBio.bloodGroup || "")
       setPPressId(parsedBio.pressId || "")
 
-      // URL-এ যদি ইতিমধ্যে কোনো নির্দিষ্ট ট্যাব থাকে, সেটা অগ্রাধিকার পাবে
       const searchTab = typeof window !== "undefined" ? (new URLSearchParams(window.location.search).get("tab") as Tab) : null
 
       if (searchTab) {
@@ -1315,7 +1313,6 @@ export default function AdminPage() {
   }
 
   if (!me) return null
-
   const canManage = (p: Post) => Boolean(isAdmin || p.user_id === me.id)
   const isClubCategory = category.includes("ক্লাব") || category.includes("Club")
 
@@ -1362,6 +1359,8 @@ export default function AdminPage() {
         { id: "notices", label: "ডিজিটাল নোটিশ", icon: Bell, noticeAccess: true },
         { id: "ticker", label: "ব্রেকিং টিকার", icon: Radio, adminOnly: true },
         { id: "content_hub", label: "টাইমলাইন, ফ্যাক্ট-চেক ও প্রকাশনা", icon: BookOpen, adminOnly: true },
+        { id: "newspapers_manager", label: "নিউজপেপার ম্যানেজার (সকল ও টাঙ্গাইল)", icon: Newspaper, modOrAdmin: true },
+        { id: "calendar_manager", label: "ডিজিটাল ক্যালেন্ডার ও লোগো", icon: CalendarDays, modOrAdmin: true },
         { id: "resource_manager", label: "রিসোর্স সেন্টার ম্যানেজার", icon: BookOpen, adminOnly: true },
         { id: "event_manager", label: "ইভেন্ট ও সার্টিফিকেট ম্যানেজার", icon: CalendarDays, adminOnly: true },
         { id: "feedback_newsletter", label: "যোগাযোগ, অভিযোগ ও নিউজলেটার", icon: Mail, adminOnly: true },
@@ -1424,7 +1423,6 @@ export default function AdminPage() {
     },
   ]
 
-  // অ্যান্ড্রয়েড সিস্টেমে ট্যাব পরিবর্তনের সময় ব্রাউজার হিস্ট্রি স্টেট যোগ করা
   const selectTab = (t: Tab) => {
     setTab(t)
     window.scrollTo({ top: 0, behavior: "smooth" })
@@ -1434,7 +1432,6 @@ export default function AdminPage() {
       const url = new URL(window.location.href)
       const currentUrlTab = url.searchParams.get("tab")
 
-      // সাইডবার খোলা থেকে ট্যাব বেছে নিলে সাইডবারের হিস্ট্রি স্টেটটি নতুন ট্যাবে প্রতিস্থাপন করে
       if (hasSidebarHistoryRef.current) {
         hasSidebarHistoryRef.current = false
         w.__mbstuModalStack = (w.__mbstuModalStack || []).filter(
@@ -1626,6 +1623,14 @@ export default function AdminPage() {
 
         {tab === "content_hub" && isAdmin && (
           <ContentHubManager token={token} shrink={shrink} />
+        )}
+
+        {tab === "newspapers_manager" && canPublishMain && (
+          <NewspapersManager token={token} defaultScope="all" />
+        )}
+
+        {tab === "calendar_manager" && canPublishMain && (
+          <CalendarManager token={token} />
         )}
 
         {tab === "resource_manager" && isAdmin && (
