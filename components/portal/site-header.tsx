@@ -424,17 +424,6 @@ export function SiteHeader() {
         iconClass: 'bg-lime-600 text-white',
         href: '/calendar?tab=tracker',
       },
-      ...(me && me.approved && (me.role === 'admin' || me.role === 'moderator')
-        ? [
-            {
-              id: 'cal-admin',
-              label: pick('ক্যালেন্ডার অ্যাডমিন ও লোগো সেটিংস', 'Calendar Admin & Logo Settings'),
-              icon: Settings,
-              iconClass: 'bg-slate-700 text-white',
-              href: '/admin/calendar',
-            },
-          ]
-        : []),
     ]
 
     const adminChildren: MenuItem[] = [
@@ -661,9 +650,6 @@ export function SiteHeader() {
       ? [
           { id: 'my-profile', label: pick('আমার প্রোফাইল ও প্রেস কার্ড', 'My Profile & Press Card'), sublabel: me.full_name, icon: User, iconClass: 'bg-pink-600 text-white', href: `/u/${me.id}` },
           { id: 'my-dashboard', label: pick('ড্যাশবোর্ড', 'Dashboard'), icon: Settings, iconClass: 'bg-emerald-600 text-white', href: '/admin' },
-          ...(me.approved && (me.role === 'admin' || me.role === 'moderator')
-            ? [{ id: 'admin-newspapers', label: pick('নিউজপেপার অ্যাডমিন ম্যানেজার', 'Newspapers Admin Manager'), icon: Newspaper, iconClass: 'bg-teal-700 text-white', href: '/admin/newspapers' }]
-            : []),
           { id: 'my-logout', label: pick('লগআউট', 'Log Out'), icon: LogOut, iconClass: 'bg-rose-600/80 text-white', onSelect: handleLogout },
         ]
       : [
