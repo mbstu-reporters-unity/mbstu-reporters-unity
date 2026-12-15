@@ -5,7 +5,6 @@ import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import {
   ArrowLeft,
-  Bookmark,
   ExternalLink,
   Heart,
   Menu,
@@ -13,7 +12,6 @@ import {
   Newspaper,
   RotateCcw,
   Search,
-  Settings,
   Sun,
   X,
 } from 'lucide-react'
@@ -25,16 +23,14 @@ import {
   type NewspaperItem,
   type NewspaperUiSettings,
 } from '@/lib/newspapers-data'
-import { getMe, isTokenExpired, refreshSession } from '@/lib/sb'
-import { NewspapersManager } from '@/app/admin/newspapers-manager'
 
 type TabKey = 'bengali' | 'english' | 'local' | 'other'
 
-const TABS: Array<{ key: TabKey; labelBn: string; labelEn: string }> = [
-  { key: 'bengali', labelBn: 'বাংলা', labelEn: 'BENGALI' },
-  { key: 'english', labelBn: 'ইংরেজি', labelEn: 'ENGLISH' },
-  { key: 'local', labelBn: 'লোকাল', labelEn: 'LOCAL' },
-  { key: 'other', labelBn: 'অন্যান্য', labelEn: 'OTHER' },
+const TABS: Array<{ key: TabKey; labelEn: string }> = [
+  { key: 'bengali', labelEn: 'BENGALI' },
+  { key: 'english', labelEn: 'ENGLISH' },
+  { key: 'local', labelEn: 'LOCAL' },
+  { key: 'other', labelEn: 'OTHER' },
 ]
 
 const STORAGE_BOOKMARKS = 'mbstu_newspaper_bookmarks_v1'
@@ -54,11 +50,6 @@ export function AllNewspapersApp() {
   const [darkMode, setDarkMode] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
-  // Admin modal
-  const [adminToken, setAdminToken] = useState<string | null>(null)
-  const [isAdminUser, setIsAdminUser] = useState(false)
-  const [adminModalOpen, setAdminModalOpen] = useState(false)
-
   const loadData = useCallback(async () => {
     const [items, settings] = await Promise.all([
       fetchNewspapersFromSupabase('all'),
@@ -76,24 +67,7 @@ export function AllNewspapersApp() {
       const savedDark = localStorage.getItem(STORAGE_DARK)
       if (savedDark === 'true') setDarkMode(true)
     } catch {}
-
     void loadData()
-
-    ;(async () => {
-      try {
-        let tok = localStorage.getItem('mbstu_admin_token') || ''
-        if (tok && isTokenExpired(tok)) {
-          tok = (await refreshSession()) || ''
-        }
-        if (tok) {
-          const me = await getMe(tok).catch(() => null)
-          if (me && me.approved && (me.role === 'admin' || me.role === 'moderator')) {
-            setAdminToken(tok)
-            setIsAdminUser(true)
-          }
-        }
-      } catch {}
-    })()
   }, [loadData])
 
   const mergedNewspapers = useMemo(() => {
@@ -127,7 +101,6 @@ export function AllNewspapersApp() {
     })
   }, [mergedNewspapers, activeTab, bookmarksOnly, bookmarkedIds, query])
 
-  // Group by sub_group preserving appearance order
   const groupedSections = useMemo(() => {
     const groups: Array<{ title: string; items: NewspaperItem[] }> = []
     const indexMap = new Map<string, number>()
@@ -167,8 +140,8 @@ export function AllNewspapersApp() {
   const handleCardClick = (item: NewspaperItem) => {
     const raw = (item.website_url || '').trim()
     if (!raw) {
-      setToast(`"${item.name_bn}"-এর লিংক এখনো যুক্ত করা হয়নি। অ্যাডমিন প্যানেল থেকে লিংক যোগ করুন।`)
-      setTimeout(() => setToast(null), 3500)
+      setToast(`"${item.name_bn}"-এর লিংক এখনো যুক্ত করা হয়নি।`)
+      setTimeout(() => setToast(null), 3000)
       return
     }
     const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
@@ -185,7 +158,6 @@ export function AllNewspapersApp() {
       }`}
       style={{ backgroundColor: pageBg }}
     >
-      {/* অ্যাপের মতো টপ হেডার ও ৪টি ট্যাব (পরিবর্তিত ব্যাকগ্রাউন্ড কালারসহ) */}
       <div
         className="hero-daylight-dark-surface sticky top-0 z-30 text-white shadow-md"
         style={{ backgroundColor: headerBg }}
@@ -214,16 +186,6 @@ export function AllNewspapersApp() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {isAdminUser && (
-              <button
-                type="button"
-                onClick={() => setAdminModalOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1.5 text-xs font-black text-slate-950 hover:bg-amber-300 transition cursor-pointer"
-              >
-                <Settings className="size-3.5" />
-                <span className="hidden sm:inline">লিংক / লোগো</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={() => setSearchOpen((v) => !v)}
@@ -258,7 +220,6 @@ export function AllNewspapersApp() {
           </div>
         </div>
 
-        {/* সার্চ বার */}
         {searchOpen && (
           <div className="mx-auto max-w-4xl px-3 pb-2.5 sm:px-4">
             <div className="relative">
@@ -283,7 +244,6 @@ export function AllNewspapersApp() {
           </div>
         )}
 
-        {/* ৪-ট্যাব বার (BENGALI | ENGLISH | LOCAL | OTHER) */}
         <div className="mx-auto grid max-w-4xl grid-cols-4 text-center text-xs sm:text-sm font-bold">
           {TABS.map((t) => {
             const active = !bookmarksOnly && activeTab === t.key
@@ -309,7 +269,6 @@ export function AllNewspapersApp() {
         </div>
       </div>
 
-      {/* টোস্ট নোটিশ */}
       {toast && (
         <div className="mx-auto mt-3 max-w-4xl px-3 sm:px-4">
           <div className="rounded-xl border border-amber-400 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-900 shadow">
@@ -318,7 +277,6 @@ export function AllNewspapersApp() {
         </div>
       )}
 
-      {/* মূল ২-কলাম নিউজপেপার গ্রিড */}
       <div className="mx-auto max-w-4xl px-3 py-4 sm:px-4 space-y-5">
         {groupedSections.length === 0 ? (
           <div className="rounded-2xl border border-slate-300/40 bg-white/80 dark:bg-slate-900/70 p-8 text-center text-sm font-bold">
@@ -409,7 +367,6 @@ export function AllNewspapersApp() {
         )}
       </div>
 
-      {/* বাম পাশের ড্রয়ার মেনু (PDF Page 5 এর আদলে) */}
       {mounted &&
         drawerOpen &&
         createPortal(
@@ -496,20 +453,6 @@ export function AllNewspapersApp() {
                   <span>বুকমার্ক রিসেট করুন</span>
                 </button>
 
-                {isAdminUser && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDrawerOpen(false)
-                      setAdminModalOpen(true)
-                    }}
-                    className="flex w-full items-center gap-3 rounded-xl bg-amber-500/15 px-3 py-2.5 text-amber-700 dark:text-amber-300 cursor-pointer"
-                  >
-                    <Settings className="size-4" />
-                    <span>অ্যাডমিন: লিংক ও লোগো যোগ</span>
-                  </button>
-                )}
-
                 <div className="my-2 border-t border-slate-200 dark:border-white/10" />
 
                 <Link
@@ -521,39 +464,6 @@ export function AllNewspapersApp() {
                 </Link>
               </div>
             </aside>
-          </div>,
-          document.body
-        )}
-
-      {/* অ্যাডমিন পপআপ মডাল */}
-      {mounted &&
-        adminModalOpen &&
-        isAdminUser &&
-        createPortal(
-          <div className="fixed inset-0 z-[150] flex h-[100dvh] items-center justify-center p-2 sm:p-4">
-            <div
-              className="fixed inset-0 bg-black/75 backdrop-blur-sm"
-              onClick={() => {
-                setAdminModalOpen(false)
-                void loadData()
-              }}
-            />
-            <div className="relative z-10 max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 shadow-2xl">
-              <div className="sticky top-0 z-20 flex items-center justify-between bg-slate-900 px-4 py-3 text-white border-b border-white/10">
-                <span className="text-sm font-bold">সকল নিউজপেপার — অ্যাডমিন ও লোগো সেটিংস</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminModalOpen(false)
-                    void loadData()
-                  }}
-                  className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20 cursor-pointer"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-              <NewspapersManager token={adminToken || undefined} defaultScope="all" />
-            </div>
           </div>,
           document.body
         )}
