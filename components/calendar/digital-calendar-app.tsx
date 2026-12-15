@@ -25,7 +25,6 @@ import {
   Moon,
   Navigation,
   Search,
-  Settings,
   Sparkles,
   Sun,
   X,
@@ -59,7 +58,6 @@ import {
   type CalendarEventItem,
   type CalendarEventType,
 } from '@/lib/mbstu-calendar-data'
-import { getMe, isTokenExpired, refreshSession } from '@/lib/sb'
 import {
   DaysView,
   HijriView,
@@ -71,7 +69,6 @@ import {
   type PrayerLogDay,
   type QazaCounts,
 } from './calendar-subtabs'
-import { CalendarManager } from '@/app/admin/calendar-manager'
 
 export type CalendarTab =
   | 'home'
@@ -133,10 +130,6 @@ export function DigitalCalendarApp() {
 
   const [config, setConfig] = useState<CalendarConfig>(DEFAULT_CALENDAR_CONFIG)
   const [dbEvents, setDbEvents] = useState<CalendarEventItem[]>([])
-
-  const [adminToken, setAdminToken] = useState<string | null>(null)
-  const [isAdminUser, setIsAdminUser] = useState(false)
-  const [adminModalOpen, setAdminModalOpen] = useState(false)
 
   const [viewYear, setViewYear] = useState<number>(2026)
   const [viewMonth, setViewMonth] = useState<number>(11)
@@ -219,22 +212,6 @@ export function DigitalCalendarApp() {
     const timer = setInterval(() => setNow(new Date()), 1000)
 
     void loadRemoteData()
-
-    ;(async () => {
-      try {
-        let tok = localStorage.getItem('mbstu_admin_token') || ''
-        if (tok && isTokenExpired(tok)) {
-          tok = (await refreshSession()) || ''
-        }
-        if (tok) {
-          const me = await getMe(tok).catch(() => null)
-          if (me && me.approved && (me.role === 'admin' || me.role === 'moderator')) {
-            setAdminToken(tok)
-            setIsAdminUser(true)
-          }
-        }
-      } catch {}
-    })()
 
     return () => clearInterval(timer)
   }, [loadRemoteData])
@@ -574,16 +551,6 @@ export function DigitalCalendarApp() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {isAdminUser && (
-              <button
-                type="button"
-                onClick={() => setAdminModalOpen(true)}
-                className="inline-flex items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/20 px-2.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/30 transition cursor-pointer"
-              >
-                <Settings className="size-3.5" />
-                <span className="hidden sm:inline">অ্যাডমিন / লোগো</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -1304,7 +1271,7 @@ export function DigitalCalendarApp() {
         )}
       </div>
 
-      {/* স্লাইড ড্রয়ার মেনু (Portal দিয়ে সরাসরি viewport-এ) */}
+      {/* স্লাইড ড্রয়ার মেনু (অ্যাডমিন সেটিংস লিংক ছাড়া সম্পূর্ণ পরিচ্ছন্ন) */}
       {mounted &&
         drawerOpen &&
         createPortal(
@@ -1362,20 +1329,6 @@ export function DigitalCalendarApp() {
                   )
                 })}
 
-                {isAdminUser && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDrawerOpen(false)
-                      setAdminModalOpen(true)
-                    }}
-                    className="mt-2 flex w-full items-center gap-3 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-2.5 text-left text-xs font-bold text-amber-200 cursor-pointer"
-                  >
-                    <Settings className="size-4 shrink-0" />
-                    <span>অ্যাডমিন ও লোগো সেটিংস</span>
-                  </button>
-                )}
-
                 <Link
                   href="/"
                   className="mt-2 flex w-full items-center gap-3 rounded-xl border border-emerald-500/20 px-3 py-2.5 text-xs font-bold text-emerald-200 hover:bg-emerald-900/50"
@@ -1389,7 +1342,7 @@ export function DigitalCalendarApp() {
           document.body
         )}
 
-      {/* অবস্থান নির্বাচন মডাল (Portal দিয়ে একদম স্ক্রিনের মাঝখানে) */}
+      {/* অবস্থান নির্বাচন মডাল */}
       {mounted &&
         locationModalOpen &&
         createPortal(
@@ -1458,39 +1411,6 @@ export function DigitalCalendarApp() {
                   )
                 })}
               </div>
-            </div>
-          </div>,
-          document.body
-        )}
-
-      {/* অ্যাডমিন ও লোগো সেটিংস মডাল */}
-      {mounted &&
-        adminModalOpen &&
-        isAdminUser &&
-        createPortal(
-          <div className="fixed inset-0 z-[150] flex h-[100dvh] items-center justify-center p-2 sm:p-4">
-            <div
-              className="fixed inset-0 bg-black/75 backdrop-blur-sm"
-              onClick={() => {
-                setAdminModalOpen(false)
-                void loadRemoteData()
-              }}
-            />
-            <div className="relative z-10 max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 shadow-2xl">
-              <div className="sticky top-0 z-20 flex items-center justify-between bg-slate-900 px-4 py-3 text-white border-b border-white/10">
-                <span className="text-sm font-bold">MBSTU ক্যালেন্ডার অ্যাডমিন ও লোগো সেটিংস</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminModalOpen(false)
-                    void loadRemoteData()
-                  }}
-                  className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20 cursor-pointer"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-              <CalendarManager token={adminToken || undefined} />
             </div>
           </div>,
           document.body
