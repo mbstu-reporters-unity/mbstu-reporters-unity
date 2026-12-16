@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -118,7 +118,20 @@ export function DigitalCalendarApp() {
   const [mounted, setMounted] = useState(false)
   const [activeTab, setActiveTab] = useState<CalendarTab>('home')
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [drawerDragX, setDrawerDragX] = useState(0)
   const [locationModalOpen, setLocationModalOpen] = useState(false)
+  const [stickyTop, setStickyTop] = useState(0)
+
+  const tabsContainerRef = useRef<HTMLDivElement>(null)
+  const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const drawerTouchRef = useRef<{
+    startX: number
+    startY: number
+    startTime: number
+    lastDx: number
+    lock: 'none' | 'horizontal' | 'vertical'
+  } | null>(null)
+
   const [districtSearch, setDistrictSearch] = useState('')
   const [selectedDistrictId, setSelectedDistrictId] = useState<string>('tangail')
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number; label: string } | null>(null)
@@ -162,6 +175,62 @@ export function DigitalCalendarApp() {
       setActiveTab(urlTab)
     }
   }, [urlTab])
+
+  // মূল সাইটের স্টিকি ক্যাটাগরি বারের নিচে ক্যালেন্ডার হেডারকে সঠিকভাবে বসানো
+  useEffect(() => {
+    const updateStickyTop = () => {
+      const nav = document.querySelector('.home-category-nav') as HTMLElement | null
+      const header = document.querySelector('header.site-header') as HTMLElement | null
+      const target = nav || header
+      if (!target) {
+        setStickyTop(0)
+        return
+      }
+      const rect = target.getBoundingClientRect()
+      const next = Math.max(0, Math.round(rect.bottom))
+      setStickyTop((prev) => (prev === next ? prev : next))
+    }
+
+    updateStickyTop()
+    window.addEventListener('scroll', updateStickyTop, { passive: true })
+    window.addEventListener('resize', updateStickyTop)
+
+    const observeEl =
+      document.querySelector('.home-category-nav') || document.querySelector('header.site-header')
+    const ro =
+      typeof ResizeObserver !== 'undefined' && observeEl
+        ? new ResizeObserver(updateStickyTop)
+        : null
+    if (ro && observeEl) ro.observe(observeEl)
+
+    return () => {
+      window.removeEventListener('scroll', updateStickyTop)
+      window.removeEventListener('resize', updateStickyTop)
+      ro?.disconnect()
+    }
+  }, [])
+
+  // অ্যাক্টিভ ট্যাবটি হরাইজন্টাল বারে মাঝখানে স্ক্রল করে আনা
+  useEffect(() => {
+    const container = tabsContainerRef.current
+    const btn = tabButtonRefs.current[activeTab]
+    if (!container || !btn) return
+    const targetLeft = btn.offsetLeft - container.clientWidth / 2 + btn.clientWidth / 2
+    container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' })
+  }, [activeTab])
+
+  // Escape কী চেপে ড্রয়ার বা মডাল বন্ধ করা
+  useEffect(() => {
+    if (!drawerOpen && !locationModalOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (locationModalOpen) setLocationModalOpen(false)
+        else if (drawerOpen) setDrawerOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [drawerOpen, locationModalOpen])
 
   const loadRemoteData = useCallback(async () => {
     const [events, cfg] = await Promise.all([
@@ -503,6 +572,7 @@ export function DigitalCalendarApp() {
   const changeTab = (t: CalendarTab) => {
     setActiveTab(t)
     setDrawerOpen(false)
+    setDrawerDragX(0)
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href)
       url.searchParams.set('tab', t)
@@ -511,10 +581,63 @@ export function DigitalCalendarApp() {
     }
   }
 
+  const handleDrawerTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return
+    drawerTouchRef.current = {
+      startX: e.touches[0].clientX,
+      startY: e.touches[0].clientY,
+      startTime: Date.now(),
+      lastDx: 0,
+      lock: 'none',
+    }
+  }
+
+  const handleDrawerTouchMove = (e: React.TouchEvent) => {
+    const t = drawerTouchRef.current
+    if (!t || e.touches.length !== 1) return
+    const dx = e.touches[0].clientX - t.startX
+    const dy = e.touches[0].clientY - t.startY
+
+    if (t.lock === 'none') {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        t.lock = 'vertical'
+        return
+      }
+      if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+        t.lock = 'horizontal'
+      }
+    }
+
+    if (t.lock === 'horizontal') {
+      const clamped = Math.min(0, dx)
+      t.lastDx = clamped
+      setDrawerDragX(clamped)
+    }
+  }
+
+  const handleDrawerTouchEnd = () => {
+    const t = drawerTouchRef.current
+    drawerTouchRef.current = null
+    if (!t || t.lock !== 'horizontal') {
+      if (drawerDragX !== 0) setDrawerDragX(0)
+      return
+    }
+    const dist = Math.abs(t.lastDx)
+    const elapsed = Math.max(1, Date.now() - t.startTime)
+    const velocity = dist / elapsed
+    setDrawerDragX(0)
+    if (dist > 60 || (dist > 28 && velocity > 0.35)) {
+      setDrawerOpen(false)
+    }
+  }
+
   return (
     <div className="hero-daylight-dark-surface relative min-h-[calc(100vh-110px)] bg-gradient-to-b from-[#07261c] via-[#051d15] to-[#03130d] text-slate-100 pb-20 sm:pb-12">
-      {/* অ্যাপের টপ-বার */}
-      <div className="sticky top-0 z-30 border-b border-emerald-500/20 bg-[#062218]/95 backdrop-blur-xl">
+      {/* অ্যাপের টপ-বার (মূল সাইটের স্টিকি ক্যাটাগরি বারের ঠিক নিচে স্টিকি থাকবে) */}
+      <div
+        style={{ top: `${stickyTop}px` }}
+        className="sticky z-30 border-b border-emerald-500/20 bg-[#062218]/95 backdrop-blur-xl transition-[top] duration-150"
+      >
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -563,13 +686,19 @@ export function DigitalCalendarApp() {
         </div>
 
         {/* দ্রুত ট্যাব সুইচার */}
-        <div className="mx-auto flex max-w-5xl items-center gap-1.5 overflow-x-auto px-3 pb-2 scrollbar-none sm:px-5">
+        <div
+          ref={tabsContainerRef}
+          className="mx-auto flex max-w-5xl items-center gap-1.5 overflow-x-auto px-3 pb-2 scrollbar-none sm:px-5"
+        >
           {ALL_CORE_TABS.map((tab) => {
             const Icon = tab.icon
             const active = activeTab === tab.id
             return (
               <button
                 key={tab.id}
+                ref={(el) => {
+                  tabButtonRefs.current[tab.id] = el
+                }}
                 type="button"
                 onClick={() => changeTab(tab.id)}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${
@@ -1133,7 +1262,7 @@ export function DigitalCalendarApp() {
                 </div>
               </div>
 
-              <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              <div className="flex flex-wrap gap-1.5 pb-1">
                 {[
                   { key: 'all', label: 'সবগুলো' },
                   { key: 'university_holiday', label: 'ক্লাস ও অফিস ছুটি' },
@@ -1271,16 +1400,32 @@ export function DigitalCalendarApp() {
         )}
       </div>
 
-      {/* স্লাইড ড্রয়ার মেনু (অ্যাডমিন সেটিংস লিংক ছাড়া সম্পূর্ণ পরিচ্ছন্ন) */}
+      {/* স্লাইড ড্রয়ার মেনু (বামে সোয়াইপ করে বন্ধ করার সুবিধাসহ) */}
       {mounted &&
         drawerOpen &&
         createPortal(
-          <div className="hero-daylight-dark-surface fixed inset-0 z-[130] flex h-[100dvh]">
+          <div
+            className="hero-daylight-dark-surface fixed inset-0 z-[130] flex h-[100dvh] overscroll-contain"
+            role="dialog"
+            aria-modal="true"
+            aria-label="ডিজিটাল ক্যালেন্ডার মেনু"
+          >
             <div
-              className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+              className="fixed inset-0 bg-black/65 backdrop-blur-sm touch-none"
               onClick={() => setDrawerOpen(false)}
             />
-            <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-emerald-500/25 bg-[#062218] text-white shadow-2xl">
+            <aside
+              onTouchStart={handleDrawerTouchStart}
+              onTouchMove={handleDrawerTouchMove}
+              onTouchEnd={handleDrawerTouchEnd}
+              onTouchCancel={handleDrawerTouchEnd}
+              style={
+                drawerDragX < 0
+                  ? { transform: `translateX(${drawerDragX}px)`, transition: 'none' }
+                  : undefined
+              }
+              className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-emerald-500/25 bg-[#062218] text-white shadow-2xl touch-pan-y overscroll-contain"
+            >
               <div className="border-b border-emerald-500/20 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -1302,13 +1447,14 @@ export function DigitalCalendarApp() {
                     type="button"
                     onClick={() => setDrawerOpen(false)}
                     className="rounded-lg p-1.5 hover:bg-emerald-900 cursor-pointer shrink-0"
+                    aria-label="মেনু বন্ধ করুন"
                   >
                     <X className="size-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
+              <div className="flex-1 overflow-y-auto p-2.5 space-y-1 overscroll-y-contain">
                 {ALL_CORE_TABS.map((t) => {
                   const Icon = t.icon
                   const active = activeTab === t.id
@@ -1346,9 +1492,14 @@ export function DigitalCalendarApp() {
       {mounted &&
         locationModalOpen &&
         createPortal(
-          <div className="hero-daylight-dark-surface fixed inset-0 z-[140] flex h-[100dvh] items-center justify-center p-3 sm:p-4">
+          <div
+            className="hero-daylight-dark-surface fixed inset-0 z-[140] flex h-[100dvh] items-center justify-center p-3 sm:p-4 overscroll-contain"
+            role="dialog"
+            aria-modal="true"
+            aria-label="অবস্থান নির্বাচন"
+          >
             <div
-              className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+              className="fixed inset-0 bg-black/70 backdrop-blur-sm touch-none"
               onClick={() => setLocationModalOpen(false)}
             />
             <div className="relative z-10 flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-emerald-500/30 bg-[#07261c] p-4 text-white shadow-2xl">
@@ -1358,6 +1509,7 @@ export function DigitalCalendarApp() {
                   type="button"
                   onClick={() => setLocationModalOpen(false)}
                   className="rounded-lg p-1.5 text-emerald-200 hover:bg-emerald-900 cursor-pointer"
+                  aria-label="বন্ধ করুন"
                 >
                   <X className="size-4" />
                 </button>
@@ -1388,7 +1540,7 @@ export function DigitalCalendarApp() {
                 </button>
               </div>
 
-              <div className="mt-3 min-h-0 flex-1 overflow-y-auto space-y-1.5 pr-1">
+              <div className="mt-3 min-h-0 flex-1 overflow-y-auto space-y-1.5 pr-1 overscroll-y-contain">
                 {filteredDistricts.map((d) => {
                   const selected = !gpsCoords && d.id === selectedDistrictId
                   return (
