@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -12,6 +12,7 @@ import {
   CalendarDays,
   Camera,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Compass,
   Download,
@@ -185,6 +186,8 @@ export function SiteHeader() {
   const [tipOpen, setTipOpen] = useState(false)
   const [installPromptEvent, setInstallPromptEvent] = useState<any>(null)
   const { count: bookmarkCount } = useBookmarks()
+  const navScrollRef = useRef<HTMLDivElement>(null)
+  const [canScrollNavRight, setCanScrollNavRight] = useState(false)
 
   const [clubsList, setClubsList] = useState<ClubItem[]>([])
   const [categoriesList, setCategoriesList] = useState<string[]>([])
@@ -297,6 +300,18 @@ export function SiteHeader() {
       window.removeEventListener('mbstu-emergency-updated', onEmergencyUpdated)
     }
   }, [])
+
+  const updateNavScrollHint = useCallback(() => {
+    const el = navScrollRef.current
+    if (!el) return
+    setCanScrollNavRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8)
+  }, [])
+
+  useEffect(() => {
+    updateNavScrollHint()
+    window.addEventListener('resize', updateNavScrollHint)
+    return () => window.removeEventListener('resize', updateNavScrollHint)
+  }, [categoriesList, updateNavScrollHint])
 
   const handleInstallApp = useCallback(async () => {
     if (!installPromptEvent) return
@@ -760,108 +775,132 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className="site-header sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))] text-[var(--theme-text-title)] shadow-2xs backdrop-blur-xl">
-        {/* হেডারের মাঝখানে বিশাল লোগো ও ব্র্যান্ড নাম */}
-        <div className="mx-auto flex h-22 sm:h-26 max-w-7xl items-center justify-center px-2 sm:px-4">
-          <div className="flex items-center justify-center min-w-0 px-0 text-center overflow-visible">
-            <Logo compact />
+      <header className="site-header contents">
+        {/* স্ক্রলিংয়ের সময় লোগোর অংশটি স্বাভাবিকভাবে উপরে সরে যাবে */}
+        <div className="w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))] text-[var(--theme-text-title)] backdrop-blur-xl">
+          <div className="mx-auto flex h-20 sm:h-26 max-w-7xl items-center justify-center px-2 sm:px-4">
+            <div className="flex items-center justify-center min-w-0 w-full px-0 text-center overflow-visible">
+              <Logo compact />
+            </div>
           </div>
         </div>
 
-        {/* ক্যাটাগরি বার */}
-        <nav className="home-category-nav border-t border-[var(--theme-card-border)] bg-[var(--theme-nav-bg)]" aria-label="সংবাদ বিভাগ">
-          <div className="mx-auto flex max-w-7xl items-center overflow-x-auto px-2 sm:px-4 scrollbar-none">
-            <Link
-              href="/"
-              aria-label={pick('হোম', 'Home')}
-              aria-current={pathname === '/' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3 py-2.5 text-sm font-bold text-[var(--theme-text-title)] transition hover:text-[var(--theme-brand)]"
+        {/* স্ক্রলিংয়ের সময় শুধু ক্যাটাগরি বারটি উপরে স্টিকি থাকবে */}
+        <nav
+          className="home-category-nav sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-nav-bg)]/95 text-[var(--theme-text-title)] shadow-2xs backdrop-blur-xl"
+          aria-label="সংবাদ বিভাগ"
+        >
+          <div className="relative mx-auto max-w-7xl">
+            <div
+              ref={navScrollRef}
+              onScroll={updateNavScrollHint}
+              className="flex items-center overflow-x-auto scroll-smooth px-2 pr-8 sm:px-4 scrollbar-none"
             >
-              <Home className="size-4" aria-hidden="true" />
-            </Link>
+              <Link
+                href="/"
+                aria-label={pick('হোম', 'Home')}
+                aria-current={pathname === '/' ? 'page' : undefined}
+                className="home-category-nav-link shrink-0 px-3 py-2.5 text-sm font-bold text-[var(--theme-text-title)] transition hover:text-[var(--theme-brand)]"
+              >
+                <Home className="size-4" aria-hidden="true" />
+              </Link>
 
-            <Link
-              href="/search"
-              aria-label="Search"
-              aria-current={pathname === '/search' ? 'page' : undefined}
-              title={pick('সংবাদ অনুসন্ধান করুন', 'Search News')}
-              className="home-category-nav-link shrink-0 flex items-center gap-1 px-3 py-2.5 text-sm font-bold text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] transition whitespace-nowrap border-r border-[var(--theme-card-border)] mr-1"
-            >
-              <Search className="size-4 text-[var(--theme-brand)] shrink-0" />
-              <span className="hidden sm:inline">{pick('অনুসন্ধান', 'Search')}</span>
-            </Link>
+              <Link
+                href="/search"
+                aria-label="Search"
+                aria-current={pathname === '/search' ? 'page' : undefined}
+                title={pick('সংবাদ অনুসন্ধান করুন', 'Search News')}
+                className="home-category-nav-link shrink-0 flex items-center gap-1 px-3 py-2.5 text-sm font-bold text-[var(--theme-text-title)] hover:text-[var(--theme-brand)] transition whitespace-nowrap border-r border-[var(--theme-card-border)] mr-1"
+              >
+                <Search className="size-4 text-[var(--theme-brand)] shrink-0" />
+                <span className="hidden sm:inline">{pick('অনুসন্ধান', 'Search')}</span>
+              </Link>
 
-            <Link
-              href="/news"
-              aria-current={pathname === '/news' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-black text-[#c8102e] whitespace-nowrap"
-            >
-              {pick('সর্বশেষ', 'Latest')}
-            </Link>
-            <Link
-              href="/publications"
-              aria-current={pathname === '/publications' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
-            >
-              {pick('ই-পেপার', 'E-Paper')}
-            </Link>
-            <Link
-              href="/editorial"
-              aria-current={pathname === '/editorial' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
-            >
-              {pick('মতামত', 'Opinion')}
-            </Link>
-            <Link
-              href="/notices"
-              aria-current={pathname === '/notices' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
-            >
-              {pick('নোটিশ', 'Notices')}
-            </Link>
-            <Link
-              href="/calendar"
-              aria-current={pathname === '/calendar' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
-            >
-              {pick('ক্যালেন্ডার', 'Calendar')}
-            </Link>
-            <Link
-              href="/newspapers"
-              aria-current={pathname === '/newspapers' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
-            >
-              {pick('সকল নিউজপেপার', 'All Newspapers')}
-            </Link>
-            <Link
-              href="/tangail-newspapers"
-              aria-current={pathname === '/tangail-newspapers' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
-            >
-              {pick('টাঙ্গাইল নিউজপেপার', 'Tangail News')}
-            </Link>
-            <Link
-              href="/official-posts"
-              aria-current={pathname === '/official-posts' ? 'page' : undefined}
-              className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
-            >
-              {pick('দাপ্তরিক পোস্ট / Official post', 'Official Post')}
-            </Link>
-            {categoryNavigation.map((category) => {
-              const encodedHref = `/category/${encodeURIComponent(category)}`
-              const isActive =
-                pathname === encodedHref || decodedPathname === `/category/${category}`
-              return (
-                <Link
-                  key={category}
-                  href={encodedHref}
-                  aria-current={isActive ? 'page' : undefined}
-                  className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
-                >
-                  {category}
-                </Link>
-              )
-            })}
+              <Link
+                href="/news"
+                aria-current={pathname === '/news' ? 'page' : undefined}
+                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-black text-[#c8102e] whitespace-nowrap"
+              >
+                {pick('সর্বশেষ', 'Latest')}
+              </Link>
+              <Link
+                href="/publications"
+                aria-current={pathname === '/publications' ? 'page' : undefined}
+                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
+              >
+                {pick('ই-পেপার', 'E-Paper')}
+              </Link>
+              <Link
+                href="/editorial"
+                aria-current={pathname === '/editorial' ? 'page' : undefined}
+                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
+              >
+                {pick('মতামত', 'Opinion')}
+              </Link>
+              <Link
+                href="/notices"
+                aria-current={pathname === '/notices' ? 'page' : undefined}
+                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
+              >
+                {pick('নোটিশ', 'Notices')}
+              </Link>
+              <Link
+                href="/calendar"
+                aria-current={pathname === '/calendar' ? 'page' : undefined}
+                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
+              >
+                {pick('ক্যালেন্ডার', 'Calendar')}
+              </Link>
+              <Link
+                href="/newspapers"
+                aria-current={pathname === '/newspapers' ? 'page' : undefined}
+                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
+              >
+                {pick('সকল নিউজপেপার', 'All Newspapers')}
+              </Link>
+              <Link
+                href="/tangail-newspapers"
+                aria-current={pathname === '/tangail-newspapers' ? 'page' : undefined}
+                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
+              >
+                {pick('টাঙ্গাইল নিউজপেপার', 'Tangail News')}
+              </Link>
+              <Link
+                href="/official-posts"
+                aria-current={pathname === '/official-posts' ? 'page' : undefined}
+                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
+              >
+                {pick('দাপ্তরিক পোস্ট / Official post', 'Official Post')}
+              </Link>
+              {categoryNavigation.map((category) => {
+                const encodedHref = `/category/${encodeURIComponent(category)}`
+                const isActive =
+                  pathname === encodedHref || decodedPathname === `/category/${category}`
+                return (
+                  <Link
+                    key={category}
+                    href={encodedHref}
+                    aria-current={isActive ? 'page' : undefined}
+                    className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
+                  >
+                    {category}
+                  </Link>
+                )
+              })}
+            </div>
+
+            {canScrollNavRight && (
+              <button
+                type="button"
+                aria-label={pick('ডানে আরও দেখুন', 'Scroll categories right')}
+                onClick={() => {
+                  navScrollRef.current?.scrollBy({ left: 160, behavior: 'smooth' })
+                }}
+                className="absolute right-0 top-0 bottom-0 flex items-center bg-gradient-to-l from-[var(--theme-nav-bg)] via-[var(--theme-nav-bg)]/90 to-transparent pl-4 pr-1.5 text-[var(--theme-brand)] cursor-pointer"
+              >
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </nav>
       </header>
@@ -932,26 +971,7 @@ export function SiteHeader() {
 
           <button
             type="button"
-            onClick={() => {
-              if (typeof window !== 'undefined') {
-                try {
-                  const url = new URL(window.location.href)
-                  if (!url.searchParams.has('mbstu_menu')) {
-                    url.searchParams.set('mbstu_menu', '0')
-                    const prev =
-                      window.history.state && typeof window.history.state === 'object'
-                        ? (window.history.state as Record<string, unknown>)
-                        : {}
-                    window.history.pushState(
-                      { ...prev, mbstuMenuOpen: true, mbstuMenuDepth: 0 },
-                      '',
-                      `${url.pathname}${url.search}${url.hash}`
-                    )
-                  }
-                } catch {}
-              }
-              setMenuOpen(true)
-            }}
+            onClick={() => setMenuOpen(true)}
             aria-expanded={menuOpen}
             aria-label={pick('আরও মেনু', 'More menu')}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 cursor-pointer ${
