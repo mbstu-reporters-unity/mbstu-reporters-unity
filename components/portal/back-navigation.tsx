@@ -1,11 +1,11 @@
 'use client'
 
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, Home, ChevronRight } from 'lucide-react'
 import { Tx, useLang } from '@/lib/i18n'
-import { getInternalHistoryDepth } from './scroll-position-restoration'
+import { canInternalGoForward, getInternalHistoryDepth } from './scroll-position-restoration'
 
 export interface BreadcrumbItem {
   label: ReactNode
@@ -94,6 +94,20 @@ export function BackNavigation({
   const router = useRouter()
   const pathname = usePathname() || '/'
   const { pick } = useLang()
+  const [hasForward, setHasForward] = useState(false)
+
+  useEffect(() => {
+    const syncForwardState = () => {
+      setHasForward(canInternalGoForward())
+    }
+    syncForwardState()
+    window.addEventListener('mbstu-history-change', syncForwardState)
+    window.addEventListener('popstate', syncForwardState)
+    return () => {
+      window.removeEventListener('mbstu-history-change', syncForwardState)
+      window.removeEventListener('popstate', syncForwardState)
+    }
+  }, [pathname])
 
   const resolvedItems = useMemo<BreadcrumbItem[]>(() => {
     if (items.length > 0) return items
@@ -140,7 +154,7 @@ export function BackNavigation({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3 py-2 text-[var(--theme-text-body)] shadow-sm select-none">
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={handleStepBack}
@@ -152,8 +166,16 @@ export function BackNavigation({
         {canShowForward && (
           <button
             type="button"
-            onClick={() => router.forward()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] active:scale-95 border border-[var(--theme-card-border)] px-3 py-1.5 text-xs font-bold text-[var(--theme-text-title)] hover:text-[var(--theme-brand-contrast,#ffffff)] transition-all duration-200 cursor-pointer"
+            disabled={!hasForward}
+            aria-disabled={!hasForward}
+            onClick={() => {
+              if (hasForward) router.forward()
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-card-border)] px-3 py-1.5 text-xs font-bold transition-all duration-200 ${
+              hasForward
+                ? 'bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] active:scale-95 text-[var(--theme-text-title)] hover:text-[var(--theme-brand-contrast,#ffffff)] cursor-pointer'
+                : 'bg-[var(--theme-surface-2,var(--theme-card-bg))] text-[var(--theme-text-body)] opacity-45 cursor-not-allowed'
+            }`}
           >
             <span><Tx bn="পরবর্তী পৃষ্ঠায় যান" en="Go to the next page" /></span>
             <ArrowRight className="size-3.5" />
