@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
   SB_URL, SB_KEY,
@@ -255,9 +255,17 @@ export default function AdminPage() {
 
   const [tab, setTab] = useState<Tab>("send_submission")
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarDragX, setSidebarDragX] = useState(0)
   const sidebarOpenRef = useRef(false)
   sidebarOpenRef.current = sidebarOpen
   const hasSidebarHistoryRef = useRef(false)
+  const sidebarTouchRef = useRef<{
+    startX: number
+    startY: number
+    startTime: number
+    lastDx: number
+    lock: "none" | "horizontal" | "vertical"
+  } | null>(null)
 
   const [posts, setPosts] = useState<Post[]>([])
   const [pending, setPending] = useState<PendingComment[]>([])
@@ -350,6 +358,16 @@ export default function AdminPage() {
     return communityPages.filter((cp) => cp.creator_id === me?.id)
   }, [isAdmin, communityPages, me?.id])
 
+  // Escape কী চেপে মোবাইল সাইডবার বন্ধ করা
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSidebarOpen(false)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [sidebarOpen])
+
   useEffect(() => {
     if (typeof window === "undefined") return
     const w = window as AdminHistoryWindow
@@ -370,6 +388,7 @@ export default function AdminPage() {
         }
       }
     } else {
+      setSidebarDragX(0)
       w.__mbstuModalStack = (w.__mbstuModalStack || []).filter(
         (id) => id !== ADMIN_SIDEBAR_MODAL_ID
       )
@@ -425,9 +444,11 @@ export default function AdminPage() {
       const current = readTabFromUrl()
       if (current) {
         setTab(current)
+        window.scrollTo({ top: 0, behavior: "smooth" })
       } else if (me) {
         const hasMain = (me.role === "admin" || me.role === "moderator") && me.approved
         setTab(hasMain ? "posts" : "send_submission")
+        window.scrollTo({ top: 0, behavior: "smooth" })
       }
     }
 
@@ -1034,6 +1055,56 @@ export default function AdminPage() {
     try { await fn(); await refresh(token, me) } catch (e) { await fail(e) }
   }
 
+  const handleSidebarTouchStart = (e: React.TouchEvent) => {
+    if (!sidebarOpen || e.touches.length !== 1) return
+    sidebarTouchRef.current = {
+      startX: e.touches[0].clientX,
+      startY: e.touches[0].clientY,
+      startTime: Date.now(),
+      lastDx: 0,
+      lock: "none",
+    }
+  }
+
+  const handleSidebarTouchMove = (e: React.TouchEvent) => {
+    const t = sidebarTouchRef.current
+    if (!t || e.touches.length !== 1) return
+    const dx = e.touches[0].clientX - t.startX
+    const dy = e.touches[0].clientY - t.startY
+
+    if (t.lock === "none") {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        t.lock = "vertical"
+        return
+      }
+      if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+        t.lock = "horizontal"
+      }
+    }
+
+    if (t.lock === "horizontal") {
+      const clamped = Math.min(0, dx)
+      t.lastDx = clamped
+      setSidebarDragX(clamped)
+    }
+  }
+
+  const handleSidebarTouchEnd = () => {
+    const t = sidebarTouchRef.current
+    sidebarTouchRef.current = null
+    if (!t || t.lock !== "horizontal") {
+      if (sidebarDragX !== 0) setSidebarDragX(0)
+      return
+    }
+    const dist = Math.abs(t.lastDx)
+    const elapsed = Math.max(1, Date.now() - t.startTime)
+    const velocity = dist / elapsed
+    setSidebarDragX(0)
+    if (dist > 60 || (dist > 28 && velocity > 0.35)) {
+      setSidebarOpen(false)
+    }
+  }
+
   if (!ready) return null
 
   if (!token) {
@@ -1311,8 +1382,7 @@ export default function AdminPage() {
       </main>
     )
   }
-
-  if (!me) return null
+if (!me) return null
   const canManage = (p: Post) => Boolean(isAdmin || p.user_id === me.id)
   const isClubCategory = category.includes("ক্লাব") || category.includes("Club")
 
@@ -1423,6 +1493,9 @@ export default function AdminPage() {
     },
   ]
 
+  const activeNavLabel =
+    navigationGroups.flatMap((g) => g.items).find((it) => it.id === tab)?.label || null
+
   const selectTab = (t: Tab) => {
     setTab(t)
     window.scrollTo({ top: 0, behavior: "smooth" })
@@ -1487,11 +1560,20 @@ export default function AdminPage() {
       </header>
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-slate-900 text-white flex flex-col border-r border-slate-800 shadow-xl transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        onTouchStart={handleSidebarTouchStart}
+        onTouchMove={handleSidebarTouchMove}
+        onTouchEnd={handleSidebarTouchEnd}
+        onTouchCancel={handleSidebarTouchEnd}
+        style={
+          sidebarOpen && sidebarDragX < 0
+            ? { transform: `translateX(${sidebarDragX}px)`, transition: "none" }
+            : undefined
+        }
+        className={`fixed inset-y-0 left-0 z-50 h-[100dvh] lg:h-auto w-72 bg-slate-900 text-white flex flex-col border-r border-slate-800 shadow-xl touch-pan-y overscroll-contain ${
+          sidebarOpen && sidebarDragX < 0 ? "" : "transition-transform duration-300 ease-in-out "
+        }${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:static lg:translate-x-0`}
       >
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div className="p-4 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             {me.avatar_url ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -1506,12 +1588,12 @@ export default function AdminPage() {
               <p className="text-[11px] text-cyan-300 font-semibold">{userRoleText}</p>
             </div>
           </div>
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 text-slate-400 hover:text-white">
+          <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 text-slate-400 hover:text-white" aria-label="মেনু বন্ধ করুন">
             <X className="size-5" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 space-y-4 scrollbar-none text-xs">
+        <div className="flex-1 overflow-y-auto p-3 space-y-4 scrollbar-none text-xs overscroll-y-contain">
           {navigationGroups.map((grp, gi) => {
             const visibleItems = grp.items.filter((it) => {
               if (it.adminOnly) return Boolean(isAdmin)
@@ -1562,7 +1644,7 @@ export default function AdminPage() {
           })}
         </div>
 
-        <div className="p-3 border-t border-slate-800 flex items-center justify-between text-xs bg-slate-950/60">
+        <div className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-800 flex items-center justify-between text-xs bg-slate-950/80">
           <Link href="/search" className="flex items-center gap-1.5 text-slate-300 hover:text-cyan-300 font-semibold">
             <Search className="size-3.5" />
             <span>অনুসন্ধান</span>
@@ -1579,11 +1661,17 @@ export default function AdminPage() {
       </aside>
 
       {sidebarOpen && (
-        <div onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden" />
+        <div onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs touch-none lg:hidden" />
       )}
 
       <main className="admin-shell flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-5xl mx-auto w-full space-y-4">
-        <BackNavigation items={[{ label: "ড্যাশবোর্ড" }]} />
+        <BackNavigation
+          items={
+            activeNavLabel
+              ? [{ label: "ড্যাশবোর্ড", href: "/admin" }, { label: activeNavLabel }]
+              : [{ label: "ড্যাশবোর্ড" }]
+          }
+        />
         {msg && (
           <div className="p-3 bg-emerald-50 text-emerald-900 border border-emerald-300 rounded-2xl text-xs sm:text-sm font-bold text-center shadow-xs">
             {msg}
