@@ -38,7 +38,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
 export function useLang() {
   const { lang, setLang } = useContext(Ctx)
   /** pick(বাংলা, English) — বর্তমান ভাষার লেখাটি ফেরত দেয় */
-  const pick = (bn: string, en: string) => (lang === 'bn' ? bn : en)
+  const pick = useCallback((bn: string, en: string) => (lang === 'bn' ? bn : en), [lang])
   return { lang, setLang, pick }
 }
 
@@ -48,13 +48,17 @@ export function Tx({ bn, en }: { bn: ReactNode; en: ReactNode }) {
   return <>{lang === 'bn' ? bn : en}</>
 }
 
-/* ---------- স্বয়ংক্রিয় অনুবাদ (সেকশনের শিরোনাম ইত্যাদির জন্য) ---------- */
+/* ---------- স্বয়ংক্রিয় অনুবাদ (সেকশনের শিরোনাম ও ক্যাটাগরির জন্য) ---------- */
 
-// [বাংলা, English] জোড়া। এখানে নতুন জোড়া যোগ করলেই Tr সেটা অনুবাদ করবে।
+function norm(s: string): string {
+  return s.trim().normalize('NFC')
+}
+
+// [বাংলা, English] জোড়া। এখানে নতুন জোড়া যোগ করলেই Tr ও translate সেটা অনুবাদ করবে।
 const PAIRS: [string, string][] = [
   ['নেতৃত্বের বার্তা', 'Leadership Messages'],
   [
-    "মাভাবিপ্রবি রিপোর্টার্স ইউনিটির নেতৃত্বের বার্তা — নির্ভীক, নিরপেক্ষ ও তথ্যনির্ভর ক্যাম্পাস সাংবাদিকতায় অঙ্গীকারবদ্ধ।",
+    'মাভাবিপ্রবি রিপোর্টার্স ইউনিটির নেতৃত্বের বার্তা — নির্ভীক, নিরপেক্ষ ও তথ্যনির্ভর ক্যাম্পাস সাংবাদিকতায় অঙ্গীকারবদ্ধ।',
     "Messages from the leadership of MBSTU Reporters' Unity — committed to fearless, fair and factual campus journalism.",
   ],
   ['ডিজিটাল নোটিশ বোর্ড', 'Notice Board'],
@@ -76,10 +80,63 @@ const PAIRS: [string, string][] = [
   ],
   ['ক্লাব', 'Clubs'],
   ['সংবাদ', 'News'],
+
+  // সংবাদের সকল ক্যাটাগরি
+  ['ক্যাম্পাস ও শিক্ষাঙ্গন', 'Campus & Education'],
+  ['ক্যাম্পাস ও শিক্ষাজীবন', 'Campus & Academic Life'],
+  ['ক্যাম্পাস ক্লাব', 'Campus Clubs'],
+  ['দাপ্তরিক পোস্ট', 'Official Post'],
+  ['একাডেমিক', 'Academic'],
+  ['গবেষণা', 'Research'],
+  ['খেলাধুলা', 'Sports'],
+  ['সংস্কৃতি', 'Culture'],
+  ['পরিবেশ', 'Environment'],
+  ['প্রশাসন', 'Administration'],
+  ['শিক্ষার্থীদের সমস্যা', 'Student Issues'],
+  ['চাকরি', 'Jobs & Careers'],
+  ['অনুসন্ধানী প্রতিবেদন', 'Investigative Reports'],
+  ['বিচার', 'Law & Judiciary'],
+  ['ফিচার', 'Feature'],
+  ['বিশ্লেষণ', 'Analysis'],
+  ['সাক্ষাৎকার', 'Interview'],
+  ['ফ্যাক্ট-চেক', 'Fact-Check'],
+  ['সম্পাদকীয় ও মতামত', 'Editorial & Opinion'],
+  ['শিক্ষা', 'Education'],
+  ['জাতীয়', 'National'],
+  ['সারাদেশ', 'Across Bangladesh'],
+  ['রাজনীতি', 'Politics'],
+  ['বিনোদন', 'Entertainment'],
+  ['অর্থনীতি', 'Economy'],
+  ['লাইফস্টাইল', 'Lifestyle'],
+  ['বিশেষ সংবাদ', 'Special Reports'],
+  ['আন্তর্জাতিক ও বিশ্ব সংবাদ', 'International & World'],
+  ['আজকের নামাজ,সেহরি ও ইফতার', "Today's Prayer, Sehri & Iftar"],
+  ['আজকের নামাজ, সেহরি ও ইফতার', "Today's Prayer, Sehri & Iftar"],
+  ['ইসলাম ও জীবন', 'Islam & Life'],
+  ['বিজ্ঞান ও প্রযুক্তি', 'Science & Technology'],
+  ['পরিবহন', 'Transport'],
+  ['সোশ্যাল মিডিয়া', 'Social Media'],
+  ['উচ্চ শিক্ষা ও স্কলারশিপ', 'Higher Education & Scholarships'],
+  ['প্রথম ও শেষ পাতা', 'First & Last Page'],
+  ['শিক্ষার্থী কর্নার', 'Student Corner'],
+
+  // বিশ্ববিদ্যালয় প্রশাসন ক্যাটাগরি
+  ['শীর্ষ প্রশাসন ও নীতি নির্ধারণী পদ', 'Top Administration & Policy Positions'],
+  ['প্রশাসনিক দপ্তরসমূহ', 'Administrative Offices'],
+  ['বিশেষায়িত কেন্দ্র ও সেল', 'Specialized Centers & Cells'],
+  ['একাডেমিক ও অন্যান্য প্রশাসন', 'Academic & Other Administration'],
+
+  // প্রকাশনা ও ই-পেপার ফিল্টার
+  ['ম্যাগাজিন', 'Magazine'],
+  ['বুলেটিন', 'Bulletin'],
+  ['জার্নাল', 'Journal'],
+  ['ই-বুক', 'E-Book'],
+  ['বার্ষিক প্রতিবেদন', 'Annual Report'],
+  ['সাময়িকী', 'Periodical'],
 ]
 
-const TO_EN = new Map(PAIRS.map(([bn, en]) => [bn, en]))
-const TO_BN = new Map(PAIRS.map(([bn, en]) => [en, bn]))
+const TO_EN = new Map(PAIRS.map(([bn, en]) => [norm(bn), en]))
+const TO_BN = new Map(PAIRS.map(([bn, en]) => [norm(en), norm(bn)]))
 
 // ছোট লেবেল (eyebrow): ইংরেজিতে যেমন আছে তেমনই, বাংলায় আলাদা ছোট রূপ
 const EYEBROW_BN: Record<string, string> = {
@@ -92,14 +149,14 @@ const EYEBROW_BN: Record<string, string> = {
 }
 
 export function translate(text: string, lang: Lang): string {
-  const k = text.trim()
+  const k = norm(text)
   if (lang === 'en') {
     const m = k.match(/^(.+) বিভাগের সর্বশেষ সংবাদ$/)
-    if (m) return `Latest news in ${TO_EN.get(m[1]) ?? m[1]}`
+    if (m) return `Latest news in ${TO_EN.get(norm(m[1])) ?? m[1]}`
     return TO_EN.get(k) ?? text
   }
   const m = k.match(/^Latest news in (.+)$/)
-  if (m) return `${TO_BN.get(m[1]) ?? m[1]} বিভাগের সর্বশেষ সংবাদ`
+  if (m) return `${TO_BN.get(norm(m[1])) ?? m[1]} বিভাগের সর্বশেষ সংবাদ`
   return TO_BN.get(k) ?? text
 }
 
