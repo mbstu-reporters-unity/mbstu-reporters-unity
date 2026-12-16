@@ -971,7 +971,26 @@ export function SiteHeader() {
 
           <button
             type="button"
-            onClick={() => setMenuOpen(true)}
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                try {
+                  const url = new URL(window.location.href)
+                  if (!url.searchParams.has('mbstu_menu')) {
+                    url.searchParams.set('mbstu_menu', '0')
+                    const prev =
+                      window.history.state && typeof window.history.state === 'object'
+                        ? (window.history.state as Record<string, unknown>)
+                        : {}
+                    window.history.pushState(
+                      { ...prev, mbstuMenuOpen: true },
+                      '',
+                      `${url.pathname}${url.search}${url.hash}`
+                    )
+                  }
+                } catch {}
+              }
+              setMenuOpen(true)
+            }}
             aria-expanded={menuOpen}
             aria-label={pick('আরও মেনু', 'More menu')}
             className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95 cursor-pointer ${
