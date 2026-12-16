@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import {
@@ -43,12 +43,22 @@ export function AllNewspapersApp() {
   const [uiSettings, setUiSettings] = useState<NewspaperUiSettings>(DEFAULT_NEWSPAPER_UI_SETTINGS)
 
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [drawerDragX, setDrawerDragX] = useState(0)
+  const [stickyTop, setStickyTop] = useState(0)
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [bookmarksOnly, setBookmarksOnly] = useState(false)
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([])
   const [darkMode, setDarkMode] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+
+  const drawerTouchRef = useRef<{
+    startX: number
+    startY: number
+    startTime: number
+    lastDx: number
+    lock: 'none' | 'horizontal' | 'vertical'
+  } | null>(null)
 
   const loadData = useCallback(async () => {
     const [items, settings] = await Promise.all([
@@ -69,6 +79,50 @@ export function AllNewspapersApp() {
     } catch {}
     void loadData()
   }, [loadData])
+
+  // মূল সাইটের স্টিকি ক্যাটাগরি বারের নিচে পত্রিকার ট্যাব বার সঠিকভাবে স্টিকি রাখা
+  useEffect(() => {
+    const updateStickyTop = () => {
+      const nav = document.querySelector('.home-category-nav') as HTMLElement | null
+      const header = document.querySelector('header.site-header') as HTMLElement | null
+      const target = nav || header
+      if (!target) {
+        setStickyTop(0)
+        return
+      }
+      const rect = target.getBoundingClientRect()
+      const next = Math.max(0, Math.round(rect.bottom))
+      setStickyTop((prev) => (prev === next ? prev : next))
+    }
+
+    updateStickyTop()
+    window.addEventListener('scroll', updateStickyTop, { passive: true })
+    window.addEventListener('resize', updateStickyTop)
+
+    const observeEl =
+      document.querySelector('.home-category-nav') || document.querySelector('header.site-header')
+    const ro =
+      typeof ResizeObserver !== 'undefined' && observeEl
+        ? new ResizeObserver(updateStickyTop)
+        : null
+    if (ro && observeEl) ro.observe(observeEl)
+
+    return () => {
+      window.removeEventListener('scroll', updateStickyTop)
+      window.removeEventListener('resize', updateStickyTop)
+      ro?.disconnect()
+    }
+  }, [])
+
+  // Escape কী চেপে ড্রয়ার বন্ধ করা
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [drawerOpen])
 
   const mergedNewspapers = useMemo(() => {
     const map = new Map<string, NewspaperItem>()
@@ -137,6 +191,14 @@ export function AllNewspapersApp() {
     } catch {}
   }
 
+  const switchTab = (tab: TabKey) => {
+    setBookmarksOnly(false)
+    setActiveTab(tab)
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+
   const handleCardClick = (item: NewspaperItem) => {
     const raw = (item.website_url || '').trim()
     if (!raw) {
@@ -146,6 +208,56 @@ export function AllNewspapersApp() {
     }
     const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
     window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
+  const handleDrawerTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return
+    drawerTouchRef.current = {
+      startX: e.touches[0].clientX,
+      startY: e.touches[0].clientY,
+      startTime: Date.now(),
+      lastDx: 0,
+      lock: 'none',
+    }
+  }
+
+  const handleDrawerTouchMove = (e: React.TouchEvent) => {
+    const t = drawerTouchRef.current
+    if (!t || e.touches.length !== 1) return
+    const dx = e.touches[0].clientX - t.startX
+    const dy = e.touches[0].clientY - t.startY
+
+    if (t.lock === 'none') {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        t.lock = 'vertical'
+        return
+      }
+      if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+        t.lock = 'horizontal'
+      }
+    }
+
+    if (t.lock === 'horizontal') {
+      const clamped = Math.min(0, dx)
+      t.lastDx = clamped
+      setDrawerDragX(clamped)
+    }
+  }
+
+  const handleDrawerTouchEnd = () => {
+    const t = drawerTouchRef.current
+    drawerTouchRef.current = null
+    if (!t || t.lock !== 'horizontal') {
+      if (drawerDragX !== 0) setDrawerDragX(0)
+      return
+    }
+    const dist = Math.abs(t.lastDx)
+    const elapsed = Math.max(1, Date.now() - t.startTime)
+    const velocity = dist / elapsed
+    setDrawerDragX(0)
+    if (dist > 60 || (dist > 28 && velocity > 0.35)) {
+      setDrawerOpen(false)
+    }
   }
 
   const headerBg = uiSettings.all_header_bg || '#0b6e7d'
@@ -159,8 +271,8 @@ export function AllNewspapersApp() {
       style={{ backgroundColor: pageBg }}
     >
       <div
-        className="hero-daylight-dark-surface sticky top-0 z-30 text-white shadow-md"
-        style={{ backgroundColor: headerBg }}
+        className="hero-daylight-dark-surface sticky z-30 text-white shadow-md transition-[top] duration-150"
+        style={{ backgroundColor: headerBg, top: `${stickyTop}px` }}
       >
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -196,7 +308,10 @@ export function AllNewspapersApp() {
             </button>
             <button
               type="button"
-              onClick={() => setBookmarksOnly((v) => !v)}
+              onClick={() => {
+                setBookmarksOnly((v) => !v)
+                if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
               className={`relative flex size-9 items-center justify-center rounded-lg transition cursor-pointer ${
                 bookmarksOnly ? 'bg-rose-500 text-white' : 'bg-white/10 text-white hover:bg-white/20'
               }`}
@@ -236,6 +351,7 @@ export function AllNewspapersApp() {
                   type="button"
                   onClick={() => setQuery('')}
                   className="absolute right-2.5 top-2 text-slate-500 cursor-pointer"
+                  aria-label="খোঁজা মুছুন"
                 >
                   <X className="size-4" />
                 </button>
@@ -251,10 +367,7 @@ export function AllNewspapersApp() {
               <button
                 key={t.key}
                 type="button"
-                onClick={() => {
-                  setBookmarksOnly(false)
-                  setActiveTab(t.key)
-                }}
+                onClick={() => switchTab(t.key)}
                 className={`relative py-2.5 transition cursor-pointer ${
                   active ? 'text-white' : 'text-white/75 hover:text-white'
                 }`}
@@ -370,13 +483,27 @@ export function AllNewspapersApp() {
       {mounted &&
         drawerOpen &&
         createPortal(
-          <div className="fixed inset-0 z-[130] flex h-[100dvh]">
+          <div
+            className="fixed inset-0 z-[130] flex h-[100dvh] overscroll-contain"
+            role="dialog"
+            aria-modal="true"
+            aria-label="পত্রিকা মেনু"
+          >
             <div
-              className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm touch-none"
               onClick={() => setDrawerOpen(false)}
             />
             <aside
-              className={`relative z-10 flex h-full w-72 max-w-[85vw] flex-col shadow-2xl ${
+              onTouchStart={handleDrawerTouchStart}
+              onTouchMove={handleDrawerTouchMove}
+              onTouchEnd={handleDrawerTouchEnd}
+              onTouchCancel={handleDrawerTouchEnd}
+              style={
+                drawerDragX < 0
+                  ? { transform: `translateX(${drawerDragX}px)`, transition: 'none' }
+                  : undefined
+              }
+              className={`relative z-10 flex h-full w-72 max-w-[85vw] flex-col shadow-2xl touch-pan-y overscroll-contain ${
                 darkMode ? 'hero-daylight-dark-surface bg-slate-900 text-white' : 'bg-white text-slate-900'
               }`}
             >
@@ -388,6 +515,7 @@ export function AllNewspapersApp() {
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   className="absolute right-3 top-3 rounded-lg bg-white/15 p-1.5 text-white cursor-pointer"
+                  aria-label="মেনু বন্ধ করুন"
                 >
                   <X className="size-4" />
                 </button>
@@ -401,12 +529,13 @@ export function AllNewspapersApp() {
                 <p className="text-[11px] opacity-85">MBSTU Reporters&apos; Unity</p>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-3 space-y-1 text-xs sm:text-sm font-bold">
+              <div className="flex-1 overflow-y-auto p-3 space-y-1 text-xs sm:text-sm font-bold overscroll-y-contain">
                 <button
                   type="button"
                   onClick={() => {
                     setBookmarksOnly(true)
                     setDrawerOpen(false)
+                    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
                   }}
                   className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-teal-500/10 cursor-pointer"
                 >
@@ -419,6 +548,7 @@ export function AllNewspapersApp() {
                   onClick={() => {
                     setBookmarksOnly(false)
                     setDrawerOpen(false)
+                    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
                   }}
                   className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-teal-500/10 cursor-pointer"
                 >
