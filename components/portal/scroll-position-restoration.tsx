@@ -5,6 +5,8 @@ import { usePathname, useSearchParams } from 'next/navigation'
 
 const STORAGE_KEY = 'mbstu_scroll_map_v2'
 const HISTORY_STACK_KEY = 'mbstu_internal_history_v1'
+const HISTORY_CURSOR_KEY = 'mbstu_internal_history_cursor_v1'
+const HISTORY_CHANGE_EVENT = 'mbstu-history-change'
 const MAX_SAVED_KEYS = 40
 const MAX_HISTORY_ITEMS = 50
 
@@ -131,49 +133,88 @@ if (typeof window !== 'undefined') {
   ensureCapturePopListener()
 }
 
-export function getInternalHistoryDepth(): number {
-  if (typeof window === 'undefined') return 0
+function readHistoryState(): { list: string[]; cursor: number } {
+  if (typeof window === 'undefined') return { list: [], cursor: -1 }
   try {
     const raw = sessionStorage.getItem(HISTORY_STACK_KEY)
-    const arr = raw ? (JSON.parse(raw) as string[]) : []
-    return Array.isArray(arr) ? arr.length : 0
+    const parsed = raw ? (JSON.parse(raw) as string[]) : []
+    const list = Array.isArray(parsed) ? parsed : []
+    const rawCursor = sessionStorage.getItem(HISTORY_CURSOR_KEY)
+    let cursor = rawCursor !== null ? Number(rawCursor) : list.length - 1
+    if (!Number.isInteger(cursor) || cursor < 0 || cursor >= list.length) {
+      cursor = list.length - 1
+    }
+    return { list, cursor }
   } catch {
-    return 0
+    return { list: [], cursor: -1 }
   }
+}
+
+function writeHistoryState(list: string[], cursor: number) {
+  if (typeof window === 'undefined') return
+  try {
+    sessionStorage.setItem(HISTORY_STACK_KEY, JSON.stringify(list))
+    sessionStorage.setItem(HISTORY_CURSOR_KEY, String(cursor))
+    window.dispatchEvent(new Event(HISTORY_CHANGE_EVENT))
+  } catch {}
+}
+
+export function getInternalHistoryDepth(): number {
+  const { list, cursor } = readHistoryState()
+  if (list.length === 0) return 0
+  return Math.max(1, cursor + 1)
+}
+
+export function canInternalGoForward(): boolean {
+  const { list, cursor } = readHistoryState()
+  return list.length > 0 && cursor >= 0 && cursor < list.length - 1
 }
 
 function pushInternalHistory(key: string) {
   if (typeof window === 'undefined') return
-  try {
-    const raw = sessionStorage.getItem(HISTORY_STACK_KEY)
-    const arr = raw ? (JSON.parse(raw) as string[]) : []
-    const list = Array.isArray(arr) ? arr : []
-    if (list[list.length - 1] !== key) {
-      list.push(key)
-      if (list.length > MAX_HISTORY_ITEMS) {
-        list.splice(0, list.length - MAX_HISTORY_ITEMS)
-      }
-      sessionStorage.setItem(HISTORY_STACK_KEY, JSON.stringify(list))
-    }
-  } catch {}
+  const { list, cursor } = readHistoryState()
+  const activeBranch = cursor >= 0 ? list.slice(0, cursor + 1) : []
+  if (activeBranch[activeBranch.length - 1] === key) {
+    writeHistoryState(activeBranch, activeBranch.length - 1)
+    return
+  }
+
+  activeBranch.push(key)
+  if (activeBranch.length > MAX_HISTORY_ITEMS) {
+    activeBranch.splice(0, activeBranch.length - MAX_HISTORY_ITEMS)
+  }
+  writeHistoryState(activeBranch, activeBranch.length - 1)
 }
 
 function syncInternalHistoryOnPop(key: string) {
   if (typeof window === 'undefined') return
-  try {
-    const raw = sessionStorage.getItem(HISTORY_STACK_KEY)
-    const arr = raw ? (JSON.parse(raw) as string[]) : []
-    const list = Array.isArray(arr) ? arr : []
-    const idx = list.lastIndexOf(key)
-    if (idx >= 0) {
-      sessionStorage.setItem(HISTORY_STACK_KEY, JSON.stringify(list.slice(0, idx + 1)))
-    } else if (list.length > 1) {
-      list.pop()
-      sessionStorage.setItem(HISTORY_STACK_KEY, JSON.stringify(list))
-    } else {
-      sessionStorage.setItem(HISTORY_STACK_KEY, JSON.stringify([key]))
+  const { list, cursor } = readHistoryState()
+  if (list.length === 0) {
+    writeHistoryState([key], 0)
+    return
+  }
+
+  if (cursor + 1 < list.length && list[cursor + 1] === key) {
+    writeHistoryState(list, cursor + 1)
+    return
+  }
+
+  for (let i = cursor - 1; i >= 0; i--) {
+    if (list[i] === key) {
+      writeHistoryState(list, i)
+      return
     }
-  } catch {}
+  }
+
+  for (let i = cursor + 1; i < list.length; i++) {
+    if (list[i] === key) {
+      writeHistoryState(list, i)
+      return
+    }
+  }
+
+  const nextCursor = Math.max(0, cursor - 1)
+  writeHistoryState(list, nextCursor)
 }
 
 function ScrollPositionRestorationInner() {
@@ -344,6 +385,10 @@ function ScrollPositionRestorationInner() {
       if (targetY <= 0) {
         isRestoringRef.current = false
         moduleIsRestoring = false
+        if (!window.location.hash && getScrollY() > 0) {
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+          lastKnownYRef.current = 0
+        }
         return
       }
 
