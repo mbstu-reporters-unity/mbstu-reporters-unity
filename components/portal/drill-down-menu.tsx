@@ -52,6 +52,7 @@ interface DrillDownMenuProps {
 }
 
 const SWIPE_THRESHOLD_PX = 60
+const EDGE_GUARD_PX = 24
 const TRANSITION_MS = 280
 const THEME_KEY = 'mbstu_theme'
 const MENU_MEMORY_KEY = 'mbstu_menu_query_memory_v1'
@@ -110,14 +111,16 @@ function buildMenuUrl(depth: number | null): string {
 function pushMenuUrl(depth: number) {
   if (typeof window === 'undefined') return
   try {
+    const normalizedDepth = Math.max(0, depth)
+    if (getMenuDepthFromUrl() === normalizedDepth) return
     const prev =
       window.history.state && typeof window.history.state === 'object'
         ? (window.history.state as Record<string, unknown>)
         : {}
     window.history.pushState(
-      { ...prev, mbstuMenuOpen: true, mbstuMenuDepth: depth },
+      { ...prev, mbstuMenuOpen: true, mbstuMenuDepth: normalizedDepth },
       '',
-      buildMenuUrl(depth)
+      buildMenuUrl(normalizedDepth)
     )
   } catch {}
 }
@@ -219,6 +222,7 @@ export function DrillDownMenu({
   const unwindTargetDepthRef = useRef<number | null>(null)
   const unwindHopsRef = useRef(0)
   const unwindCallbackRef = useRef<(() => void) | null>(null)
+  const lastStepActionAtRef = useRef(0)
 
   useEffect(() => {
     if (!effectiveOpen) return
@@ -352,7 +356,11 @@ export function DrillDownMenu({
 
   const goToDepth = useCallback(
     (targetDepth: number) => {
+      const now = Date.now()
+      if (now - lastStepActionAtRef.current < 180) return
       if (targetDepth < 0 || targetDepth >= activeDepthRef.current) return
+      lastStepActionAtRef.current = now
+
       const saved = savedPanelScrollsRef.current[targetDepth] ?? 0
       if (saved > 0) {
         pendingRestoreScrollsRef.current[targetDepth] = saved
@@ -365,6 +373,10 @@ export function DrillDownMenu({
   )
 
   const handleClose = useCallback(() => {
+    const now = Date.now()
+    if (now - lastStepActionAtRef.current < 150) return
+    lastStepActionAtRef.current = now
+
     clearMenuMemoryForRoute(getCurrentRouteKey())
     pendingRestoreScrollsRef.current = {}
     savedPanelScrollsRef.current = {}
@@ -379,14 +391,20 @@ export function DrillDownMenu({
 
     const routeKey = getCurrentRouteKey()
     const mem = readMenuMemoryForRoute(routeKey)
-    if (mem) {
+    if (mem && Array.isArray(mem.trail) && mem.trail.length >= urlDepth) {
       pendingRestoreScrollsRef.current = { ...(mem.scrolls || {}) }
       savedPanelScrollsRef.current = { ...(mem.scrolls || {}) }
-      setTrail(Array.isArray(mem.trail) ? mem.trail.slice(0, urlDepth) : [])
-    } else if (urlDepth === 0) {
+      setTrail(mem.trail.slice(0, urlDepth))
+      setActiveDepth(urlDepth)
+    } else {
       setTrail([])
+      setActiveDepth(0)
+      if (urlDepth > 0) {
+        try {
+          window.history.replaceState(window.history.state, '', buildMenuUrl(0))
+        } catch {}
+      }
     }
-    setActiveDepth(urlDepth)
     setMounted(true)
     setVisible(true)
     setRestoredOpen(true)
@@ -436,12 +454,19 @@ export function DrillDownMenu({
       const urlDepth = getMenuDepthFromUrl()
       if (urlDepth !== null) {
         if (openRef.current) {
+          lastStepActionAtRef.current = Date.now()
           const saved = savedPanelScrollsRef.current[urlDepth] ?? 0
           if (saved > 0) {
             pendingRestoreScrollsRef.current[urlDepth] = saved
           }
+          const routeKey = getCurrentRouteKey()
+          const mem = readMenuMemoryForRoute(routeKey)
+          if (trailRef.current.length < urlDepth && mem && Array.isArray(mem.trail)) {
+            setTrail(mem.trail.slice(0, urlDepth))
+          } else {
+            setTrail((prev) => prev.slice(0, urlDepth))
+          }
           setActiveDepth(urlDepth)
-          setTrail((prev) => prev.slice(0, urlDepth))
         } else {
           syncMenuFromCurrentUrl()
         }
@@ -537,7 +562,7 @@ export function DrillDownMenu({
   function drillDown(itemId: string, fromDepth: number) {
     const scrolls = capturePanelScrolls()
     const nextDepth = fromDepth + 1
-    const nextTrail = [...trail.slice(0, fromDepth), itemId]
+    const nextTrail = [...trailRef.current.slice(0, fromDepth), itemId]
     const currentRoute = getCurrentRouteKey()
 
     saveMenuMemoryForRoute(currentRoute, {
@@ -563,11 +588,22 @@ export function DrillDownMenu({
 
   function handleTouchStart(e: React.TouchEvent) {
     if (e.touches.length !== 1) return
-    if ((e.target as HTMLElement).closest('[data-no-swipe="true"]')) return
+    const touch = e.touches[0]
+    if (
+      touch.clientX < EDGE_GUARD_PX ||
+      (typeof window !== 'undefined' && touch.clientX > window.innerWidth - EDGE_GUARD_PX)
+    ) {
+      touchRef.current = null
+      return
+    }
+    if ((e.target as HTMLElement).closest('[data-no-swipe="true"]')) {
+      touchRef.current = null
+      return
+    }
 
     touchRef.current = {
-      startX: e.touches[0].clientX,
-      startY: e.touches[0].clientY,
+      startX: touch.clientX,
+      startY: touch.clientY,
       startTime: Date.now(),
       lastDx: 0,
       lock: 'none',
@@ -586,7 +622,7 @@ export function DrillDownMenu({
         t.lock = 'vertical'
         return
       }
-      if (dx > 10 && dx > Math.abs(dy) * 1.1) {
+      if (dx > 12 && dx > Math.abs(dy) * 1.2) {
         t.lock = 'horizontal'
       }
     }
@@ -610,12 +646,13 @@ export function DrillDownMenu({
     const elapsed = Math.max(1, Date.now() - t.startTime)
     const velocity = finalDx / elapsed
     const shouldTriggerBack =
-      finalDx > SWIPE_THRESHOLD_PX || (finalDx > 28 && velocity > 0.35)
+      finalDx > SWIPE_THRESHOLD_PX || (finalDx > 32 && velocity > 0.38)
 
     setDragX(0)
     if (shouldTriggerBack) {
-      if (safeActiveDepth > 0) {
-        goToDepth(safeActiveDepth - 1)
+      const currentDepth = activeDepthRef.current
+      if (currentDepth > 0) {
+        goToDepth(currentDepth - 1)
       } else {
         handleClose()
       }
@@ -649,7 +686,7 @@ export function DrillDownMenu({
     saveMenuMemoryForRoute(currentRoute, {
       fromRoute: currentRoute,
       trail: trailRef.current,
-      activeDepth: safeActiveDepth,
+      activeDepth: activeDepthRef.current,
       scrolls,
       ts: Date.now(),
     })
@@ -666,7 +703,7 @@ export function DrillDownMenu({
     saveMenuMemoryForRoute(currentRoute, {
       fromRoute: currentRoute,
       trail: trailRef.current,
-      activeDepth: safeActiveDepth,
+      activeDepth: activeDepthRef.current,
       scrolls,
       ts: Date.now(),
     })
@@ -753,7 +790,7 @@ export function DrillDownMenu({
             <div
               ref={breadcrumbScrollRef}
               data-no-swipe="true"
-              className="mt-2.5 flex items-center gap-1 overflow-x-auto pb-0.5 text-[11px] scrollbar-none"
+              className="mt-2.5 flex flex-wrap items-center gap-1 text-[11px]"
               aria-label="Breadcrumb"
             >
               {breadcrumbs.map((crumb, idx) => {
@@ -764,17 +801,17 @@ export function DrillDownMenu({
                       <ChevronRight className="size-3 shrink-0 opacity-40" />
                     )}
                     {isLast ? (
-                      <span className="shrink-0 rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/40 px-2.5 py-0.5 font-bold text-[var(--theme-brand)]">
+                      <span className="max-w-[170px] truncate rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/40 px-2.5 py-0.5 font-bold text-[var(--theme-brand)]">
                         {crumb.title}
                       </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => goToDepth(crumb.depth)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--theme-card-bg)] border border-[var(--theme-card-border)] hover:border-[var(--theme-brand)] px-2 py-0.5 text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] transition cursor-pointer"
+                        className="inline-flex max-w-[130px] items-center gap-1 rounded-full bg-[var(--theme-card-bg)] border border-[var(--theme-card-border)] hover:border-[var(--theme-brand)] px-2 py-0.5 text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] transition cursor-pointer"
                       >
-                        {idx === 0 && <Home className="size-3 text-[var(--theme-brand)]" />}
-                        <span>{crumb.title}</span>
+                        {idx === 0 && <Home className="size-3 shrink-0 text-[var(--theme-brand)]" />}
+                        <span className="truncate">{crumb.title}</span>
                       </button>
                     )}
                   </React.Fragment>
@@ -850,7 +887,7 @@ export function DrillDownMenu({
                         </div>
                       </div>
 
-                      <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+                      <div className="flex flex-wrap gap-1.5">
                         {THEMES.map((t) => {
                           const selected = activeTheme === t.id
                           const shortLabel =
