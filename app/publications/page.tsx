@@ -91,11 +91,25 @@ export default function PublicationsAndArchivePage() {
   }
 
   useEffect(() => {
-    const requestedType = new URLSearchParams(window.location.search).get('type')
+    const params = new URLSearchParams(window.location.search)
+    const requestedTab = params.get('tab')
+    if (requestedTab === 'news_archive' || requestedTab === 'publications') {
+      setActiveTab(requestedTab)
+    }
+    const requestedType = params.get('type')
     const matchingType = PUBLICATION_TYPES.find((type) => type === requestedType)
     if (matchingType) setPubTypeFilter(matchingType)
     void loadAll()
   }, [])
+
+  const switchTab = (tab: 'publications' | 'news_archive') => {
+    setActiveTab(tab)
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href)
+      url.searchParams.set('tab', tab)
+      window.history.replaceState({}, '', `${url.pathname}${url.search}`)
+    }
+  }
 
   const pubTypes = useMemo(() => {
     const set = new Set<string>(['সব', ...PUBLICATION_TYPES])
@@ -178,7 +192,7 @@ export default function PublicationsAndArchivePage() {
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => setActiveTab('publications')}
+                onClick={() => switchTab('publications')}
                 className={`inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs sm:text-sm font-bold cursor-pointer transition ${
                   activeTab === 'publications'
                     ? 'border-cyan-300 bg-cyan-500 text-slate-950 shadow-lg'
@@ -191,7 +205,7 @@ export default function PublicationsAndArchivePage() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('news_archive')}
+                onClick={() => switchTab('news_archive')}
                 className={`inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs sm:text-sm font-bold cursor-pointer transition ${
                   activeTab === 'news_archive'
                     ? 'border-cyan-300 bg-cyan-500 text-slate-950 shadow-lg'
@@ -231,7 +245,8 @@ export default function PublicationsAndArchivePage() {
                   </button>
                 </div>
 
-                <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+                {/* ফিল্টার চিপস (ডানে-বামে কেটে যাওয়া রোধে flex-wrap) */}
+                <div className="flex flex-wrap gap-2 pb-1">
                   {pubTypes.map((pt) => (
                     <button
                       key={pt}
@@ -267,7 +282,6 @@ export default function PublicationsAndArchivePage() {
                         className="glass-card overflow-hidden flex flex-col justify-between text-white"
                       >
                         <div>
-                          {/* কভার ছবি অথবা প্রিমিয়াম বুক-কভার */}
                           <div className="relative w-full overflow-hidden border-b border-white/15 bg-gradient-to-br from-indigo-900 via-slate-900 to-blue-950">
                             {pub.cover_url ? (
                               // eslint-disable-next-line @next/next/no-img-element
