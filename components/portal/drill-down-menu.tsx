@@ -51,9 +51,9 @@ interface DrillDownMenuProps {
   } | null
 }
 
-const SWIPE_THRESHOLD_PX = 55
+const SWIPE_THRESHOLD_PX = 40
 const LEFT_EDGE_GUARD_PX = 8
-const RIGHT_EDGE_GUARD_PX = 20
+const RIGHT_EDGE_GUARD_PX = 24
 const TRANSITION_MS = 280
 const THEME_KEY = 'mbstu_theme'
 const MENU_MEMORY_KEY = 'mbstu_menu_query_memory_v5'
@@ -740,7 +740,7 @@ export function DrillDownMenu({
         t.lock = 'vertical'
         return
       }
-      if (dx > 12 && dx > Math.abs(dy) * 1.15) {
+      if (dx > 8 && dx > Math.abs(dy) * 1.05) {
         t.lock = 'horizontal'
       }
     }
@@ -764,7 +764,7 @@ export function DrillDownMenu({
     const elapsed = Math.max(1, Date.now() - t.startTime)
     const velocity = finalDx / elapsed
     const shouldTriggerBack =
-      finalDx > SWIPE_THRESHOLD_PX || (finalDx > 30 && velocity > 0.35)
+      finalDx > SWIPE_THRESHOLD_PX || (finalDx > 24 && velocity > 0.28)
 
     setDragX(0)
     if (shouldTriggerBack) {
