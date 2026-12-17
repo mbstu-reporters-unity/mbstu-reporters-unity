@@ -201,7 +201,6 @@ export function DrillDownMenu({
   const [dragX, setDragX] = useState(0)
 
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const navigateFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const breadcrumbScrollRef = useRef<HTMLDivElement>(null)
   const panelScrollRefs = useRef<Record<number, HTMLDivElement | null>>({})
   const savedPanelScrollsRef = useRef<Record<number, number>>({})
@@ -223,16 +222,7 @@ export function DrillDownMenu({
   const closingHistoryRef = useRef(false)
   const ignoreSelfPopRef = useRef(false)
   const afterPopCallbackRef = useRef<(() => void) | null>(null)
-  const pendingNavigateHrefRef = useRef<string | null>(null)
   const lastStepActionAtRef = useRef(0)
-
-  useEffect(() => {
-    return () => {
-      if (navigateFallbackTimerRef.current) {
-        clearTimeout(navigateFallbackTimerRef.current)
-      }
-    }
-  }, [])
 
   useEffect(() => {
     if (!effectiveOpen) return
@@ -321,7 +311,6 @@ export function DrillDownMenu({
     }
   }, [mounted, safeActiveDepth, panels.length, items, applyPendingScrollForDepth])
 
-  // এক ধাপে সঠিক সংখ্যক মেনু হিস্ট্রি পেছনে নেওয়া (ডাবল-ব্যাক বা হোম পেজ স্কিপ ছাড়াই)
   const unwindMenuHistoryTo = useCallback((targetDepth: number, afterDone?: () => void) => {
     if (typeof window === 'undefined') {
       afterDone?.()
@@ -440,18 +429,6 @@ export function DrillDownMenu({
       if (ignoreSelfPopRef.current) {
         ignoreSelfPopRef.current = false
         closingHistoryRef.current = false
-
-        if (pendingNavigateHrefRef.current) {
-          const target = pendingNavigateHrefRef.current
-          pendingNavigateHrefRef.current = null
-          if (navigateFallbackTimerRef.current) {
-            clearTimeout(navigateFallbackTimerRef.current)
-            navigateFallbackTimerRef.current = null
-          }
-          router.replace(target)
-          return
-        }
-
         const cb = afterPopCallbackRef.current
         afterPopCallbackRef.current = null
         cb?.()
@@ -489,7 +466,7 @@ export function DrillDownMenu({
 
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
-  }, [syncMenuFromCurrentUrl, router])
+  }, [syncMenuFromCurrentUrl])
 
   useEffect(() => {
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
@@ -513,8 +490,7 @@ export function DrillDownMenu({
       if (
         getMenuDepthFromUrl() !== null &&
         !navigatingOutRef.current &&
-        !closingHistoryRef.current &&
-        !pendingNavigateHrefRef.current
+        !closingHistoryRef.current
       ) {
         unwindMenuHistoryTo(-1)
       }
@@ -691,59 +667,21 @@ export function DrillDownMenu({
       return
     }
 
-    const curDepth = getMenuDepthFromUrl()
-    clearMenuMemoryForRoute(getCurrentRouteKey())
+    // যে সাব-মেনু থেকে লিংকে যাওয়া হচ্ছে তার অবস্থান সংরক্ষণ করা, যাতে ব্যাক করলে ঠিক সেই সাব-মেনুতেই ফিরে আসে
+    const currentRoute = getCurrentRouteKey()
+    const scrolls = capturePanelScrolls()
+    saveMenuMemoryForRoute(currentRoute, {
+      fromRoute: currentRoute,
+      trail: trailRef.current,
+      activeDepth: activeDepthRef.current,
+      scrolls,
+      ts: Date.now(),
+    })
+
     navigatingOutRef.current = true
-    closingHistoryRef.current = true
     setRestoredOpen(false)
     onCloseRef.current()
-
-    if (curDepth === null) {
-      router.push(targetHref)
-      return
-    }
-
-    if (curDepth === 0) {
-      router.replace(targetHref)
-      return
-    }
-
-    // সাব-মেনু থেকে লিংকে গেলে অতিরিক্ত সাব-মেনু হিস্ট্রি গুটিয়ে ?mbstu_menu=0 কে নতুন পেজ দিয়ে replace করা হচ্ছে,
-    // যাতে নতুন পেজ থেকে ব্যাক করলে সরাসরি আগের/হোম পেজে ফিরে আসে।
-    if (typeof window !== 'undefined' && window.history.length > curDepth + 1) {
-      pendingNavigateHrefRef.current = targetHref
-      const w = window as MenuWindowFlag
-      w.__mbstuIgnoreMenuPop = true
-      ignoreSelfPopRef.current = true
-
-      if (navigateFallbackTimerRef.current) {
-        clearTimeout(navigateFallbackTimerRef.current)
-      }
-      navigateFallbackTimerRef.current = setTimeout(() => {
-        if (pendingNavigateHrefRef.current) {
-          const fallbackTarget = pendingNavigateHrefRef.current
-          pendingNavigateHrefRef.current = null
-          ignoreSelfPopRef.current = false
-          w.__mbstuIgnoreMenuPop = false
-          router.replace(fallbackTarget)
-        }
-      }, 260)
-
-      try {
-        window.history.go(-curDepth)
-      } catch {
-        if (navigateFallbackTimerRef.current) {
-          clearTimeout(navigateFallbackTimerRef.current)
-          navigateFallbackTimerRef.current = null
-        }
-        pendingNavigateHrefRef.current = null
-        ignoreSelfPopRef.current = false
-        w.__mbstuIgnoreMenuPop = false
-        router.replace(targetHref)
-      }
-    } else {
-      router.replace(targetHref)
-    }
+    router.push(targetHref)
   }
 
   function handleExternalLinkClick() {
