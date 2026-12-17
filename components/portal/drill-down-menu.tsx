@@ -56,8 +56,9 @@ const LEFT_EDGE_GUARD_PX = 8
 const RIGHT_EDGE_GUARD_PX = 20
 const TRANSITION_MS = 280
 const THEME_KEY = 'mbstu_theme'
-const MENU_MEMORY_KEY = 'mbstu_menu_query_memory_v3'
+const MENU_MEMORY_KEY = 'mbstu_menu_query_memory_v4'
 const MENU_MEMORY_MAX_AGE_MS = 20 * 60 * 1000
+const BACK_WINDOW_MS = 10000
 const MAX_SAVED_MENU_ROUTES = 20
 const MENU_PARAM = 'mbstu_menu'
 
@@ -103,7 +104,7 @@ if (typeof window !== 'undefined') {
 
 function isBackForwardNavigation(): boolean {
   if (typeof window === 'undefined') return false
-  if (pendingMenuPopAt > 0 && Date.now() - pendingMenuPopAt < 4500) {
+  if (pendingMenuPopAt > 0 && Date.now() - pendingMenuPopAt < BACK_WINDOW_MS) {
     return true
   }
   try {
@@ -445,6 +446,10 @@ export function DrillDownMenu({
     recentRestoredRoute = ''
     recentRestoredAt = 0
     pendingMenuPopAt = 0
+    if (consumeRestoreTimerRef.current) {
+      clearTimeout(consumeRestoreTimerRef.current)
+      consumeRestoreTimerRef.current = null
+    }
     clearMenuMemoryForRoute(getCurrentRouteKey())
     pendingRestoreScrollsRef.current = {}
     savedPanelScrollsRef.current = {}
@@ -453,69 +458,83 @@ export function DrillDownMenu({
     unwindMenuHistoryTo(-1)
   }, [unwindMenuHistoryTo])
 
-  const restoreMenuIfNeeded = useCallback(() => {
-    if (typeof window === 'undefined') return
-    const routeKey = getCurrentRouteKey()
-    const mem = readMenuMemoryForRoute(routeKey)
-    const urlDepth = getMenuDepthFromUrl()
-    const urlHasMenu = urlDepth !== null
-    const cameBack = isBackForwardNavigation()
-    const isRecentSameRestore =
-      recentRestoredRoute === routeKey && Date.now() - recentRestoredAt < 1200
+  const restoreMenuIfNeeded = useCallback(
+    (allowPathMismatch = false) => {
+      if (typeof window === 'undefined') return
+      const routeKey = getCurrentRouteKey()
+      const currentPath = safeDecode(pathname)
+      const expectedPath = safeDecode((routeKey || '/').split('?')[0] || '/')
 
-    if (mem && (mem.restoreOnBack || isRecentSameRestore)) {
-      if (!cameBack && !urlHasMenu && !isRecentSameRestore) {
-        clearMenuMemoryForRoute(routeKey)
+      // পুরনো পেজ আনমাউন্ট হওয়ার আগে যেন নতুন রুটের রিস্টোর ডেটা নষ্ট না হয়
+      if (!allowPathMismatch && currentPath !== expectedPath) {
         return
       }
 
-      const targetTrail = Array.isArray(mem.trail) ? mem.trail : []
-      const targetDepth = Math.min(mem.activeDepth || 0, targetTrail.length)
+      const mem = readMenuMemoryForRoute(routeKey)
+      const urlDepth = getMenuDepthFromUrl()
+      const urlHasMenu = urlDepth !== null
+      const cameBack = isBackForwardNavigation()
+      const isRecentSameRestore =
+        recentRestoredRoute === routeKey && Date.now() - recentRestoredAt < 2500
 
-      restoredAtRef.current = Date.now()
-      recentRestoredRoute = routeKey
-      recentRestoredAt = Date.now()
-
-      if (consumeRestoreTimerRef.current) clearTimeout(consumeRestoreTimerRef.current)
-      consumeRestoreTimerRef.current = setTimeout(() => {
-        pendingMenuPopAt = 0
-        recentRestoredRoute = ''
-        const latest = readMenuMemoryForRoute(routeKey)
-        if (latest && latest.restoreOnBack) {
-          saveMenuMemoryForRoute(routeKey, { ...latest, restoreOnBack: false })
+      if (mem && (mem.restoreOnBack || isRecentSameRestore)) {
+        if (!cameBack && !urlHasMenu && !isRecentSameRestore) {
+          clearMenuMemoryForRoute(routeKey)
+          return
         }
-      }, 650)
 
-      pendingRestoreScrollsRef.current = { ...(mem.scrolls || {}) }
-      savedPanelScrollsRef.current = { ...(mem.scrolls || {}) }
-      setTrail(targetTrail.slice(0, targetDepth))
-      setActiveDepth(targetDepth)
-      setMounted(true)
-      setVisible(true)
-      setRestoredOpen(true)
-      return
-    }
+        const targetTrail = Array.isArray(mem.trail) ? mem.trail : []
+        const targetDepth = Math.min(mem.activeDepth || 0, targetTrail.length)
 
-    if (urlHasMenu) {
-      if (mem && Array.isArray(mem.trail) && mem.trail.length >= (urlDepth || 0)) {
-        const d = urlDepth || 0
+        restoredAtRef.current = Date.now()
+        recentRestoredRoute = routeKey
+        recentRestoredAt = Date.now()
+
+        // আসল পেজটিতে মাউন্ট নিশ্চিত হওয়ার পরেই কেবল restoreOnBack ফ্ল্যাগ ক্লিয়ার করা
+        if (currentPath === expectedPath) {
+          if (consumeRestoreTimerRef.current) clearTimeout(consumeRestoreTimerRef.current)
+          consumeRestoreTimerRef.current = setTimeout(() => {
+            pendingMenuPopAt = 0
+            recentRestoredRoute = ''
+            const latest = readMenuMemoryForRoute(routeKey)
+            if (latest && latest.restoreOnBack) {
+              saveMenuMemoryForRoute(routeKey, { ...latest, restoreOnBack: false })
+            }
+          }, 500)
+        }
+
         pendingRestoreScrollsRef.current = { ...(mem.scrolls || {}) }
         savedPanelScrollsRef.current = { ...(mem.scrolls || {}) }
-        setTrail(mem.trail.slice(0, d))
-        setActiveDepth(d)
-      } else {
-        setTrail([])
-        setActiveDepth(0)
+        setTrail(targetTrail.slice(0, targetDepth))
+        setActiveDepth(targetDepth)
+        setMounted(true)
+        setVisible(true)
+        setRestoredOpen(true)
+        return
       }
-      restoredAtRef.current = Date.now()
-      setMounted(true)
-      setVisible(true)
-      setRestoredOpen(true)
-    }
-  }, [])
+
+      if (urlHasMenu) {
+        if (mem && Array.isArray(mem.trail) && mem.trail.length >= (urlDepth || 0)) {
+          const d = urlDepth || 0
+          pendingRestoreScrollsRef.current = { ...(mem.scrolls || {}) }
+          savedPanelScrollsRef.current = { ...(mem.scrolls || {}) }
+          setTrail(mem.trail.slice(0, d))
+          setActiveDepth(d)
+        } else {
+          setTrail([])
+          setActiveDepth(0)
+        }
+        restoredAtRef.current = Date.now()
+        setMounted(true)
+        setVisible(true)
+        setRestoredOpen(true)
+      }
+    },
+    [pathname]
+  )
 
   useIsomorphicLayoutEffect(() => {
-    restoreMenuIfNeeded()
+    restoreMenuIfNeeded(false)
   }, [restoreMenuIfNeeded])
 
   useEffect(() => {
@@ -561,7 +580,7 @@ export function DrillDownMenu({
           }
           setActiveDepth(urlDepth)
         } else {
-          restoreMenuIfNeeded()
+          restoreMenuIfNeeded(true)
         }
         return
       }
@@ -576,7 +595,8 @@ export function DrillDownMenu({
         return
       }
 
-      restoreMenuIfNeeded()
+      // শেয়ার্ড লেআউটের ক্ষেত্রে তাৎক্ষণিক রিস্টোর (আর পেজ বদলালে নতুন পেজে restoreMenuIfNeeded খুলবে)
+      restoreMenuIfNeeded(false)
     }
 
     window.addEventListener('popstate', handlePopState)
@@ -590,7 +610,6 @@ export function DrillDownMenu({
       navigatingOutRef.current = false
       closingHistoryRef.current = false
       setMounted(true)
-      // কেবল সরাসরি বাটন চেপে মেনু খুললে (ব্যাক থেকে রিস্টোর না হলে) ১টি হিস্ট্রি যোগ করা
       if (getMenuDepthFromUrl() === null && !restoredOpen) {
         pushMenuUrl(activeDepthRef.current)
       }
@@ -639,10 +658,12 @@ export function DrillDownMenu({
       ) {
         setRestoredOpen(false)
         onCloseRef.current()
+      } else if (!openRef.current) {
+        restoreMenuIfNeeded(false)
       }
       navigatingOutRef.current = false
     }
-  }, [pathname])
+  }, [pathname, restoreMenuIfNeeded])
 
   useEffect(() => {
     if (!mounted) return
@@ -806,6 +827,10 @@ export function DrillDownMenu({
     pendingMenuPopAt = 0
     recentRestoredRoute = ''
     recentRestoredAt = 0
+    if (consumeRestoreTimerRef.current) {
+      clearTimeout(consumeRestoreTimerRef.current)
+      consumeRestoreTimerRef.current = null
+    }
     navigatingOutRef.current = true
     closingHistoryRef.current = true
     setRestoredOpen(false)
