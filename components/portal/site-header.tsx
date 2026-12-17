@@ -197,7 +197,7 @@ export function SiteHeader() {
   const [socialSitesList, setSocialSitesList] = useState<SocialSite[]>([])
   const [emergencyList, setEmergencyList] = useState<EmergencyServiceItem[]>(DEFAULT_EMERGENCY_SERVICES)
 
-  const { pick } = useLang()
+  const { lang, pick } = useLang()
 
   const [univLogo, setUnivLogo] = useState(DEFAULT_SITE_SETTINGS.branding.univLogoUrl)
   const [univLink, setUnivLink] = useState('https://mbstu.ac.bd')
@@ -311,7 +311,7 @@ export function SiteHeader() {
     updateNavScrollHint()
     window.addEventListener('resize', updateNavScrollHint)
     return () => window.removeEventListener('resize', updateNavScrollHint)
-  }, [categoriesList, updateNavScrollHint])
+  }, [categoriesList, lang, updateNavScrollHint])
 
   const handleInstallApp = useCallback(async () => {
     if (!installPromptEvent) return
@@ -790,11 +790,11 @@ export function SiteHeader() {
           className="home-category-nav sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-nav-bg)]/95 text-[var(--theme-text-title)] shadow-2xs backdrop-blur-xl"
           aria-label="সংবাদ বিভাগ"
         >
-          <div className="relative mx-auto max-w-7xl">
+          <div className="mx-auto flex max-w-7xl items-stretch">
             <div
               ref={navScrollRef}
               onScroll={updateNavScrollHint}
-              className="flex items-center overflow-x-auto scroll-smooth px-2 pr-8 sm:px-4 scrollbar-none"
+              className="flex min-w-0 flex-1 items-center overflow-x-auto scroll-smooth px-2 sm:px-4 scrollbar-none"
             >
               <Link
                 href="/"
@@ -896,7 +896,7 @@ export function SiteHeader() {
                 onClick={() => {
                   navScrollRef.current?.scrollBy({ left: 160, behavior: 'smooth' })
                 }}
-                className="absolute right-0 top-0 bottom-0 flex items-center bg-gradient-to-l from-[var(--theme-nav-bg)] via-[var(--theme-nav-bg)]/90 to-transparent pl-4 pr-1.5 text-[var(--theme-brand)] cursor-pointer"
+                className="flex shrink-0 items-center justify-center border-l border-[var(--theme-card-border)]/70 bg-[var(--theme-nav-bg)] px-2 text-[var(--theme-brand)] hover:bg-[var(--theme-brand-soft)] transition cursor-pointer"
               >
                 <ChevronRight className="size-4" aria-hidden="true" />
               </button>
@@ -982,7 +982,7 @@ export function SiteHeader() {
                         ? (window.history.state as Record<string, unknown>)
                         : {}
                     window.history.pushState(
-                      { ...prev, mbstuMenuOpen: true },
+                      { ...prev, mbstuMenuOpen: true, mbstuMenuDepth: 0 },
                       '',
                       `${url.pathname}${url.search}${url.hash}`
                     )
