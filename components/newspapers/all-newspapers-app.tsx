@@ -35,12 +35,23 @@ const TABS: Array<{ key: TabKey; labelEn: string }> = [
 
 const STORAGE_BOOKMARKS = 'mbstu_newspaper_bookmarks_v1'
 const STORAGE_DARK = 'mbstu_newspaper_dark_v1'
+const STORAGE_CACHE = 'mbstu_all_newspapers_cache_v1'
+const CACHE_TTL_MS = 5 * 60 * 1000
+
+let memNewspapersCache: {
+  ts: number
+  items: NewspaperItem[]
+  settings: NewspaperUiSettings
+} | null = null
 
 export function AllNewspapersApp() {
   const [mounted, setMounted] = useState(false)
   const [activeTab, setActiveTab] = useState<TabKey>('bengali')
-  const [dbItems, setDbItems] = useState<NewspaperItem[]>([])
-  const [uiSettings, setUiSettings] = useState<NewspaperUiSettings>(DEFAULT_NEWSPAPER_UI_SETTINGS)
+  const [dbItems, setDbItems] = useState<NewspaperItem[]>(() => memNewspapersCache?.items || [])
+  const [uiSettings, setUiSettings] = useState<NewspaperUiSettings>(
+    () => memNewspapersCache?.settings || DEFAULT_NEWSPAPER_UI_SETTINGS
+  )
+  const [dataLoaded, setDataLoaded] = useState(() => Boolean(memNewspapersCache))
 
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [drawerDragX, setDrawerDragX] = useState(0)
@@ -52,6 +63,8 @@ export function AllNewspapersApp() {
   const [darkMode, setDarkMode] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
   const drawerTouchRef = useRef<{
     startX: number
     startY: number
@@ -61,23 +74,66 @@ export function AllNewspapersApp() {
   } | null>(null)
 
   const loadData = useCallback(async () => {
-    const [items, settings] = await Promise.all([
-      fetchNewspapersFromSupabase('all'),
-      fetchNewspaperSettingsFromSupabase(),
-    ])
-    setDbItems(items)
-    setUiSettings(settings)
+    try {
+      const [items, settings] = await Promise.all([
+        fetchNewspapersFromSupabase('all'),
+        fetchNewspaperSettingsFromSupabase(),
+      ])
+      setDbItems(items)
+      setUiSettings(settings)
+      setDataLoaded(true)
+      const payload = { ts: Date.now(), items, settings }
+      memNewspapersCache = payload
+      try {
+        localStorage.setItem(STORAGE_CACHE, JSON.stringify(payload))
+      } catch {}
+    } catch {
+      setDataLoaded(true)
+    }
   }, [])
 
   useEffect(() => {
     setMounted(true)
+    let isFresh = false
+
     try {
       const savedBm = localStorage.getItem(STORAGE_BOOKMARKS)
       if (savedBm) setBookmarkedIds(JSON.parse(savedBm))
       const savedDark = localStorage.getItem(STORAGE_DARK)
       if (savedDark === 'true') setDarkMode(true)
+
+      if (memNewspapersCache) {
+        if (Date.now() - memNewspapersCache.ts < CACHE_TTL_MS) {
+          isFresh = true
+        }
+      } else {
+        const rawCache = localStorage.getItem(STORAGE_CACHE)
+        if (rawCache) {
+          const parsed = JSON.parse(rawCache) as {
+            ts: number
+            items: NewspaperItem[]
+            settings: NewspaperUiSettings
+          }
+          if (parsed?.ts && Array.isArray(parsed.items)) {
+            memNewspapersCache = parsed
+            setDbItems(parsed.items)
+            if (parsed.settings) setUiSettings(parsed.settings)
+            setDataLoaded(true)
+            if (Date.now() - parsed.ts < CACHE_TTL_MS) {
+              isFresh = true
+            }
+          }
+        }
+      }
     } catch {}
-    void loadData()
+
+    if (!isFresh) {
+      void loadData()
+    }
+
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    }
   }, [loadData])
 
   // মূল সাইটের স্টিকি ক্যাটাগরি বারের নিচে পত্রিকার ট্যাব বার সঠিকভাবে স্টিকি রাখা
@@ -123,6 +179,14 @@ export function AllNewspapersApp() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [drawerOpen])
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    setToast(message)
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null)
+    }, 3000)
+  }, [])
 
   const mergedNewspapers = useMemo(() => {
     const map = new Map<string, NewspaperItem>()
@@ -202,8 +266,11 @@ export function AllNewspapersApp() {
   const handleCardClick = (item: NewspaperItem) => {
     const raw = (item.website_url || '').trim()
     if (!raw) {
-      setToast(`"${item.name_bn}"-এর লিংক এখনো যুক্ত করা হয়নি।`)
-      setTimeout(() => setToast(null), 3000)
+      if (!dataLoaded) {
+        showToast('পত্রিকার তথ্য লোড হচ্ছে, অনুগ্রহ করে মুহূর্ত অপেক্ষা করুন...')
+        return
+      }
+      showToast(`"${item.name_bn}"-এর লিংক এখনো যুক্ত করা হয়নি।`)
       return
     }
     const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
