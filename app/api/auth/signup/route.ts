@@ -7,6 +7,43 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 export const runtime = 'nodejs'
 
 const VALID_USER_TYPES = new Set<UserType>(['student', 'teacher', 'staff', 'reporter'])
+const BUCKET = 'post-images'
+
+async function uploadSignupAvatar(
+  accessToken: string,
+  userId: string,
+  dataUrl: string
+): Promise<string | null> {
+  try {
+    const m = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/)
+    if (!m) return null
+    const rawExt = m[1].toLowerCase()
+    const base64 = m[2]
+    if (base64.length > 650_000) return null
+
+    const ext = rawExt === 'png' ? 'png' : rawExt === 'webp' ? 'webp' : 'jpg'
+    const contentType =
+      ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg'
+
+    const buf = Buffer.from(base64, 'base64')
+    const fileName = `avatar-${userId}-${Date.now()}.${ext}`
+
+    const res = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${fileName}`, {
+      method: 'POST',
+      headers: {
+        apikey: SB_KEY,
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': contentType,
+      },
+      body: buf,
+    })
+
+    if (!res.ok) return null
+    return `${SB_URL}/storage/v1/object/public/${BUCKET}/${fileName}`
+  } catch {
+    return null
+  }
+}
 
 export async function POST(req: Request) {
   try {
@@ -62,6 +99,8 @@ export async function POST(req: Request) {
     const fullName = typeof info.full_name === 'string' ? info.full_name.trim() : ''
     const cleanPhone =
       typeof info.phone === 'string' ? info.phone.replace(/[\s-]/g, '').trim() : ''
+    const avatarDataUrl =
+      typeof info.avatar_data_url === 'string' ? info.avatar_data_url.trim() : ''
 
     if (fullName.length < 2 || !/^(\+?88)?01[3-9]\d{8}$/.test(cleanPhone)) {
       return NextResponse.json(
@@ -128,6 +167,15 @@ export async function POST(req: Request) {
     }
 
     if (userObj?.user?.id && userObj?.access_token) {
+      let uploadedAvatarUrl: string | null = null
+      if (avatarDataUrl) {
+        uploadedAvatarUrl = await uploadSignupAvatar(
+          userObj.access_token,
+          userObj.user.id,
+          avatarDataUrl
+        )
+      }
+
       const profilePayload = {
         id: userObj.user.id,
         email: cleanEmail,
@@ -141,6 +189,7 @@ export async function POST(req: Request) {
         staff_id: cleanInfo.staff_id || null,
         phone: cleanInfo.phone,
         newspaper_name: cleanInfo.newspaper_name || null,
+        avatar_url: uploadedAvatarUrl,
         approved: autoApproved,
         role: 'user',
       }
