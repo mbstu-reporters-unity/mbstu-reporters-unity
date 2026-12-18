@@ -29,6 +29,13 @@ function isSectionVisible(sections: HomeSectionConfig[], key: string): boolean {
   return sections.find((section) => section.key === key)?.visible ?? false
 }
 
+function getPostHref(post: Post): string {
+  if (post.link_url && post.link_url.startsWith("/tuition")) {
+    return post.link_url
+  }
+  return `/post/${post.id}`
+}
+
 function isOfficialNewsPost(post: Post): boolean {
   return Boolean(post.official_post_id) || post.category === "দাপ্তরিক পোস্ট"
 }
@@ -164,9 +171,10 @@ function AmarDeshListRow({
   thumbSide?: "left" | "right"
 }) {
   const isOfficial = isOfficialNewsPost(post)
+  const isTuitionNews = Boolean(post.link_url?.startsWith("/tuition"))
   return (
     <Link
-      href={`/post/${post.id}`}
+      href={getPostHref(post)}
       className={`group flex items-start gap-3 border-b border-[var(--theme-card-border)] py-3 last:border-b-0 transition-colors hover:bg-[var(--theme-brand-soft)] ${
         thumbSide === "right" ? "flex-row-reverse" : "flex-row"
       }`}
@@ -185,14 +193,21 @@ function AmarDeshListRow({
       </div>
 
       <div className="min-w-0 flex-1 flex flex-col justify-between min-h-[70px]">
-        <h3 className="line-clamp-3 font-sans text-[15.5px] sm:text-[17px] font-bold leading-[1.38] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
-          {post.is_pinned && (
-            <span className="mr-1.5 inline-flex items-center gap-0.5 bg-amber-500 text-slate-950 px-1.5 py-0.5 text-[10px] font-extrabold align-middle">
-              <Pin className="size-2.5" aria-hidden="true" /> পিন
+        <div className="space-y-1">
+          {isTuitionNews && (
+            <span className="inline-block rounded-full bg-purple-600/15 border border-purple-600/30 px-2 py-0.5 text-[10px] font-extrabold text-purple-700 dark:text-purple-300">
+              টিউশন সংবাদ
             </span>
           )}
-          {post.title}
-        </h3>
+          <h3 className="line-clamp-3 font-sans text-[15.5px] sm:text-[17px] font-bold leading-[1.38] text-[var(--theme-text-title)] transition-colors group-hover:text-[var(--theme-brand)]">
+            {post.is_pinned && (
+              <span className="mr-1.5 inline-flex items-center gap-0.5 bg-amber-500 text-slate-950 px-1.5 py-0.5 text-[10px] font-extrabold align-middle">
+                <Pin className="size-2.5" aria-hidden="true" /> পিন
+              </span>
+            )}
+            {post.title}
+          </h3>
+        </div>
         <span className="mt-1.5 flex items-center justify-end gap-1 text-[11px] font-medium text-[var(--theme-text-muted)]">
           <Clock3 className="size-3 shrink-0" aria-hidden="true" />
           <span>{formatRelativeBn(post.created_at, nowMs)}</span>
@@ -206,7 +221,7 @@ function AmarDeshListRow({
 function OverlayLeadCard({ post, nowMs }: { post: Post; nowMs: number }) {
   return (
     <Link
-      href={`/post/${post.id}`}
+      href={getPostHref(post)}
       className="hero-daylight-dark-surface group relative block overflow-hidden bg-slate-900"
     >
       <div className="w-full max-h-[520px] overflow-hidden">
@@ -245,7 +260,7 @@ function OverlayLeadCard({ post, nowMs }: { post: Post; nowMs: number }) {
 function ClassicCategoryLeadCard({ post, nowMs }: { post: Post; nowMs: number }) {
   const excerpt = postExcerpt(post, 150)
   return (
-    <Link href={`/post/${post.id}`} className="group block overflow-hidden">
+    <Link href={getPostHref(post)} className="group block overflow-hidden">
       <div className="w-full max-h-[520px] overflow-hidden bg-[var(--theme-media-bg)]">
         <KalbelaPostImage
           src={post.image_url}
@@ -427,8 +442,9 @@ export function KalbelaHomeSections({
     if (pinDiff !== 0) return pinDiff
     return Date.parse(b.created_at) - Date.parse(a.created_at)
   })
+  const regularNewsPosts = latestPosts.filter((post) => !post.link_url?.startsWith("/tuition"))
 
-  const postViews = latestPosts.reduce((views, post) => {
+  const postViews = regularNewsPosts.reduce((views, post) => {
     if (typeof post.view_count === "number") views.set(post.id, post.view_count)
     return views
   }, new Map<string, number>())
@@ -459,11 +475,11 @@ export function KalbelaHomeSections({
     .filter((category) => category !== CAT_CLUB && category !== CAT_STUDENT)
     .map((category) => ({
       category,
-      posts: latestPosts.filter((post) => post.category === category),
+      posts: regularNewsPosts.filter((post) => post.category === category),
     }))
     .filter((entry) => entry.posts.length > 0)
 
-  const photoPosts = latestPosts.filter((post) => Boolean(post.image_url)).slice(0, 10)
+  const photoPosts = regularNewsPosts.filter((post) => Boolean(post.image_url)).slice(0, 10)
   const initialNow = Date.now()
 
   return (
@@ -484,7 +500,7 @@ export function KalbelaHomeSections({
                 />
               </div>
             ) : (
-              <Link href={`/post/${leadPost.id}`} className="group block space-y-3 border-b border-[var(--theme-card-border)] pb-4">
+              <Link href={getPostHref(leadPost)} className="group block space-y-3 border-b border-[var(--theme-card-border)] pb-4">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     {leadPost.is_pinned && (
@@ -541,7 +557,7 @@ export function KalbelaHomeSections({
                   />
                 </div>
               ) : (
-                <Link href={`/post/${secondFeaturedPost.id}`} className="group block border-b border-[var(--theme-card-border)] pb-4">
+                <Link href={getPostHref(secondFeaturedPost)} className="group block border-b border-[var(--theme-card-border)] pb-4">
                   <div className="relative w-full max-h-[520px] overflow-hidden bg-[var(--theme-media-bg)]">
                     <KalbelaPostImage
                       src={secondFeaturedPost.image_url}
@@ -556,6 +572,11 @@ export function KalbelaHomeSections({
                     )}
                   </div>
                   <div className="pt-2.5 space-y-1.5">
+                    {secondFeaturedPost.link_url?.startsWith("/tuition") && (
+                      <span className="inline-block rounded-full bg-purple-600/15 border border-purple-600/30 px-2.5 py-0.5 text-[11px] font-extrabold text-purple-700 dark:text-purple-300">
+                        টিউশন সংবাদ
+                      </span>
+                    )}
                     <h3 className="font-serif text-lg sm:text-2xl font-bold leading-snug text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors">
                       {secondFeaturedPost.is_pinned && (
                         <span className="mr-1.5 inline-flex items-center gap-0.5 bg-amber-500 text-slate-950 px-2 py-0.5 text-[10px] font-extrabold align-middle">
@@ -598,7 +619,7 @@ export function KalbelaHomeSections({
 
       {/* ২. সর্বাধিক পঠিত ও সর্বশেষ তালিকা */}
       {isSectionVisible(sections, "events_popular") && (
-        <NumberedHeadlines latestPosts={latestPosts} popularPosts={popular} />
+        <NumberedHeadlines latestPosts={regularNewsPosts} popularPosts={popular} />
       )}
 
       {/* ৩. ক্যাম্পাস স্টোরিজ */}
@@ -625,7 +646,7 @@ export function KalbelaHomeSections({
                 <ChevronRight className="size-3.5" />
               </Link>
             </div>
-            <DepartmentQuickFilter faculties={faculties} posts={latestPosts} />
+            <DepartmentQuickFilter faculties={faculties} posts={regularNewsPosts} />
           </div>
         </section>
       )}
