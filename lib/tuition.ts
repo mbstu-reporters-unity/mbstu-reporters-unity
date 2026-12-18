@@ -23,6 +23,19 @@ export type TutorProfile = {
   is_available: boolean
   status: TuitionStatus
   admin_note: string | null
+  tutor_code?: string | null
+  gender?: string | null
+  mediums?: string[]
+  tutoring_styles?: string[]
+  preferred_times?: string[]
+  days_per_week?: string | null
+  university_name?: string | null
+  is_mbstu_student?: boolean | null
+  is_featured?: boolean | null
+  district?: string | null
+  education_hsc?: string | null
+  education_ssc?: string | null
+  view_count?: number | null
   created_at: string
   updated_at: string
 }
@@ -47,11 +60,48 @@ export type TuitionPost = {
   details: string | null
   status: TuitionStatus
   admin_note: string | null
+  job_code?: string | null
+  medium?: string | null
+  tutor_gender?: string | null
+  tutoring_type?: string | null
+  district?: string | null
+  student_count?: string | null
+  duration?: string | null
+  show_on_home?: boolean | null
+  home_image_url?: string | null
+  is_mbstu_only?: boolean | null
   created_at: string
   updated_at: string
 }
 
 export type TuitionPostInput = Omit<TuitionPost, "id" | "created_at" | "updated_at">
+
+export type TutorRequest = {
+  id: string
+  user_id: string | null
+  student_name: string
+  phone: string
+  medium: string
+  target_class: string
+  district: string
+  area: string
+  subjects: string[]
+  salary_offer: string | null
+  details: string | null
+  status: TuitionStatus
+  created_at: string
+}
+
+export type TutorContact = {
+  id: string
+  tutor_id: string
+  tutor_name: string
+  sender_name: string
+  sender_phone: string
+  details: string | null
+  status: "pending" | "contacted" | "closed"
+  created_at: string
+}
 
 export const TUITION_STREAMS = [
   "Science",
@@ -119,6 +169,56 @@ export const TUITION_CLASSES = [
   "English Medium",
 ] as const
 
+export const TUITION_MEDIUMS = [
+  "Bangla Medium",
+  "English Version",
+  "English Medium",
+  "Admission Test",
+  "Madrasa Medium",
+  "Language Learning",
+  "Skill Development",
+] as const
+
+export const TUTORING_STYLES = ["Private", "Group", "Online"] as const
+
+export const PREFERRED_TIMES = [
+  "Morning",
+  "Afternoon",
+  "Evening",
+  "After Magrib",
+  "Night",
+] as const
+
+export const TUITION_DAYS_OPTIONS = ["1", "2", "3", "4", "5", "6", "7"] as const
+
+export const TUITION_DISTRICTS = [
+  "Tangail",
+  "Dhaka",
+  "Gazipur",
+  "Mymensingh",
+  "Chattogram",
+  "Rajshahi",
+  "Sylhet",
+  "Khulna",
+  "Barishal",
+  "Rangpur",
+  "Online / Any",
+] as const
+
+export const TANGAIL_AREAS = [
+  "সন্তোষ (MBSTU)",
+  "কাগমারি",
+  "আকুরটাকুর পাড়া",
+  "পুরাতন বাসস্ট্যান্ড",
+  "নতুন বাসস্ট্যান্ড",
+  "নিরালার মোড়",
+  "ভিক্টোরিয়া রোড",
+  "কলেজপাড়া",
+  "সাবালিয়া",
+  "টাঙ্গাইল সদর",
+  "অনলাইন",
+] as const
+
 export function inferStreamsFromSubjects(subjects: string[], currentStreams: string[] = []): string[] {
   const out = new Set(currentStreams)
   for (const grp of SUBJECT_GROUPS) {
@@ -127,6 +227,70 @@ export function inferStreamsFromSubjects(subjects: string[], currentStreams: str
     }
   }
   return Array.from(out)
+}
+
+export function parseNumericSalary(val?: string | null): number {
+  if (!val) return 0
+  const en = val.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)))
+  const matches = en.replace(/,/g, "").match(/\d+/g)
+  if (!matches || matches.length === 0) return 0
+  return parseInt(matches[0], 10) || 0
+}
+
+export function parseExperienceYears(val?: string | null): number {
+  if (!val) return 0
+  const en = val.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)))
+  const m = en.match(/\d+/)
+  return m ? parseInt(m[0], 10) || 0 : 0
+}
+
+export function getTutorDisplayCode(
+  t: Pick<TutorProfile, "id" | "tutor_code" | "is_mbstu_student">
+): string {
+  if (t.tutor_code?.trim()) return t.tutor_code.trim()
+  const prefix = t.is_mbstu_student !== false ? "MBSTU-" : "TS-"
+  return `${prefix}${t.id.slice(0, 6).toUpperCase()}`
+}
+
+export function getJobDisplayCode(p: Pick<TuitionPost, "id" | "job_code">): string {
+  if (p.job_code?.trim()) return p.job_code.trim()
+  return p.id.slice(0, 6).toUpperCase()
+}
+
+function normalizeTutorRow(t: TutorProfile): TutorProfile {
+  return {
+    ...t,
+    streams: Array.isArray(t.streams) ? t.streams : [],
+    subjects: Array.isArray(t.subjects) ? t.subjects : [],
+    classes: Array.isArray(t.classes) ? t.classes : [],
+    mediums: Array.isArray(t.mediums) && t.mediums.length ? t.mediums : ["Bangla Medium"],
+    tutoring_styles:
+      Array.isArray(t.tutoring_styles) && t.tutoring_styles.length
+        ? t.tutoring_styles
+        : ["Private"],
+    preferred_times: Array.isArray(t.preferred_times) ? t.preferred_times : [],
+    gender: t.gender || "Male",
+    university_name: t.university_name || "MBSTU",
+    is_mbstu_student: t.is_mbstu_student !== false,
+    is_featured: Boolean(t.is_featured),
+    district: t.district || "Tangail",
+    days_per_week: t.days_per_week || "3 Days/Week",
+  }
+}
+
+function normalizePostRow(p: TuitionPost): TuitionPost {
+  return {
+    ...p,
+    subjects: Array.isArray(p.subjects) ? p.subjects : [],
+    medium: p.medium || "Bangla Medium",
+    tutor_gender: p.tutor_gender || "Any",
+    tutoring_type: p.tutoring_type || "Home Tutoring",
+    district: p.district || "Tangail",
+    student_count: p.student_count || "1",
+    duration: p.duration || "1.5 Hours",
+    show_on_home: Boolean(p.show_on_home),
+    is_mbstu_only: Boolean(p.is_mbstu_only),
+  }
 }
 
 function hdr(token?: string, json = false): Record<string, string> {
@@ -147,11 +311,12 @@ async function ok(res: Response): Promise<Response> {
 }
 
 async function attachTutorAvatars(tutors: TutorProfile[], token?: string): Promise<TutorProfile[]> {
-  if (!tutors.length) return tutors
+  const normalized = tutors.map(normalizeTutorRow)
+  if (!normalized.length) return normalized
   const ids = Array.from(
-    new Set(tutors.map((t) => t.user_id).filter((id): id is string => Boolean(id)))
+    new Set(normalized.map((t) => t.user_id).filter((id): id is string => Boolean(id)))
   )
-  if (!ids.length) return tutors
+  if (!ids.length) return normalized
 
   try {
     const idList = ids.map((id) => encodeURIComponent(id)).join(",")
@@ -159,24 +324,25 @@ async function attachTutorAvatars(tutors: TutorProfile[], token?: string): Promi
       `${SB_URL}/rest/v1/profiles?select=id,avatar_url&id=in.(${idList})`,
       { headers: hdr(token), cache: "no-store" }
     )
-    if (!res.ok) return tutors
+    if (!res.ok) return normalized
     const rows: Array<{ id: string; avatar_url?: string | null }> = await res.json()
     const map = new Map(rows.map((r) => [r.id, r.avatar_url || null]))
-    return tutors.map((t) => ({
+    return normalized.map((t) => ({
       ...t,
       avatar_url: (t.user_id ? map.get(t.user_id) : null) || t.avatar_url || null,
     }))
   } catch {
-    return tutors
+    return normalized
   }
 }
 
 async function attachTuitionPostAvatars(posts: TuitionPost[], token?: string): Promise<TuitionPost[]> {
-  if (!posts.length) return posts
+  const normalized = posts.map(normalizePostRow)
+  if (!normalized.length) return normalized
   const ids = Array.from(
-    new Set(posts.map((p) => p.user_id).filter((id): id is string => Boolean(id)))
+    new Set(normalized.map((p) => p.user_id).filter((id): id is string => Boolean(id)))
   )
-  if (!ids.length) return posts
+  if (!ids.length) return normalized
 
   try {
     const idList = ids.map((id) => encodeURIComponent(id)).join(",")
@@ -184,24 +350,24 @@ async function attachTuitionPostAvatars(posts: TuitionPost[], token?: string): P
       `${SB_URL}/rest/v1/profiles?select=id,avatar_url&id=in.(${idList})`,
       { headers: hdr(token), cache: "no-store" }
     )
-    if (!res.ok) return posts
+    if (!res.ok) return normalized
     const rows: Array<{ id: string; avatar_url?: string | null }> = await res.json()
     const map = new Map(rows.map((r) => [r.id, r.avatar_url || null]))
-    return posts.map((p) => ({
+    return normalized.map((p) => ({
       ...p,
       poster_avatar: (p.user_id ? map.get(p.user_id) : null) || p.poster_avatar || null,
     }))
   } catch {
-    return posts
+    return normalized
   }
 }
 
-/* ---------- পাবলিক রিড (শুধু অনুমোদিত ও সক্রিয় স্টুডেন্ট) ---------- */
+/* ---------- পাবলিক রিড ---------- */
 
 export async function getApprovedTutors(): Promise<TutorProfile[]> {
   try {
     const res = await fetch(
-      `${SB_URL}/rest/v1/mbstu_tutors?select=*&status=eq.approved&order=updated_at.desc,created_at.desc`,
+      `${SB_URL}/rest/v1/mbstu_tutors?select=*&status=eq.approved&order=is_featured.desc,updated_at.desc,created_at.desc`,
       { headers: hdr(), cache: "no-store" }
     )
     if (!res.ok) return []
@@ -226,6 +392,20 @@ export async function getApprovedTuitionPosts(): Promise<TuitionPost[]> {
   }
 }
 
+export async function getFeaturedHomeTuitionPosts(): Promise<TuitionPost[]> {
+  try {
+    const res = await fetch(
+      `${SB_URL}/rest/v1/mbstu_tuition_posts?select=*&status=eq.approved&show_on_home=eq.true&order=created_at.desc&limit=10`,
+      { headers: hdr(), cache: "no-store" }
+    )
+    if (!res.ok) return []
+    const rows: TuitionPost[] = await res.json()
+    return await attachTuitionPostAvatars(rows)
+  } catch {
+    return []
+  }
+}
+
 /* ---------- স্টুডেন্ট (নিজের টিউটর অ্যাকাউন্ট ও টিউশন পোস্ট) ---------- */
 
 export async function getMyTutorProfile(token: string, userId: string): Promise<TutorProfile | null> {
@@ -236,7 +416,7 @@ export async function getMyTutorProfile(token: string, userId: string): Promise<
     )
     if (!res.ok) return null
     const rows: TutorProfile[] = await res.json()
-    return rows[0] || null
+    return rows[0] ? normalizeTutorRow(rows[0]) : null
   } catch {
     return null
   }
@@ -284,7 +464,8 @@ export async function getMyTuitionPosts(token: string, userId: string): Promise<
       { headers: hdr(token), cache: "no-store" }
     )
     if (!res.ok) return []
-    return await res.json()
+    const rows: TuitionPost[] = await res.json()
+    return rows.map(normalizePostRow)
   } catch {
     return []
   }
@@ -321,6 +502,34 @@ export async function deleteMyTuitionPost(token: string, id: string) {
     await fetch(`${SB_URL}/rest/v1/mbstu_tuition_posts?id=eq.${encodeURIComponent(id)}`, {
       method: "DELETE",
       headers: hdr(token),
+    })
+  )
+}
+
+/* ---------- টিউটর রিকোয়েস্ট ও কন্টাক্ট ---------- */
+
+export async function submitTutorRequest(
+  token: string | null,
+  data: Omit<TutorRequest, "id" | "status" | "created_at">
+) {
+  await ok(
+    await fetch(`${SB_URL}/rest/v1/mbstu_tutor_requests`, {
+      method: "POST",
+      headers: { ...hdr(token || undefined, true), Prefer: "return=minimal" },
+      body: JSON.stringify({ ...data, status: "pending" }),
+    })
+  )
+}
+
+export async function submitTutorContact(
+  token: string | null,
+  data: Omit<TutorContact, "id" | "status" | "created_at">
+) {
+  await ok(
+    await fetch(`${SB_URL}/rest/v1/mbstu_tutor_contacts`, {
+      method: "POST",
+      headers: { ...hdr(token || undefined, true), Prefer: "return=minimal" },
+      body: JSON.stringify({ ...data, status: "pending" }),
     })
   )
 }
@@ -376,6 +585,19 @@ export async function adminSetTutorStatus(
       body: JSON.stringify({
         status,
         admin_note: adminNote ?? null,
+        updated_at: new Date().toISOString(),
+      }),
+    })
+  )
+}
+
+export async function adminToggleTutorFeatured(token: string, id: string, isFeatured: boolean) {
+  await ok(
+    await fetch(`${SB_URL}/rest/v1/mbstu_tutors?id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { ...hdr(token, true), Prefer: "return=minimal" },
+      body: JSON.stringify({
+        is_featured: isFeatured,
         updated_at: new Date().toISOString(),
       }),
     })
@@ -446,9 +668,98 @@ export async function adminSetTuitionPostStatus(
   )
 }
 
+export async function adminToggleTuitionShowOnHome(
+  token: string,
+  id: string,
+  showOnHome: boolean
+) {
+  await ok(
+    await fetch(`${SB_URL}/rest/v1/mbstu_tuition_posts?id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { ...hdr(token, true), Prefer: "return=minimal" },
+      body: JSON.stringify({
+        show_on_home: showOnHome,
+        updated_at: new Date().toISOString(),
+      }),
+    })
+  )
+}
+
 export async function adminDeleteTuitionPost(token: string, id: string) {
   await ok(
     await fetch(`${SB_URL}/rest/v1/mbstu_tuition_posts?id=eq.${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: hdr(token),
+    })
+  )
+}
+
+export async function getAllTutorRequestsAdmin(token: string): Promise<TutorRequest[]> {
+  try {
+    const res = await fetch(
+      `${SB_URL}/rest/v1/mbstu_tutor_requests?select=*&order=created_at.desc`,
+      { headers: hdr(token), cache: "no-store" }
+    )
+    if (!res.ok) return []
+    return await res.json()
+  } catch {
+    return []
+  }
+}
+
+export async function adminSetTutorRequestStatus(
+  token: string,
+  id: string,
+  status: TuitionStatus
+) {
+  await ok(
+    await fetch(`${SB_URL}/rest/v1/mbstu_tutor_requests?id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { ...hdr(token, true), Prefer: "return=minimal" },
+      body: JSON.stringify({ status }),
+    })
+  )
+}
+
+export async function adminDeleteTutorRequest(token: string, id: string) {
+  await ok(
+    await fetch(`${SB_URL}/rest/v1/mbstu_tutor_requests?id=eq.${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: hdr(token),
+    })
+  )
+}
+
+export async function getAllTutorContactsAdmin(token: string): Promise<TutorContact[]> {
+  try {
+    const res = await fetch(
+      `${SB_URL}/rest/v1/mbstu_tutor_contacts?select=*&order=created_at.desc`,
+      { headers: hdr(token), cache: "no-store" }
+    )
+    if (!res.ok) return []
+    return await res.json()
+  } catch {
+    return []
+  }
+}
+
+export async function adminSetTutorContactStatus(
+  token: string,
+  id: string,
+  status: "pending" | "contacted" | "closed"
+) {
+  await ok(
+    await fetch(`${SB_URL}/rest/v1/mbstu_tutor_contacts?id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { ...hdr(token, true), Prefer: "return=minimal" },
+      body: JSON.stringify({ status }),
+    })
+  )
+}
+
+export async function adminDeleteTutorContact(token: string, id: string) {
+  await ok(
+    await fetch(`${SB_URL}/rest/v1/mbstu_tutor_contacts?id=eq.${encodeURIComponent(id)}`, {
       method: "DELETE",
       headers: hdr(token),
     })
