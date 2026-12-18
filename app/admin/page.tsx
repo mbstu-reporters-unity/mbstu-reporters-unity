@@ -56,6 +56,7 @@ import CouncilArchiveManager from "./council-archive-manager"
 import AlumniOpportunityManager from "./alumni-opportunity-manager"
 import AdManager from "./ad-manager"
 import OfficialPostManager from "./official-post-manager"
+import TuitionManager from "./tuition-manager"
 import { CalendarManager } from "./calendar-manager"
 import { NewspapersManager } from "./newspapers-manager"
 import NewsPhotocardStudio from "../../components/admin/news-photocard-studio"
@@ -173,7 +174,7 @@ type Tab =
   | "social_sites" | "administration" | "community_pages" | "send_submission"
   | "submissions_inbox" | "teacher_columns" | "content_hub" | "membership_apps"
   | "resource_manager" | "event_manager" | "feedback_newsletter" | "polls_podcast" | "backup_export"
-  | "newsroom" | "council_archive" | "ad_manager"
+  | "newsroom" | "council_archive" | "ad_manager" | "tuition_manager"
   | "alumni_opportunities"
   | "newspapers_manager" | "calendar_manager"
   | "users_teacher" | "users_student" | "users_staff" | "users_reporter"
@@ -229,6 +230,21 @@ async function shrink(file: File): Promise<Blob> {
   }
 }
 
+async function fileToAvatarDataUrl(file: File): Promise<string | undefined> {
+  try {
+    const bmp = await createImageBitmap(file)
+    const scale = Math.min(1, 420 / Math.max(bmp.width, bmp.height))
+    const c = document.createElement("canvas")
+    c.width = Math.max(1, Math.round(bmp.width * scale))
+    c.height = Math.max(1, Math.round(bmp.height * scale))
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height)
+    if (typeof bmp.close === "function") bmp.close()
+    return c.toDataURL("image/jpeg", 0.82)
+  } catch {
+    return undefined
+  }
+}
+
 export default function AdminPage() {
   const [ready, setReady] = useState(false)
   const [token, setToken] = useState("")
@@ -252,6 +268,17 @@ export default function AdminPage() {
   const [designation, setDesignation] = useState("")
   const [officeSection, setOfficeSection] = useState("")
   const [staffId, setStaffId] = useState("")
+  const [signupAvatarFile, setSignupAvatarFile] = useState<File | null>(null)
+
+  const signupAvatarPreview = useMemo(
+    () => (signupAvatarFile ? URL.createObjectURL(signupAvatarFile) : null),
+    [signupAvatarFile]
+  )
+  useEffect(() => {
+    return () => {
+      if (signupAvatarPreview) URL.revokeObjectURL(signupAvatarPreview)
+    }
+  }, [signupAvatarPreview])
 
   const [tab, setTab] = useState<Tab>("send_submission")
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -259,6 +286,7 @@ export default function AdminPage() {
   const sidebarOpenRef = useRef(false)
   sidebarOpenRef.current = sidebarOpen
   const hasSidebarHistoryRef = useRef(false)
+  const redirectedNextRef = useRef(false)
   const sidebarTouchRef = useRef<{
     startX: number
     startY: number
@@ -273,6 +301,7 @@ export default function AdminPage() {
   const [active, setActive] = useState<Profile[]>([])
   const [inboxCount, setInboxCount] = useState(0)
   const [appInboxCount, setAppInboxCount] = useState(0)
+  const [tuitionInboxCount, setTuitionInboxCount] = useState(0)
   const [availableClubs, setAvailableClubs] = useState<ClubItem[]>([])
   const [communityPages, setCommunityPages] = useState<CommunityPage[]>([])
   const [myExecPositionBn, setMyExecPositionBn] = useState<string | null>(null)
@@ -458,6 +487,15 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (me) {
+      if (me.approved && typeof window !== "undefined" && !redirectedNextRef.current) {
+        const nextRaw = new URLSearchParams(window.location.search).get("next") || ""
+        if (nextRaw.startsWith("/") && !nextRaw.startsWith("//") && nextRaw !== "/admin") {
+          redirectedNextRef.current = true
+          window.location.assign(nextRaw)
+          return
+        }
+      }
+
       setPName(me.full_name || "")
       setPPaper(me.newspaper_name || "")
       setPDept(me.department || "")
@@ -591,11 +629,19 @@ export default function AdminPage() {
       }
 
       if (isAdm) {
-        const [c, allProfs, subs, apps] = await Promise.all([
+        const [c, allProfs, subs, apps, pendingTutors, pendingTuitions] = await Promise.all([
           getPendingComments(t),
           getAllProfilesAdmin(t),
           getAdminSubmissions(t).catch(() => []),
           fetch(`${SB_URL}/rest/v1/membership_applications?select=id,status&status=eq.pending`, {
+            headers: { apikey: SB_KEY, Authorization: `Bearer ${t}` },
+            cache: "no-store",
+          }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+          fetch(`${SB_URL}/rest/v1/mbstu_tutors?select=id&status=eq.pending`, {
+            headers: { apikey: SB_KEY, Authorization: `Bearer ${t}` },
+            cache: "no-store",
+          }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+          fetch(`${SB_URL}/rest/v1/mbstu_tuition_posts?select=id&status=eq.pending`, {
             headers: { apikey: SB_KEY, Authorization: `Bearer ${t}` },
             cache: "no-store",
           }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
@@ -604,6 +650,10 @@ export default function AdminPage() {
         setWaiting(allProfs.filter((u) => !u.approved))
         setInboxCount(Array.isArray(subs) ? subs.length : 0)
         setAppInboxCount(Array.isArray(apps) ? apps.length : 0)
+        setTuitionInboxCount(
+          (Array.isArray(pendingTutors) ? pendingTutors.length : 0) +
+            (Array.isArray(pendingTuitions) ? pendingTuitions.length : 0)
+        )
       }
     } catch (e) { await fail(e) }
   }
@@ -715,6 +765,10 @@ export default function AdminPage() {
       return
     }
 
+    const avatarDataUrl = signupAvatarFile
+      ? await fileToAvatarDataUrl(signupAvatarFile)
+      : undefined
+
     const info: SignupInfo = {
       full_name: fullName.trim(),
       user_type: userType,
@@ -726,6 +780,7 @@ export default function AdminPage() {
       staff_id: userType === "staff" ? staffId.trim() : undefined,
       phone: cleanPhone,
       newspaper_name: userType === "reporter" ? paper.trim() : undefined,
+      avatar_data_url: avatarDataUrl,
     }
 
     setBusy(true)
@@ -780,6 +835,7 @@ export default function AdminPage() {
       setOtpCode("")
       setOtpToken("")
       setPendingSignupInfo(null)
+      setSignupAvatarFile(null)
       setPassword("")
       setShowPassword(false)
       setMsg(
@@ -1104,7 +1160,6 @@ export default function AdminPage() {
       setSidebarOpen(false)
     }
   }
-
   if (!ready) return null
 
   if (!token) {
@@ -1218,6 +1273,48 @@ export default function AdminPage() {
                   <div>
                     <label className={lbl}>পূর্ণ নাম *</label>
                     <input className={inp} placeholder="আপনার পূর্ণ নাম *" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                  </div>
+
+                  <div className="rounded-2xl border border-white/15 bg-white/5 p-3 space-y-2">
+                    <label className={lbl}>নিজের ছবি (টিউটর ও প্রোফাইল অ্যাকাউন্টে অটো যুক্ত হবে)</label>
+                    <div className="flex items-center gap-3">
+                      {signupAvatarPreview ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={signupAvatarPreview}
+                          alt=""
+                          className="size-12 rounded-full object-cover object-top border-2 border-cyan-400 shrink-0 bg-white"
+                        />
+                      ) : (
+                        <div className="size-12 rounded-full bg-white/10 text-cyan-300 flex items-center justify-center shrink-0">
+                          <Camera className="size-5" />
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white px-3 py-1.5 text-xs font-bold cursor-pointer">
+                          <Upload className="size-3.5" />
+                          <span>{signupAvatarFile ? "ছবি বদলান" : "ছবি যোগ করুন"}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              setSignupAvatarFile(e.target.files?.[0] || null)
+                              e.target.value = ""
+                            }}
+                          />
+                        </label>
+                        {signupAvatarFile && (
+                          <button
+                            type="button"
+                            onClick={() => setSignupAvatarFile(null)}
+                            className="text-[11px] font-bold text-rose-300 hover:underline cursor-pointer"
+                          >
+                            সরান
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   {userType === "student" && (
@@ -1341,6 +1438,7 @@ export default function AdminPage() {
                   setOtpCode("")
                   setOtpToken("")
                   setPendingSignupInfo(null)
+                  setSignupAvatarFile(null)
                   setShowPassword(false)
                   setMsg("")
                 }}
@@ -1382,7 +1480,7 @@ export default function AdminPage() {
       </main>
     )
   }
-if (!me) return null
+  if (!me) return null
   const canManage = (p: Post) => Boolean(isAdmin || p.user_id === me.id)
   const isClubCategory = category.includes("ক্লাব") || category.includes("Club")
 
@@ -1421,6 +1519,7 @@ if (!me) return null
         { id: "newsroom", label: "নিউজরুম (খসড়া → প্রকাশ)", icon: FileEdit, senderAccess: true },
         { id: "submissions_inbox", label: "প্রাপ্ত তথ্য ও ইমেইল", icon: Inbox, badge: inboxCount, adminOnly: true },
         { id: "membership_apps", label: "সদস্যপদ আবেদন", icon: UserPlus, badge: appInboxCount, adminOnly: true },
+        { id: "tuition_manager", label: "টিউটর ও টিউশন ম্যানেজার", icon: GraduationCap, badge: tuitionInboxCount, adminOnly: true },
         { id: "teacher_columns", label: "শিক্ষকদের কলাম মনিটরিং", icon: Feather, adminOnly: true },
         { id: "posts", label: "সংবাদ ও পোস্ট", icon: Newspaper, modOrAdmin: true },
         { id: "official_posts", label: "দাপ্তরিক পোস্ট / Official post", icon: FileCheck2, modOrAdmin: true },
@@ -1594,6 +1693,19 @@ if (!me) return null
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 space-y-4 scrollbar-none text-xs overscroll-y-contain">
+          {me.user_type === "student" && me.approved && (
+            <Link
+              href="/tuition"
+              className="flex items-center justify-between rounded-xl bg-emerald-700/90 hover:bg-emerald-600 text-white px-3 py-2.5 font-bold shadow transition"
+            >
+              <span className="flex items-center gap-2">
+                <GraduationCap className="size-4 shrink-0" />
+                <span>টিউটর ও টিউশন পোর্টাল</span>
+              </span>
+              <ExternalLink className="size-3.5 shrink-0" />
+            </Link>
+          )}
+
           {navigationGroups.map((grp, gi) => {
             const visibleItems = grp.items.filter((it) => {
               if (it.adminOnly) return Boolean(isAdmin)
@@ -1672,6 +1784,22 @@ if (!me) return null
               : [{ label: "ড্যাশবোর্ড" }]
           }
         />
+
+        {me.user_type === "student" && me.approved && !isAdmin && !isModerator && (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-950">
+            <div>
+              <p className="font-bold text-sm">🎓 টিউটর ও টিউশন পোর্টাল</p>
+              <p>নিজের টিউটর প্রোফাইল তৈরি বা টিউশন বিজ্ঞপ্তি পোস্ট করতে টিউটর পেজে যান।</p>
+            </div>
+            <Link
+              href="/tuition"
+              className="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 font-bold shadow-xs"
+            >
+              টিউটর ও টিউশন পেজ →
+            </Link>
+          </div>
+        )}
+
         {msg && (
           <div className="p-3 bg-emerald-50 text-emerald-900 border border-emerald-300 rounded-2xl text-xs sm:text-sm font-bold text-center shadow-xs">
             {msg}
@@ -1703,6 +1831,15 @@ if (!me) return null
 
         {tab === "membership_apps" && isAdmin && (
           <MembershipManager token={token} />
+        )}
+
+        {tab === "tuition_manager" && isAdmin && (
+          <TuitionManager
+            token={token}
+            currentAdminId={me.id}
+            shrink={shrink}
+            onChanged={() => refresh(token, me)}
+          />
         )}
 
         {tab === "teacher_columns" && isAdmin && (
