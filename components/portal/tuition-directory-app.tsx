@@ -3,57 +3,63 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
-  BookOpen,
   Briefcase,
-  Camera,
+  Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Clock,
+  Copy,
+  Filter,
   GraduationCap,
+  Heart,
+  Home,
   Layers,
-  LogIn,
-  Mail,
   MapPin,
-  Pencil,
-  Phone,
   Plus,
   Search,
+  Send,
+  Share2,
+  SlidersHorizontal,
   Sparkles,
-  Trash2,
-  UserCheck,
+  User,
   Users,
   Wallet,
   X,
-  XCircle,
 } from 'lucide-react'
-import {
-  getMe,
-  isTokenExpired,
-  refreshSession,
-  updateMyProfile,
-  uploadImage,
-  type Profile,
-} from '@/lib/sb'
+import { getMe, isTokenExpired, refreshSession, type Profile } from '@/lib/sb'
 import {
   ALL_TUITION_SUBJECTS,
+  PREFERRED_TIMES,
   STREAM_LABELS_BN,
-  SUBJECT_GROUPS,
+  TANGAIL_AREAS,
   TUITION_CLASSES,
+  TUITION_DAYS_OPTIONS,
+  TUITION_DISTRICTS,
+  TUITION_MEDIUMS,
   TUITION_STREAMS,
-  deleteMyTuitionPost,
-  deleteMyTutorProfile,
+  TUTORING_STYLES,
   getApprovedTuitionPosts,
   getApprovedTutors,
-  getMyTuitionPosts,
-  getMyTutorProfile,
+  getJobDisplayCode,
+  getTutorDisplayCode,
   inferStreamsFromSubjects,
-  saveMyTuitionPost,
-  upsertMyTutorProfile,
+  parseExperienceYears,
+  parseNumericSalary,
+  submitTutorRequest,
   type TuitionPost,
   type TutorProfile,
 } from '@/lib/tuition'
 import { BackNavigation } from './back-navigation'
+import { StudentTuitionAccountPanel, TutorDetailView } from './tuition-detail-and-account'
 
 const TOKEN_KEY = 'mbstu_admin_token'
+const ITEMS_PER_PAGE = 12
+
+type PortalView = 'home' | 'tutors' | 'jobs' | 'request' | 'account'
+type SortOption = 'newest' | 'experienced' | 'salary_asc' | 'salary_desc'
 
 function normalizeSearchText(raw: string): string {
   return raw
@@ -76,116 +82,88 @@ function normalizeSearchText(raw: string): string {
     .replace(/বিজনেস|ব্যবসায়|কমার্স/g, 'business studies')
 }
 
-async function shrinkAvatar(file: File): Promise<Blob> {
-  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.type === 'image/gif') {
-    return file
-  }
-  try {
-    const bmp = await createImageBitmap(file)
-    const scale = Math.min(1, 700 / Math.max(bmp.width, bmp.height))
-    const c = document.createElement('canvas')
-    c.width = Math.round(bmp.width * scale)
-    c.height = Math.round(bmp.height * scale)
-    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
-    if (typeof bmp.close === 'function') bmp.close()
-    return await new Promise<Blob>((res) => c.toBlob((b) => res(b || file), 'image/jpeg', 0.85))
-  } catch {
-    return file
-  }
-}
-
 export function TuitionDirectoryApp({
   initialTutors,
   initialPosts,
+  initialView = 'home',
+  initialJobId = null,
+  initialTutorId = null,
+  initialMbstuOnly = false,
 }: {
   initialTutors: TutorProfile[]
   initialPosts: TuitionPost[]
+  initialView?: PortalView
+  initialJobId?: string | null
+  initialTutorId?: string | null
+  initialMbstuOnly?: boolean
 }) {
   const [tutors, setTutors] = useState<TutorProfile[]>(initialTutors)
   const [tuitionPosts, setTuitionPosts] = useState<TuitionPost[]>(initialPosts)
 
-  const [view, setView] = useState<'tutors' | 'tuitions' | 'my_post'>('tutors')
-  const [selectedStream, setSelectedStream] = useState<string>('ALL')
-  const [selectedSubject, setSelectedSubject] = useState<string>('ALL')
-  const [selectedClass, setSelectedClass] = useState<string>('ALL')
-  const [searchQuery, setSearchQuery] = useState('')
+  const [view, setView] = useState<PortalView>(initialView)
+  const [selectedTutor, setSelectedTutor] = useState<TutorProfile | null>(
+    () => (initialTutorId ? initialTutors.find((t) => t.id === initialTutorId) || null : null)
+  )
+  const [selectedJob, setSelectedJob] = useState<TuitionPost | null>(
+    () => (initialJobId ? initialPosts.find((p) => p.id === initialJobId) || null : null)
+  )
 
+  // অথ
   const [token, setToken] = useState('')
   const [me, setMe] = useState<Profile | null>(null)
   const [authChecked, setAuthChecked] = useState(false)
 
-  const [myTutor, setMyTutor] = useState<TutorProfile | null>(null)
-  const [myPosts, setMyPosts] = useState<TuitionPost[]>([])
-  const [subTab, setSubTab] = useState<'tutor_form' | 'tuition_form'>('tutor_form')
+  // ফিল্টার ও সর্টিং (Tutors)
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false)
+  const [expandAllFilter, setExpandAllFilter] = useState(false)
+  const [openFilterSections, setOpenFilterSections] = useState<Record<string, boolean>>({
+    tutor: true,
+    location: false,
+    academic: true,
+    education: false,
+    salary: false,
+    schedule: false,
+  })
 
-  // টিউটর ফর্ম স্টেট
-  const [tDept, setTDept] = useState('')
-  const [tSession, setTSession] = useState('')
-  const [tPhone, setTPhone] = useState('')
-  const [tEmail, setTEmail] = useState('')
-  const [tStreams, setTStreams] = useState<string[]>(['Science'])
-  const [tSubjects, setTSubjects] = useState<string[]>([])
-  const [tCustomSubjects, setTCustomSubjects] = useState('')
-  const [tClasses, setTClasses] = useState<string[]>([])
-  const [tExpectedSalary, setTExpectedSalary] = useState('')
-  const [tCurrentSalary, setTCurrentSalary] = useState('')
-  const [tArea, setTArea] = useState('')
-  const [tExperience, setTExperience] = useState('')
-  const [tBio, setTBio] = useState('')
-  const [tAvailable, setTAvailable] = useState(true)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [tutorBadgeFilter, setTutorBadgeFilter] = useState<'all' | 'mbstu' | 'featured'>(
+    initialMbstuOnly ? 'mbstu' : 'all'
+  )
+  const [genderFilter, setGenderFilter] = useState<'Any' | 'Male' | 'Female'>('Any')
+  const [districtFilter, setDistrictFilter] = useState('ALL')
+  const [areaFilter, setAreaFilter] = useState('')
+  const [mediumFilter, setMediumFilter] = useState('ALL')
+  const [streamFilter, setStreamFilter] = useState('ALL')
+  const [classFilter, setClassFilter] = useState('ALL')
+  const [subjectFilter, setSubjectFilter] = useState('ALL')
+  const [deptFilter, setDeptFilter] = useState('')
+  const [salaryBucket, setSalaryBucket] = useState<'all' | 'u3' | '3to5' | '5to8' | '8plus'>('all')
+  const [minExpYears, setMinExpYears] = useState(0)
+  const [daysFilter, setDaysFilter] = useState('ALL')
+  const [timeFilter, setTimeFilter] = useState('ALL')
+  const [styleFilter, setStyleFilter] = useState('ALL')
+  const [sortBy, setSortBy] = useState<SortOption>('newest')
+  const [page, setPage] = useState(1)
 
-  // টিউশন পোস্ট ফর্ম স্টেট
-  const [editPostId, setEditPostId] = useState<string | null>(null)
-  const [pTitle, setPTitle] = useState('')
-  const [pStream, setPStream] = useState('Science')
-  const [pSubjects, setPSubjects] = useState<string[]>([])
-  const [pCustomSubjects, setPCustomSubjects] = useState('')
-  const [pClass, setPClass] = useState('Class 9')
-  const [pSalary, setPSalary] = useState('')
-  const [pDays, setPDays] = useState('')
-  const [pLocation, setPLocation] = useState('')
-  const [pPhone, setPPhone] = useState('')
-  const [pDetails, setPDetails] = useState('')
+  // Jobs ফিল্টার
+  const [jobSearch, setJobSearch] = useState('')
+  const [jobMbstuOnly, setJobMbstuOnly] = useState(false)
+  const [jobClassFilter, setJobClassFilter] = useState('ALL')
+  const [copiedId, setCopiedId] = useState<string | null>(null)
 
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
-  const [avatarBusy, setAvatarBusy] = useState(false)
-
-  const syncTutorForm = useCallback((profile: Profile, existing: TutorProfile | null) => {
-    if (existing) {
-      setTDept(existing.department || profile.department || '')
-      setTSession(existing.session_batch || profile.batch || '')
-      setTPhone(existing.phone || profile.phone || '')
-      setTEmail(existing.email || profile.email || '')
-      setTStreams(existing.streams?.length ? existing.streams : ['Science'])
-      const known = existing.subjects.filter((s) => ALL_TUITION_SUBJECTS.includes(s))
-      const extra = existing.subjects.filter((s) => !ALL_TUITION_SUBJECTS.includes(s))
-      setTSubjects(known)
-      setTCustomSubjects(extra.join(', '))
-      setTClasses(existing.classes || [])
-      setTExpectedSalary(existing.expected_salary || '')
-      setTCurrentSalary(existing.current_salary || '')
-      setTArea(existing.preferred_area || '')
-      setTExperience(existing.experience || '')
-      setTBio(existing.bio || '')
-      setTAvailable(existing.is_available !== false)
-    } else {
-      setTDept(profile.department || '')
-      setTSession(profile.batch || '')
-      setTPhone(profile.phone || '')
-      setTEmail(profile.email || '')
-      setTStreams(['Science'])
-      setTSubjects([])
-      setTCustomSubjects('')
-      setTClasses([])
-      setTExpectedSalary('')
-      setTCurrentSalary('')
-      setTArea('সন্তোষ / টাঙ্গাইল সদর')
-      setTExperience('')
-      setTBio('')
-      setTAvailable(true)
-    }
-  }, [])
+  // Request Tutor ফর্ম
+  const [reqName, setReqName] = useState('')
+  const [reqPhone, setReqPhone] = useState('')
+  const [reqMedium, setReqMedium] = useState('Bangla Medium')
+  const [reqClass, setReqClass] = useState('Class 9')
+  const [reqDistrict, setReqDistrict] = useState('Tangail')
+  const [reqArea, setReqArea] = useState('')
+  const [reqSubjects, setReqSubjects] = useState<string[]>([])
+  const [reqSalary, setReqSalary] = useState('')
+  const [reqDetails, setReqDetails] = useState('')
+  const [reqAgreed, setReqAgreed] = useState(true)
+  const [reqBusy, setReqBusy] = useState(false)
+  const [reqMsg, setReqMsg] = useState('')
 
   const refreshPublic = useCallback(async () => {
     const [t, p] = await Promise.all([getApprovedTutors(), getApprovedTuitionPosts()])
@@ -215,1474 +193,1718 @@ export function TuitionDirectoryApp({
         if (profile) {
           setToken(tok)
           setMe(profile)
-          setPPhone(profile.phone || '')
-          if (profile.user_type === 'student' && profile.approved) {
-            const [mine, myP] = await Promise.all([
-              getMyTutorProfile(tok, profile.id),
-              getMyTuitionPosts(tok, profile.id),
-            ])
-            if (!alive) return
-            setMyTutor(mine)
-            setMyPosts(myP)
-            syncTutorForm(profile, mine)
-          }
         }
       } catch {}
       if (alive) setAuthChecked(true)
     })()
-
     return () => {
       alive = false
     }
-  }, [syncTutorForm])
+  }, [])
 
-  const isStudent = Boolean(me && me.user_type === 'student' && me.approved)
+  useEffect(() => {
+    setPage(1)
+  }, [
+    searchQuery,
+    tutorBadgeFilter,
+    genderFilter,
+    districtFilter,
+    areaFilter,
+    mediumFilter,
+    streamFilter,
+    classFilter,
+    subjectFilter,
+    deptFilter,
+    salaryBucket,
+    minExpYears,
+    daysFilter,
+    timeFilter,
+    styleFilter,
+    sortBy,
+  ])
 
-  const streamCounts = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const s of TUITION_STREAMS) map[s] = 0
-    for (const t of tutors) {
-      const inferred = inferStreamsFromSubjects(t.subjects || [], t.streams || [])
-      for (const s of inferred) {
-        map[s] = (map[s] || 0) + 1
-      }
-    }
-    return map
+  const mbstuTutors = useMemo(
+    () => tutors.filter((t) => t.is_mbstu_student !== false),
+    [tutors]
+  )
+
+  const featuredTutors = useMemo(() => {
+    const feat = tutors.filter((t) => t.is_featured)
+    return feat.length > 0 ? feat : tutors.slice(0, 8)
   }, [tutors])
 
-  const subjectCounts = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const t of tutors) {
-      for (const sub of t.subjects || []) {
-        map[sub] = (map[sub] || 0) + 1
-      }
-    }
-    return map
-  }, [tutors])
+  const activeFilterCount = useMemo(() => {
+    let c = 0
+    if (tutorBadgeFilter !== 'all') c++
+    if (genderFilter !== 'Any') c++
+    if (districtFilter !== 'ALL') c++
+    if (areaFilter.trim()) c++
+    if (mediumFilter !== 'ALL') c++
+    if (streamFilter !== 'ALL') c++
+    if (classFilter !== 'ALL') c++
+    if (subjectFilter !== 'ALL') c++
+    if (deptFilter.trim()) c++
+    if (salaryBucket !== 'all') c++
+    if (minExpYears > 0) c++
+    if (daysFilter !== 'ALL') c++
+    if (timeFilter !== 'ALL') c++
+    if (styleFilter !== 'ALL') c++
+    if (searchQuery.trim()) c++
+    return c
+  }, [
+    tutorBadgeFilter,
+    genderFilter,
+    districtFilter,
+    areaFilter,
+    mediumFilter,
+    streamFilter,
+    classFilter,
+    subjectFilter,
+    deptFilter,
+    salaryBucket,
+    minExpYears,
+    daysFilter,
+    timeFilter,
+    styleFilter,
+    searchQuery,
+  ])
 
-  const classCounts = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const c of TUITION_CLASSES) map[c] = 0
-    for (const t of tutors) {
-      for (const cls of t.classes || []) {
-        map[cls] = (map[cls] || 0) + 1
-      }
-    }
-    return map
-  }, [tutors])
-
-  const visibleSubjectsMenu = useMemo(() => {
-    if (selectedStream === 'ALL') return ALL_TUITION_SUBJECTS
-    const found = SUBJECT_GROUPS.find((g) => g.stream === selectedStream)
-    return found ? found.subjects : ALL_TUITION_SUBJECTS
-  }, [selectedStream])
+  const resetAllFilters = () => {
+    setSearchQuery('')
+    setTutorBadgeFilter('all')
+    setGenderFilter('Any')
+    setDistrictFilter('ALL')
+    setAreaFilter('')
+    setMediumFilter('ALL')
+    setStreamFilter('ALL')
+    setClassFilter('ALL')
+    setSubjectFilter('ALL')
+    setDeptFilter('')
+    setSalaryBucket('all')
+    setMinExpYears(0)
+    setDaysFilter('ALL')
+    setTimeFilter('ALL')
+    setStyleFilter('ALL')
+  }
 
   const filteredTutors = useMemo(() => {
     const q = normalizeSearchText(searchQuery)
-    return tutors.filter((t) => {
-      const tStreamsAll = inferStreamsFromSubjects(t.subjects || [], t.streams || [])
-      if (selectedStream !== 'ALL' && !tStreamsAll.includes(selectedStream)) return false
-      if (selectedSubject !== 'ALL' && !(t.subjects || []).includes(selectedSubject)) return false
-      if (selectedClass !== 'ALL' && !(t.classes || []).includes(selectedClass)) return false
-      if (!q) return true
+    const areaQ = areaFilter.trim().toLowerCase()
+    const deptQ = deptFilter.trim().toLowerCase()
 
-      const haystack = [
+    const out = tutors.filter((t) => {
+      if (tutorBadgeFilter === 'mbstu' && t.is_mbstu_student === false) return false
+      if (tutorBadgeFilter === 'featured' && !t.is_featured) return false
+      if (genderFilter !== 'Any' && (t.gender || 'Male') !== genderFilter) return false
+      if (districtFilter !== 'ALL' && (t.district || 'Tangail') !== districtFilter) return false
+      if (areaQ && !(t.preferred_area || '').toLowerCase().includes(areaQ)) return false
+      if (mediumFilter !== 'ALL' && !(t.mediums || ['Bangla Medium']).includes(mediumFilter)) {
+        return false
+      }
+
+      const inferred = inferStreamsFromSubjects(t.subjects || [], t.streams || [])
+      if (streamFilter !== 'ALL' && !inferred.includes(streamFilter)) return false
+      if (classFilter !== 'ALL' && !(t.classes || []).includes(classFilter)) return false
+      if (subjectFilter !== 'ALL' && !(t.subjects || []).includes(subjectFilter)) return false
+
+      if (deptQ) {
+        const eduStr = `${t.department} ${t.university_name || ''}`.toLowerCase()
+        if (!eduStr.includes(deptQ)) return false
+      }
+
+      if (salaryBucket !== 'all') {
+        const s = parseNumericSalary(t.expected_salary)
+        if (salaryBucket === 'u3' && (s <= 0 || s > 3000)) return false
+        if (salaryBucket === '3to5' && (s < 3000 || s > 5000)) return false
+        if (salaryBucket === '5to8' && (s < 5000 || s > 8000)) return false
+        if (salaryBucket === '8plus' && s < 8000) return false
+      }
+
+      if (minExpYears > 0 && parseExperienceYears(t.experience) < minExpYears) return false
+      if (daysFilter !== 'ALL' && !(t.days_per_week || '').includes(daysFilter)) return false
+      if (timeFilter !== 'ALL' && !(t.preferred_times || []).includes(timeFilter)) return false
+      if (styleFilter !== 'ALL' && !(t.tutoring_styles || ['Private']).includes(styleFilter)) {
+        return false
+      }
+
+      if (!q) return true
+      const hay = [
         t.full_name,
+        getTutorDisplayCode(t),
         t.department,
         t.session_batch,
+        t.university_name,
         t.preferred_area,
+        t.district,
         t.expected_salary,
         t.current_salary,
-        t.experience,
-        t.bio,
         ...(t.streams || []),
         ...(t.subjects || []),
         ...(t.classes || []),
+        ...(t.mediums || []),
       ]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
-
-      return haystack.includes(q)
+      return hay.includes(q)
     })
-  }, [tutors, selectedStream, selectedSubject, selectedClass, searchQuery])
 
-  const filteredPosts = useMemo(() => {
-    const q = normalizeSearchText(searchQuery)
+    if (sortBy === 'experienced') {
+      return [...out].sort(
+        (a, b) => parseExperienceYears(b.experience) - parseExperienceYears(a.experience)
+      )
+    }
+    if (sortBy === 'salary_asc') {
+      return [...out].sort(
+        (a, b) =>
+          (parseNumericSalary(a.expected_salary) || 999999) -
+          (parseNumericSalary(b.expected_salary) || 999999)
+      )
+    }
+    if (sortBy === 'salary_desc') {
+      return [...out].sort(
+        (a, b) => parseNumericSalary(b.expected_salary) - parseNumericSalary(a.expected_salary)
+      )
+    }
+    return out
+  }, [
+    tutors,
+    searchQuery,
+    tutorBadgeFilter,
+    genderFilter,
+    districtFilter,
+    areaFilter,
+    mediumFilter,
+    streamFilter,
+    classFilter,
+    subjectFilter,
+    deptFilter,
+    salaryBucket,
+    minExpYears,
+    daysFilter,
+    timeFilter,
+    styleFilter,
+    sortBy,
+  ])
+
+  const totalPages = Math.max(1, Math.ceil(filteredTutors.length / ITEMS_PER_PAGE))
+  const safePage = Math.min(page, totalPages)
+  const paginatedTutors = filteredTutors.slice(
+    (safePage - 1) * ITEMS_PER_PAGE,
+    safePage * ITEMS_PER_PAGE
+  )
+
+  const filteredJobs = useMemo(() => {
+    const q = normalizeSearchText(jobSearch)
     return tuitionPosts.filter((p) => {
-      if (selectedStream !== 'ALL' && p.stream !== selectedStream) return false
-      if (selectedSubject !== 'ALL' && !(p.subjects || []).includes(selectedSubject)) return false
-      if (selectedClass !== 'ALL' && p.target_class !== selectedClass) return false
+      if (jobMbstuOnly && !p.is_mbstu_only) return false
+      if (jobClassFilter !== 'ALL' && p.target_class !== jobClassFilter) return false
       if (!q) return true
-
-      const haystack = [
+      const hay = [
         p.title,
+        getJobDisplayCode(p),
         p.poster_name,
-        p.poster_department,
-        p.stream,
         p.target_class,
-        p.salary_offer,
+        p.medium,
+        p.stream,
         p.location,
-        p.details,
+        p.district,
+        p.salary_offer,
         ...(p.subjects || []),
       ]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
-
-      return haystack.includes(q)
+      return hay.includes(q)
     })
-  }, [tuitionPosts, selectedStream, selectedSubject, selectedClass, searchQuery])
+  }, [tuitionPosts, jobSearch, jobMbstuOnly, jobClassFilter])
 
-  async function handleQuickAvatarUpload(file: File | null) {
-    if (!file || !me || !token) return
-    setAvatarBusy(true)
-    setMsg('')
-    try {
-      const uploadedUrl = await uploadImage(token, await shrinkAvatar(file))
-      await updateMyProfile(token, me.id, { avatar_url: uploadedUrl })
-      setMe((prev) => (prev ? { ...prev, avatar_url: uploadedUrl } : prev))
-      setMsg('✅ প্রোফাইল ছবি যুক্ত হয়েছে! এটি আপনার টিউটর প্রোফাইলে অটোমেটিক যুক্ত থাকবে।')
-    } catch (e) {
-      setMsg('❌ ' + (e instanceof Error ? e.message : 'ছবি আপলোড করা যায়নি'))
-    }
-    setAvatarBusy(false)
+  const openTutorsWith = (opts: {
+    mbstuOnly?: boolean
+    subject?: string
+    cls?: string
+    stream?: string
+    area?: string
+  }) => {
+    resetAllFilters()
+    if (opts.mbstuOnly) setTutorBadgeFilter('mbstu')
+    if (opts.subject) setSubjectFilter(opts.subject)
+    if (opts.cls) setClassFilter(opts.cls)
+    if (opts.stream) setStreamFilter(opts.stream)
+    if (opts.area) setAreaFilter(opts.area)
+    setSelectedTutor(null)
+    setSelectedJob(null)
+    setView('tutors')
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  async function handleSaveTutor(e: React.FormEvent) {
+  const switchMainView = (next: PortalView) => {
+    setSelectedTutor(null)
+    setSelectedJob(null)
+    setView(next)
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function handleRequestSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!me || !token || !isStudent) return
-
-    const extraSubs = tCustomSubjects
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-    const combinedSubjects = Array.from(new Set([...tSubjects, ...extraSubs]))
-
-    if (!tDept.trim() || !tSession.trim() || !tPhone.trim()) {
-      setMsg('❌ বিভাগ, সেশন ও মোবাইল নম্বর পূরণ করুন।')
+    if (!reqName.trim() || !reqPhone.trim() || !reqArea.trim()) {
+      setReqMsg('❌ নাম, মোবাইল নম্বর এবং এলাকা লিখুন।')
       return
     }
-    if (combinedSubjects.length === 0) {
-      setMsg('❌ আপনি কোন কোন সাবজেক্ট পড়ান তা কমপক্ষে ১টি নির্বাচন করুন বা লিখুন।')
+    if (!reqAgreed) {
+      setReqMsg('❌ অনুগ্রহ করে শর্তাবলিতে সম্মতি দিন।')
       return
     }
-    if (tClasses.length === 0) {
-      setMsg('❌ কোন কোন ক্লাস পড়ান তা কমপক্ষে ১টি নির্বাচন করুন।')
-      return
-    }
-    if (!tExpectedSalary.trim()) {
-      setMsg('❌ আপনার প্রত্যাশিত স্যালারি উল্লেখ করুন।')
-      return
-    }
-
-    const finalStreams = inferStreamsFromSubjects(combinedSubjects, tStreams)
-
-    setBusy(true)
-    setMsg('')
+    setReqBusy(true)
+    setReqMsg('')
     try {
-      await upsertMyTutorProfile(token, me.id, myTutor?.id || null, {
-        full_name: me.full_name,
-        avatar_url: me.avatar_url || null,
-        department: tDept.trim(),
-        session_batch: tSession.trim(),
-        student_id: me.student_id || null,
-        phone: tPhone.trim(),
-        email: tEmail.trim() || me.email || null,
-        streams: finalStreams,
-        subjects: combinedSubjects,
-        classes: tClasses,
-        expected_salary: tExpectedSalary.trim(),
-        current_salary: tCurrentSalary.trim() || null,
-        preferred_area: tArea.trim() || null,
-        experience: tExperience.trim() || null,
-        bio: tBio.trim() || null,
-        is_available: tAvailable,
+      await submitTutorRequest(token || null, {
+        user_id: me?.id || null,
+        student_name: reqName.trim(),
+        phone: reqPhone.trim(),
+        medium: reqMedium,
+        target_class: reqClass,
+        district: reqDistrict,
+        area: reqArea.trim(),
+        subjects: reqSubjects,
+        salary_offer: reqSalary.trim() || null,
+        details: reqDetails.trim() || null,
       })
-      const mine = await getMyTutorProfile(token, me.id)
-      setMyTutor(mine)
-      await refreshPublic()
-      setMsg(
-        '✅ আপনার টিউটর প্রোফাইল সংরক্ষিত হয়েছে! অ্যাডমিন অ্যাপ্রুভ করার পর এটি টিউটর তালিকায় ভিজিবল হবে।'
+      setReqMsg(
+        '✅ আপনার টিউটর রিকোয়েস্ট জমা হয়েছে! অ্যাডমিন যাচাই করে শীঘ্রই যোগাযোগ বা টিউশন জব হিসেবে প্রকাশ করবেন।'
       )
+      setReqName('')
+      setReqPhone('')
+      setReqArea('')
+      setReqSubjects([])
+      setReqSalary('')
+      setReqDetails('')
     } catch (err) {
-      setMsg('❌ ' + (err instanceof Error ? err.message : 'সংরক্ষণ করা যায়নি'))
+      setReqMsg('❌ ' + (err instanceof Error ? err.message : 'জমা দেওয়া যায়নি'))
     }
-    setBusy(false)
+    setReqBusy(false)
   }
 
-  async function handleSaveTuitionPost(e: React.FormEvent) {
-    e.preventDefault()
-    if (!me || !token || !isStudent) return
-
-    const extraSubs = pCustomSubjects
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-    const combinedSubjects = Array.from(new Set([...pSubjects, ...extraSubs]))
-
-    if (!pTitle.trim() || !pClass.trim() || !pSalary.trim() || !pPhone.trim()) {
-      setMsg('❌ শিরোনাম, ক্লাস, বেতন ও যোগাযোগের নম্বর পূরণ করুন।')
-      return
-    }
-
-    setBusy(true)
-    setMsg('')
-    try {
-      await saveMyTuitionPost(token, me.id, editPostId, {
-        poster_name: me.full_name,
-        poster_avatar: me.avatar_url || null,
-        poster_department: me.department || null,
-        poster_session: me.batch || null,
-        title: pTitle.trim(),
-        stream: pStream || null,
-        subjects: combinedSubjects,
-        target_class: pClass,
-        salary_offer: pSalary.trim(),
-        days_per_week: pDays.trim() || null,
-        location: pLocation.trim() || null,
-        contact_phone: pPhone.trim(),
-        details: pDetails.trim() || null,
-      })
-      const myP = await getMyTuitionPosts(token, me.id)
-      setMyPosts(myP)
-      setEditPostId(null)
-      setPTitle('')
-      setPSubjects([])
-      setPCustomSubjects('')
-      setPSalary('')
-      setPDays('')
-      setPLocation('')
-      setPDetails('')
-      await refreshPublic()
-      setMsg(
-        '✅ টিউশন পোস্ট জমা দেওয়া হয়েছে! অ্যাডমিন অ্যাপ্রুভ করার পর ওয়েবসাইটে দেখাবে।'
-      )
-    } catch (err) {
-      setMsg('❌ ' + (err instanceof Error ? err.message : 'পোস্ট করা যায়নি'))
-    }
-    setBusy(false)
+  const toggleFilterSection = (key: string) => {
+    setOpenFilterSections((prev) => ({ ...prev, [key]: !prev[key] }))
   }
 
-  function startEditMyPost(post: TuitionPost) {
-    setEditPostId(post.id)
-    setPTitle(post.title)
-    setPStream(post.stream || 'Science')
-    const known = (post.subjects || []).filter((s) => ALL_TUITION_SUBJECTS.includes(s))
-    const extra = (post.subjects || []).filter((s) => !ALL_TUITION_SUBJECTS.includes(s))
-    setPSubjects(known)
-    setPCustomSubjects(extra.join(', '))
-    setPClass(post.target_class || 'Class 9')
-    setPSalary(post.salary_offer || '')
-    setPDays(post.days_per_week || '')
-    setPLocation(post.location || '')
-    setPPhone(post.contact_phone || me?.phone || '')
-    setPDetails(post.details || '')
-    setSubTab('tuition_form')
+  const handleExpandAll = () => {
+    const next = !expandAllFilter
+    setExpandAllFilter(next)
+    setOpenFilterSections({
+      tutor: next,
+      location: next,
+      academic: next,
+      education: next,
+      salary: next,
+      schedule: next,
+    })
   }
 
-  const resetFilters = () => {
-    setSelectedStream('ALL')
-    setSelectedSubject('ALL')
-    setSelectedClass('ALL')
-    setSearchQuery('')
+  const copyJobLink = (jobId: string) => {
+    if (typeof window === 'undefined') return
+    const url = `${window.location.origin}/tuition?view=jobs&job=${encodeURIComponent(jobId)}`
+    navigator.clipboard?.writeText(url).catch(() => {})
+    setCopiedId(jobId)
+    setTimeout(() => setCopiedId(null), 2000)
   }
-
-  const activeFilterSummary = [
-    selectedStream !== 'ALL' ? STREAM_LABELS_BN[selectedStream] || selectedStream : null,
-    selectedSubject !== 'ALL' ? selectedSubject : null,
-    selectedClass !== 'ALL' ? selectedClass : null,
-  ].filter(Boolean)
 
   return (
-    <main className="min-h-screen py-5 sm:py-8 pb-24 sm:pb-12">
-      <div className="mx-auto max-w-7xl px-3 sm:px-4 space-y-5">
+    <main className="min-h-screen py-4 sm:py-6 pb-24 md:pb-12">
+      <div className="mx-auto max-w-7xl px-3 sm:px-4 space-y-4">
         <BackNavigation items={[{ label: 'টিউটর ও টিউশন' }]} />
 
-        {/* হিরো হেডার ও ভিউ মেনু */}
-        <section className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 sm:p-6 shadow-sm space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-            <div className="space-y-1">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/30 px-3 py-0.5 text-[11px] font-extrabold text-[var(--theme-brand)]">
-                <GraduationCap className="size-3.5" />
-                <span>MBSTU Tutor &amp; Tuition Directory</span>
-              </span>
-              <h1 className="text-xl sm:text-3xl font-black text-[var(--theme-text-title)]">
-                টিউটর ও টিউশন সেবা
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--theme-text-body)] opacity-85">
-                ক্লাস, বিভাগ ও সাবজেক্ট অনুযায়ী মাভাবিপ্রবির দক্ষ শিক্ষার্থী টিউটর খুঁজুন অথবা স্টুডেন্ট অ্যাকাউন্ট দিয়ে নিজের টিউটর প্রোফাইল ও টিউশন পোস্ট করুন।
+        {/* পোর্টাল টপ বার ও ডেস্কটপ নেভ */}
+        <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-purple-700 to-fuchsia-600 text-white shadow">
+              <GraduationCap className="size-5" />
+            </div>
+            <div>
+              <p className="text-sm sm:text-base font-black text-[var(--theme-text-title)] leading-tight">
+                MBSTU Tutor &amp; Tuition
+              </p>
+              <p className="text-[10px] font-bold text-purple-700 dark:text-purple-300">
+                মাভাবিপ্রবি স্পেশাল টিউটর ও টিউশন পোর্টাল
               </p>
             </div>
-
-            <div className="flex flex-wrap gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setView('tutors')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold border transition cursor-pointer ${
-                  view === 'tutors'
-                    ? 'bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] border-[var(--theme-brand)] shadow-sm'
-                    : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)] hover:border-[var(--theme-brand)]'
-                }`}
-              >
-                <Users className="size-4" />
-                <span>টিউটর তালিকা ({tutors.length})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setView('tuitions')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold border transition cursor-pointer ${
-                  view === 'tuitions'
-                    ? 'bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] border-[var(--theme-brand)] shadow-sm'
-                    : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)] hover:border-[var(--theme-brand)]'
-                }`}
-              >
-                <Briefcase className="size-4" />
-                <span>টিউশন বিজ্ঞপ্তি ({tuitionPosts.length})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setView('my_post')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold border transition cursor-pointer ${
-                  view === 'my_post'
-                    ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
-                    : 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border-emerald-600/40 hover:bg-emerald-700 hover:text-white'
-                }`}
-              >
-                <Plus className="size-4" />
-                <span>{isStudent ? 'আমার পোস্ট / অ্যাকাউন্ট' : 'স্টুডেন্ট পোস্ট'}</span>
-              </button>
-            </div>
           </div>
 
-          {/* সার্চ বার ও ক্যাটাগরি মেনু বার (তালিকা ভিউতে) */}
-          {view !== 'my_post' && (
-            <div className="space-y-3 pt-2 border-t border-[var(--theme-card-border)]">
-              <div className="relative">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--theme-brand)]" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="সার্চ করুন: Class 6, Class 9, Physics, Chemistry, ICT, CSE, সন্তোষ..."
-                  className="w-full rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] pl-10 pr-10 py-2.5 text-xs sm:text-sm text-[var(--theme-text-title)] placeholder:opacity-60 focus:outline-none focus:border-[var(--theme-brand)]"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--theme-text-body)] opacity-70 hover:opacity-100 cursor-pointer"
-                    aria-label="মুছুন"
-                  >
-                    <X className="size-4" />
-                  </button>
-                )}
-              </div>
-
-              {/* মেনু ১: কম্বাইন্ড বিভাগ / স্ট্রিম */}
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-bold text-[var(--theme-text-body)] opacity-75 flex items-center gap-1">
-                  <Layers className="size-3.5 text-[var(--theme-brand)]" />
-                  <span>বিভাগ / কম্বাইন্ড মেনু:</span>
-                </p>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedStream('ALL')
-                      setSelectedSubject('ALL')
-                    }}
-                    className={`shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${
-                      selectedStream === 'ALL'
-                        ? 'bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] border-[var(--theme-brand)]'
-                        : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)] hover:border-[var(--theme-brand)]'
-                    }`}
-                  >
-                    সব বিভাগ ({tutors.length})
-                  </button>
-                  {TUITION_STREAMS.map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => {
-                        setSelectedStream(st)
-                        setSelectedSubject('ALL')
-                      }}
-                      className={`shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${
-                        selectedStream === st
-                          ? 'bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] border-[var(--theme-brand)]'
-                          : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)] hover:border-[var(--theme-brand)]'
-                      }`}
-                    >
-                      {STREAM_LABELS_BN[st] || st} ({streamCounts[st] || 0})
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* মেনু ২: সাবজেক্টভিত্তিক তালিকা */}
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-bold text-[var(--theme-text-body)] opacity-75 flex items-center gap-1">
-                  <BookOpen className="size-3.5 text-[var(--theme-brand)]" />
-                  <span>সাবজেক্ট মেনু:</span>
-                </p>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSubject('ALL')}
-                    className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                      selectedSubject === 'ALL'
-                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
-                        : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)] hover:border-[var(--theme-brand)]'
-                    }`}
-                  >
-                    সব সাবজেক্ট
-                  </button>
-                  {visibleSubjectsMenu.map((sub) => (
-                    <button
-                      key={sub}
-                      type="button"
-                      onClick={() => setSelectedSubject(sub)}
-                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                        selectedSubject === sub
-                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
-                          : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)] hover:border-[var(--theme-brand)]'
-                      }`}
-                    >
-                      {sub} ({subjectCounts[sub] || 0})
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* মেনু ৩: ক্লাসভিত্তিক তালিকা */}
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-bold text-[var(--theme-text-body)] opacity-75 flex items-center gap-1">
-                  <Sparkles className="size-3.5 text-[var(--theme-brand)]" />
-                  <span>ক্লাস অনুযায়ী মেনু:</span>
-                </p>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedClass('ALL')}
-                    className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                      selectedClass === 'ALL'
-                        ? 'bg-emerald-700 text-white border-emerald-700'
-                        : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)] hover:border-emerald-600'
-                    }`}
-                  >
-                    সকল ক্লাস
-                  </button>
-                  {TUITION_CLASSES.map((cls) => (
-                    <button
-                      key={cls}
-                      type="button"
-                      onClick={() => setSelectedClass(cls)}
-                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                        selectedClass === cls
-                          ? 'bg-emerald-700 text-white border-emerald-700'
-                          : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)] hover:border-emerald-600'
-                      }`}
-                    >
-                      {cls} ({classCounts[cls] || 0})
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {(activeFilterSummary.length > 0 || searchQuery.trim()) && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/30 px-3 py-2 text-xs">
-                  <div className="font-bold text-[var(--theme-text-title)]">
-                    ফিল্টার: {activeFilterSummary.join(' · ') || 'সার্চ'}{' '}
-                    {searchQuery.trim() ? `("${searchQuery.trim()}")` : ''} —{' '}
-                    <span className="text-[var(--theme-brand)]">
-                      {view === 'tutors'
-                        ? `${filteredTutors.length} জন টিউটর`
-                        : `${filteredPosts.length}টি বিজ্ঞপ্তি`}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="text-[11px] font-extrabold text-rose-600 hover:underline cursor-pointer"
-                  >
-                    ফিল্টার রিসেট
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-
-        {msg && (
-          <div
-            className={`rounded-2xl border p-3.5 text-xs sm:text-sm font-bold text-center ${
-              msg.startsWith('✅')
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                : 'bg-rose-50 border-rose-300 text-rose-900'
-            }`}
-          >
-            {msg}
-          </div>
-        )}
-
-        {/* ভিউ ১: টিউটরদের তালিকা (কোনো ক্রমিক নম্বর ছাড়া) */}
-        {view === 'tutors' && (
-          <section className="space-y-4">
-            {filteredTutors.length === 0 ? (
-              <div className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-10 text-center space-y-3">
-                <Users className="size-10 mx-auto text-[var(--theme-brand)] opacity-60" />
-                <p className="text-sm sm:text-base font-bold text-[var(--theme-text-title)]">
-                  এই ক্যাটাগরি বা ক্লাসে এখনো কোনো অনুমোদিত টিউটর পাওয়া যায়নি।
-                </p>
-                <div className="flex flex-wrap justify-center gap-2">
-                  {(activeFilterSummary.length > 0 || searchQuery.trim()) && (
-                    <button
-                      type="button"
-                      onClick={resetFilters}
-                      className="rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-4 py-2 text-xs font-bold text-[var(--theme-text-title)] cursor-pointer"
-                    >
-                      সকল টিউটর দেখুন
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setView('my_post')}
-                    className="rounded-xl bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] px-4 py-2 text-xs font-bold cursor-pointer"
-                  >
-                    + স্টুডেন্ট হিসেবে টিউটর অ্যাকাউন্ট যোগ করুন
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredTutors.map((tutor) => {
-                  const inferredStreams = inferStreamsFromSubjects(
-                    tutor.subjects || [],
-                    tutor.streams || []
-                  )
-                  return (
-                    <article
-                      key={tutor.id}
-                      className="flex flex-col justify-between rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 sm:p-5 shadow-xs hover:border-[var(--theme-brand)] transition space-y-3.5"
-                    >
-                      <div className="space-y-3">
-                        {/* প্রোফাইল ও ছবি */}
-                        <div className="flex items-start gap-3">
-                          {tutor.avatar_url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={tutor.avatar_url}
-                              alt={tutor.full_name}
-                              className="size-16 rounded-2xl object-cover object-top border-2 border-[var(--theme-brand)]/40 shrink-0 bg-white"
-                            />
-                          ) : (
-                            <div className="size-16 rounded-2xl bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] flex items-center justify-center text-xl font-black shrink-0">
-                              {(tutor.full_name || 'T').charAt(0)}
-                            </div>
-                          )}
-
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex items-start justify-between gap-2">
-                              <h2 className="text-base font-black text-[var(--theme-text-title)] leading-snug">
-                                {tutor.full_name}
-                              </h2>
-                              <span
-                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold border ${
-                                  tutor.is_available
-                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                                    : 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-400/30'
-                                }`}
-                              >
-                                {tutor.is_available ? 'আগ্রহী' : 'ব্যস্ত'}
-                              </span>
-                            </div>
-
-                            <p className="text-xs font-bold text-[var(--theme-brand)]">
-                              বিভাগ: {tutor.department}
-                            </p>
-                            <p className="text-[11px] text-[var(--theme-text-body)] opacity-80">
-                              সেশন / ব্যাচ: <b>{tutor.session_batch}</b>
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* কম্বাইন্ড বিভাগ */}
-                        {inferredStreams.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {inferredStreams.map((st) => (
-                              <span
-                                key={st}
-                                className="rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/30 px-2 py-0.5 text-[10px] font-bold text-[var(--theme-brand)]"
-                              >
-                                {STREAM_LABELS_BN[st] || st}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* পড়ানোর বিষয়সমূহ */}
-                        <div className="space-y-1">
-                          <p className="text-[11px] font-bold text-[var(--theme-text-title)]">
-                            পড়ানোর বিষয়সমূহ ({tutor.subjects.length}টি):
-                          </p>
-                          <div className="flex flex-wrap gap-1">
-                            {tutor.subjects.map((sub) => (
-                              <button
-                                key={sub}
-                                type="button"
-                                onClick={() => setSelectedSubject(sub)}
-                                className="rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer"
-                              >
-                                {sub}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* কোন কোন ক্লাস পড়ান */}
-                        <div className="space-y-1">
-                          <p className="text-[11px] font-bold text-[var(--theme-text-title)]">
-                            কোন কোন ক্লাস পড়ান ({tutor.classes.length}টি):
-                          </p>
-                          <div className="flex flex-wrap gap-1">
-                            {tutor.classes.map((cls) => (
-                              <button
-                                key={cls}
-                                type="button"
-                                onClick={() => setSelectedClass(cls)}
-                                className="rounded-lg bg-emerald-600/10 border border-emerald-600/30 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/20 cursor-pointer"
-                              >
-                                {cls}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* স্যালারি ও এলাকা */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] p-3 text-xs">
-                          <div>
-                            <span className="block text-[10px] opacity-70">প্রত্যাশিত স্যালারি:</span>
-                            <span className="font-extrabold text-[var(--theme-text-title)] flex items-center gap-1">
-                              <Wallet className="size-3.5 text-emerald-600 shrink-0" />
-                              <span>{tutor.expected_salary}</span>
-                            </span>
-                          </div>
-                          <div>
-                            <span className="block text-[10px] opacity-70">বর্তমান স্যালারি (চলমান):</span>
-                            <span className="font-bold text-[var(--theme-text-title)]">
-                              {tutor.current_salary || 'উল্লেখ নেই'}
-                            </span>
-                          </div>
-                          {tutor.preferred_area && (
-                            <div className="sm:col-span-2 pt-1 border-t border-[var(--theme-card-border)] flex items-center gap-1 text-[11px]">
-                              <MapPin className="size-3.5 text-rose-500 shrink-0" />
-                              <span>এলাকা: <b>{tutor.preferred_area}</b></span>
-                            </div>
-                          )}
-                        </div>
-
-                        {(tutor.experience || tutor.bio) && (
-                          <p className="text-xs text-[var(--theme-text-body)] opacity-85 leading-relaxed whitespace-pre-line border-t border-[var(--theme-card-border)] pt-2">
-                            {tutor.experience ? `অভিজ্ঞতা: ${tutor.experience}\n` : ''}
-                            {tutor.bio || ''}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--theme-card-border)] text-xs">
-                        {tutor.phone && (
-                          <a
-                            href={`tel:${tutor.phone}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-2 font-bold shadow-xs transition"
-                          >
-                            <Phone className="size-3.5" />
-                            <span>কল করুন ({tutor.phone})</span>
-                          </a>
-                        )}
-                        {tutor.email && (
-                          <a
-                            href={`mailto:${tutor.email}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] px-3 py-2 font-bold hover:border-[var(--theme-brand)] transition"
-                          >
-                            <Mail className="size-3.5 text-[var(--theme-brand)]" />
-                            <span>ইমেইল</span>
-                          </a>
-                        )}
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* ভিউ ২: টিউশন বিজ্ঞপ্তি */}
-        {view === 'tuitions' && (
-          <section className="space-y-4">
-            {filteredPosts.length === 0 ? (
-              <div className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-10 text-center space-y-3">
-                <Briefcase className="size-10 mx-auto text-[var(--theme-brand)] opacity-60" />
-                <p className="text-sm sm:text-base font-bold text-[var(--theme-text-title)]">
-                  এখনো কোনো অনুমোদিত টিউশন বিজ্ঞপ্তি নেই।
-                </p>
+          <div className="hidden md:flex items-center gap-1.5 text-xs font-bold">
+            {(
+              [
+                { k: 'home', l: 'হোম', icon: Home },
+                { k: 'tutors', l: `টিউটর (${tutors.length})`, icon: Users },
+                { k: 'jobs', l: `টিউশন জব (${tuitionPosts.length})`, icon: Briefcase },
+                { k: 'request', l: 'টিউটর রিকোয়েস্ট', icon: Send },
+                { k: 'account', l: me ? 'আমার অ্যাকাউন্ট' : 'লগইন / সাইনআপ', icon: User },
+              ] as const
+            ).map((it) => {
+              const Icon = it.icon
+              const active = view === it.k && !selectedTutor && !selectedJob
+              return (
                 <button
+                  key={it.k}
                   type="button"
-                  onClick={() => {
-                    setSubTab('tuition_form')
-                    setView('my_post')
-                  }}
-                  className="rounded-xl bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] px-4 py-2 text-xs font-bold cursor-pointer"
+                  onClick={() => switchMainView(it.k)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 border transition cursor-pointer ${
+                    active
+                      ? 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white border-purple-700 shadow'
+                      : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)] hover:border-purple-600'
+                  }`}
                 >
-                  + টিউশন পোস্ট করুন (স্টুডেন্ট)
+                  <Icon className="size-3.5" />
+                  <span>{it.l}</span>
                 </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredPosts.map((post) => (
-                  <article
-                    key={post.id}
-                    className="flex flex-col justify-between rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 sm:p-5 shadow-xs space-y-3"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full bg-emerald-600/15 border border-emerald-600/30 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                          {post.target_class}
-                        </span>
-                        {post.stream && (
-                          <span className="rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-brand)]/30 px-2.5 py-0.5 text-[11px] font-bold text-[var(--theme-brand)]">
-                            {STREAM_LABELS_BN[post.stream] || post.stream}
-                          </span>
-                        )}
-                      </div>
+              )
+            })}
+          </div>
+        </div>
 
-                      <h2 className="text-base sm:text-lg font-black text-[var(--theme-text-title)]">
-                        {post.title}
-                      </h2>
+        {/* যদি কোনো টিউটর ডিটেইল ওপেন থাকে */}
+        {selectedTutor ? (
+          <TutorDetailView
+            tutor={selectedTutor}
+            token={token || null}
+            onBack={() => setSelectedTutor(null)}
+            onFilterBySubject={(sub) => openTutorsWith({ subject: sub })}
+            onFilterByClass={(cls) => openTutorsWith({ cls })}
+            onFilterByArea={(area) => openTutorsWith({ area })}
+          />
+        ) : selectedJob ? (
+          /* টিউশন জব ডিটেইল ভিউ */
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedJob(null)
+                setView('jobs')
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-text-title)] cursor-pointer"
+            >
+              <ChevronLeft className="size-4" />
+              <span>সব টিউশন জবে ফিরুন</span>
+            </button>
 
-                      {post.subjects.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {post.subjects.map((sub) => (
-                            <span
-                              key={sub}
-                              className="rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2 py-0.5 text-[11px] font-semibold"
-                            >
-                              {sub}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] p-3 text-xs">
-                        <div>
-                          <span className="block text-[10px] opacity-70">বেতন / সম্মানী:</span>
-                          <span className="font-extrabold text-[var(--theme-text-title)]">
-                            {post.salary_offer}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-[10px] opacity-70">সপ্তাহে দিন:</span>
-                          <span className="font-bold text-[var(--theme-text-title)]">
-                            {post.days_per_week || 'আলোচনা সাপেক্ষ'}
-                          </span>
-                        </div>
-                        {post.location && (
-                          <div className="col-span-2 pt-1 border-t border-[var(--theme-card-border)] flex items-center gap-1 text-[11px]">
-                            <MapPin className="size-3.5 text-rose-500 shrink-0" />
-                            <span>লোকেশন: <b>{post.location}</b></span>
-                          </div>
-                        )}
-                      </div>
-
-                      {post.details && (
-                        <p className="text-xs text-[var(--theme-text-body)] opacity-85 whitespace-pre-line">
-                          {post.details}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--theme-card-border)]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        {post.poster_avatar ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={post.poster_avatar}
-                            alt=""
-                            className="size-8 rounded-full object-cover object-top border border-[var(--theme-brand)]"
-                          />
-                        ) : (
-                          <div className="size-8 rounded-full bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] flex items-center justify-center text-xs font-bold">
-                            {(post.poster_name || 'S').charAt(0)}
-                          </div>
-                        )}
-                        <div className="min-w-0 text-[11px]">
-                          <p className="font-bold text-[var(--theme-text-title)] truncate">
-                            {post.poster_name}
-                          </p>
-                          <p className="opacity-70 truncate">
-                            {[post.poster_department, post.poster_session].filter(Boolean).join(' · ')}
-                          </p>
-                        </div>
-                      </div>
-
-                      <a
-                        href={`tel:${post.contact_phone}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-2 text-xs font-bold transition"
-                      >
-                        <Phone className="size-3.5" />
-                        <span>{post.contact_phone}</span>
-                      </a>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* ভিউ ৩: স্টুডেন্ট পোস্ট / অ্যাকাউন্ট প্যানেল */}
-        {view === 'my_post' && (
-          <section className="space-y-4">
-            {!authChecked ? (
-              <div className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-8 text-center text-sm font-bold">
-                লগইন তথ্য যাচাই হচ্ছে...
-              </div>
-            ) : !me ? (
-              <div className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-6 sm:p-10 text-center space-y-4 max-w-2xl mx-auto">
-                <UserCheck className="size-12 mx-auto text-[var(--theme-brand)]" />
-                <div className="space-y-1.5">
-                  <h2 className="text-lg sm:text-xl font-black text-[var(--theme-text-title)]">
-                    স্টুডেন্ট অ্যাকাউন্ট দিয়ে লগইন / সাইনআপ করুন
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[var(--theme-text-body)] opacity-85 leading-relaxed">
-                    শুধুমাত্র মাভাবিপ্রবির শিক্ষার্থীরা (<b>Student</b> অ্যাকাউন্ট) স্থায়ী অ্যাকাউন্ট খুলে টিউটর প্রোফাইল ও টিউশন পোস্ট করতে পারবেন। সাইনআপের সময় দেওয়া ছবিটি অটোমেটিক্যালি আপনার টিউটর প্রোফাইলে যুক্ত হয়ে যাবে।
+            <div className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-card-border)] pb-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                    <span className="rounded-full bg-purple-600/15 text-purple-700 dark:text-purple-300 px-2.5 py-0.5 font-mono">
+                      Job ID: {getJobDisplayCode(selectedJob)}
+                    </span>
+                    <span className="rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">
+                      {selectedJob.tutoring_type || 'Home Tutoring'}
+                    </span>
+                    {selectedJob.is_mbstu_only && (
+                      <span className="rounded-full bg-amber-500 text-slate-950 px-2.5 py-0.5 font-extrabold">
+                        🎓 MBSTU Special
+                      </span>
+                    )}
+                  </div>
+                  <h1 className="text-lg sm:text-2xl font-black text-[var(--theme-text-title)]">
+                    {selectedJob.title}
+                  </h1>
+                  <p className="text-xs opacity-75">
+                    {selectedJob.location || 'সন্তোষ'}, {selectedJob.district || 'Tangail'} · পোস্ট:{' '}
+                    {new Date(selectedJob.created_at).toLocaleDateString('bn-BD')}
                   </p>
                 </div>
-                <div className="flex flex-wrap justify-center gap-3 pt-1">
-                  <Link
-                    href="/admin?next=/tuition"
-                    className="inline-flex items-center gap-2 rounded-2xl bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] px-5 py-3 text-sm font-extrabold shadow-md hover:opacity-90 transition"
-                  >
-                    <LogIn className="size-4" />
-                    <span>স্টুডেন্ট লগইন / সাইনআপ করুন</span>
-                  </Link>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] p-3">
+                  <span className="block text-[10px] opacity-70">Medium</span>
+                  <span className="font-extrabold text-[var(--theme-text-title)]">
+                    {selectedJob.medium || 'Bangla Medium'}
+                  </span>
+                </div>
+                <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] p-3">
+                  <span className="block text-[10px] opacity-70">Class</span>
+                  <span className="font-extrabold text-[var(--theme-text-title)]">
+                    {selectedJob.target_class}
+                  </span>
+                </div>
+                <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] p-3">
+                  <span className="block text-[10px] opacity-70">Preferred Tutor</span>
+                  <span className="font-extrabold text-[var(--theme-text-title)]">
+                    {selectedJob.tutor_gender || 'Any'}
+                  </span>
+                </div>
+                <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] p-3">
+                  <span className="block text-[10px] opacity-70">Tutoring Days</span>
+                  <span className="font-extrabold text-[var(--theme-text-title)]">
+                    {selectedJob.days_per_week || '3 Days/Week'}
+                  </span>
+                </div>
+                <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] p-3">
+                  <span className="block text-[10px] opacity-70">Duration</span>
+                  <span className="font-extrabold text-[var(--theme-text-title)]">
+                    {selectedJob.duration || '1.5 Hours'}
+                  </span>
+                </div>
+                <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] p-3">
+                  <span className="block text-[10px] opacity-70">Students</span>
+                  <span className="font-extrabold text-[var(--theme-text-title)]">
+                    {selectedJob.student_count || '1'}
+                  </span>
+                </div>
+                <div className="col-span-2 rounded-2xl border border-emerald-600/30 bg-emerald-600/10 p-3">
+                  <span className="block text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                    Salary (Per Month)
+                  </span>
+                  <span className="text-base font-black text-emerald-700 dark:text-emerald-300">
+                    {selectedJob.salary_offer}
+                  </span>
                 </div>
               </div>
-            ) : !isStudent ? (
-              <div className="rounded-3xl border border-amber-400/50 bg-amber-50 p-6 text-center space-y-3 max-w-2xl mx-auto text-amber-950">
-                <XCircle className="size-10 mx-auto text-amber-600" />
-                <h2 className="text-base sm:text-lg font-black">
-                  শুধুমাত্র শিক্ষার্থী (Student) অ্যাকাউন্ট থেকে পোস্ট করা যাবে
-                </h2>
-                <p className="text-xs sm:text-sm">
-                  আপনি বর্তমানে <b>{me.full_name}</b> ({me.user_type}) হিসেবে লগইন আছেন। টিউটর বা টিউশন পোস্ট করার জন্য অনুগ্রহ করে স্টুডেন্ট ফরম্যাটে খোলা অ্যাকাউন্ট ব্যবহার করুন।
-                </p>
-                {me.role === 'admin' && (
-                  <Link
-                    href="/admin?tab=tuition_manager"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 text-white px-4 py-2 text-xs font-bold"
+
+              {selectedJob.subjects.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-bold opacity-75">Subjects:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedJob.subjects.map((sub) => (
+                      <span
+                        key={sub}
+                        className="rounded-xl bg-emerald-700 text-white px-3 py-1 text-xs font-bold"
+                      >
+                        {sub}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selectedJob.details && (
+                <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] p-3.5 text-xs sm:text-sm space-y-1">
+                  <p className="font-bold opacity-75">বিস্তারিত তথ্য ও শর্ত:</p>
+                  <p className="whitespace-pre-line">{selectedJob.details}</p>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--theme-card-border)]">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-bold opacity-75 flex items-center gap-1">
+                    <Share2 className="size-3.5" /> শেয়ার:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyJobLink(selectedJob.id)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-1.5 font-bold cursor-pointer"
                   >
-                    অ্যাডমিন প্যানেল থেকে ম্যানেজ করুন →
-                  </Link>
-                )}
+                    <Copy className="size-3.5" />
+                    <span>{copiedId === selectedJob.id ? 'কপি হয়েছে ✓' : 'লিংক কপি'}</span>
+                  </button>
+                </div>
+
+                <a
+                  href={`tel:${selectedJob.contact_phone}`}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white px-5 py-3 text-sm font-extrabold shadow-md"
+                >
+                  <Send className="size-4" />
+                  <span>যোগাযোগ / Apply ({selectedJob.contact_phone})</span>
+                </a>
               </div>
-            ) : (
-              <div className="space-y-4">
-                {/* স্টুডেন্ট প্রোফাইল ও অটো-ছবি ব্যানার */}
-                <div className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    {me.avatar_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={me.avatar_url}
-                        alt={me.full_name}
-                        className="size-16 rounded-2xl object-cover object-top border-2 border-emerald-600 shrink-0 bg-white"
-                      />
-                    ) : (
-                      <div className="size-16 rounded-2xl bg-emerald-700 text-white flex items-center justify-center text-xl font-black shrink-0">
-                        {me.full_name.charAt(0)}
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* ভিউ ১: পোর্টাল হোম (TutorSheba স্টাইল) */}
+            {view === 'home' && (
+              <div className="space-y-6">
+                {/* হিরো সেকশন */}
+                <section className="rounded-3xl border border-[var(--theme-card-border)] bg-gradient-to-br from-purple-50 via-[var(--theme-card-bg)] to-fuchsia-50 dark:from-slate-900 dark:via-purple-950/50 dark:to-slate-900 p-6 sm:p-10 text-center space-y-5 shadow-sm">
+                  <div className="space-y-2 max-w-2xl mx-auto">
+                    <h1 className="text-2xl sm:text-4xl font-black leading-tight text-[var(--theme-text-title)]">
+                      সেরা <span className="text-purple-700 dark:text-purple-400">টিউটর ও টিউশন</span> প্ল্যাটফর্ম
+                    </h1>
+                    <p className="text-xs sm:text-sm font-semibold text-[var(--theme-text-body)] opacity-85 flex items-center justify-center gap-1.5">
+                      <MapPin className="size-4 text-rose-500 shrink-0" />
+                      <span>সন্তোষ (MBSTU), টাঙ্গাইল ও অনলাইনের জন্য যাচাইকৃত শিক্ষার্থী টিউটর খুঁজুন</span>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => openTutorsWith({})}
+                      className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white px-7 py-3.5 text-sm font-extrabold shadow-lg cursor-pointer transition active:scale-95"
+                    >
+                      <Search className="size-4" />
+                      <span>FIND A TUTOR →</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchMainView('jobs')}
+                      className="inline-flex items-center gap-2 rounded-full border-2 border-purple-700/40 bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] px-6 py-3 text-sm font-extrabold hover:border-purple-700 cursor-pointer transition"
+                    >
+                      <Briefcase className="size-4 text-purple-600" />
+                      <span>SEARCH TUITION →</span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-bold pt-1">
+                    <button
+                      type="button"
+                      onClick={() => openTutorsWith({ mbstuOnly: true })}
+                      className="rounded-full bg-emerald-600/15 border border-emerald-600/30 text-emerald-800 dark:text-emerald-300 px-4 py-1.5 cursor-pointer hover:bg-emerald-600/25"
+                    >
+                      🎓 MBSTU স্পেশাল টিউটর: {mbstuTutors.length} জন
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openTutorsWith({})}
+                      className="rounded-full bg-[var(--theme-card-bg)] border border-[var(--theme-card-border)] px-4 py-1.5 cursor-pointer"
+                    >
+                      মোট টিউটর: {tutors.length} জন
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchMainView('jobs')}
+                      className="rounded-full bg-[var(--theme-card-bg)] border border-[var(--theme-card-border)] px-4 py-1.5 cursor-pointer"
+                    >
+                      চলমান টিউশন: {tuitionPosts.length}টি
+                    </button>
+                  </div>
+                </section>
+
+                {/* স্পেশাল MBSTU স্টুডেন্ট টিউটর শাখা */}
+                <section className="rounded-3xl border-2 border-emerald-600/35 bg-gradient-to-br from-emerald-50/70 via-[var(--theme-card-bg)] to-cyan-50/60 dark:from-emerald-950/30 dark:via-slate-900 dark:to-cyan-950/30 p-4 sm:p-6 space-y-4 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 text-white px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
+                        <GraduationCap className="size-3.5" /> Special MBSTU Branch
+                      </span>
+                      <h2 className="text-lg sm:text-xl font-black text-[var(--theme-text-title)] mt-1">
+                        শুধুমাত্র MBSTU শিক্ষার্থীদের স্পেশাল শাখা
+                      </h2>
+                      <p className="text-xs opacity-75">
+                        মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়ের বিভিন্ন বিভাগ ও সেশনের ভেরিফাইড স্টুডেন্ট টিউটর
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openTutorsWith({ mbstuOnly: true })}
+                      className="rounded-full border border-emerald-700/40 bg-emerald-700 text-white px-4 py-2 text-xs font-extrabold hover:opacity-90 cursor-pointer"
+                    >
+                      সব MBSTU টিউটর দেখুন →
+                    </button>
+                  </div>
+
+                  {mbstuTutors.length === 0 ? (
+                    <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-6 text-center text-xs font-bold">
+                      এখনো কোনো MBSTU টিউটর যুক্ত হয়নি। স্টুডেন্ট অ্যাকাউন্ট দিয়ে প্রথম টিউটর হিসেবে যুক্ত হোন!
+                    </div>
+                  ) : (
+                    <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none">
+                      {mbstuTutors.slice(0, 10).map((t) => (
+                        <div
+                          key={t.id}
+                          className="w-60 shrink-0 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 flex flex-col items-center text-center space-y-2.5 shadow-xs relative overflow-hidden"
+                        >
+                          <span className="absolute -left-7 top-3 -rotate-45 bg-emerald-700 text-white text-[9px] font-black px-8 py-0.5 shadow">
+                            MBSTU
+                          </span>
+                          {t.avatar_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={t.avatar_url}
+                              alt={t.full_name}
+                              className="size-16 rounded-full object-cover object-top border-2 border-emerald-600 bg-white"
+                            />
+                          ) : (
+                            <div className="size-16 rounded-full bg-emerald-700 text-white font-black text-xl flex items-center justify-center">
+                              {(t.full_name || 'M').charAt(0)}
+                            </div>
+                          )}
+                          <div className="min-w-0 w-full space-y-0.5">
+                            <p className="font-black text-sm text-[var(--theme-text-title)] truncate flex items-center justify-center gap-1">
+                              <span className="truncate">{t.full_name}</span>
+                              <CheckCircle2 className="size-3.5 fill-emerald-600 text-white shrink-0" />
+                            </p>
+                            <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 truncate">
+                              {t.department} · সেশন {t.session_batch}
+                            </p>
+                            <p className="text-[10px] opacity-75 truncate">
+                              {t.subjects.slice(0, 3).join(', ')}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTutor(t)}
+                            className="w-full rounded-xl bg-gradient-to-r from-emerald-700 to-teal-600 text-white py-2 text-xs font-extrabold cursor-pointer"
+                          >
+                            View Details
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {/* পপুলার / ফিচার্ড টিউটর ক্যারোসেল */}
+                {featuredTutors.length > 0 && (
+                  <section className="space-y-3">
+                    <div className="text-center space-y-1.5">
+                      <span className="inline-block rounded-full bg-purple-600/15 text-purple-700 dark:text-purple-300 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
+                        Verified Tutors
+                      </span>
+                      <h2 className="text-xl sm:text-2xl font-black text-[var(--theme-text-title)]">
+                        Our Popular Tutors
+                      </h2>
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => openTutorsWith({})}
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-4 py-1.5 text-xs font-bold hover:border-purple-600 cursor-pointer"
+                        >
+                          View More →
+                        </button>
                       </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-base font-black text-[var(--theme-text-title)] truncate">
-                        {me.full_name}
-                      </p>
-                      <p className="text-xs text-[var(--theme-text-body)] opacity-80">
-                        {me.department || '—'} · ব্যাচ/সেশন: {me.batch || '—'} · আইডি: {me.student_id || '—'}
-                      </p>
-                      <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">
-                        {me.avatar_url
-                          ? '✓ আপনার সাইনআপ/প্রোফাইল ছবি অটোমেটিক্যালি টিউটর কার্ডে যুক্ত থাকবে'
-                          : 'টিউটর তালিকায় ছবি দেখাতে চাইলে পাশে থেকে ছবি যোগ করুন'}
-                      </p>
+                    </div>
+
+                    <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none">
+                      {featuredTutors.map((t) => (
+                        <div
+                          key={t.id}
+                          className="w-64 shrink-0 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 flex flex-col items-center text-center space-y-2.5 shadow-xs relative overflow-hidden"
+                        >
+                          {t.is_featured && (
+                            <span className="absolute -left-7 top-3 -rotate-45 bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white text-[9px] font-black px-8 py-0.5 shadow">
+                              FEATURED
+                            </span>
+                          )}
+                          {t.avatar_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={t.avatar_url}
+                              alt={t.full_name}
+                              className="size-20 rounded-xl object-cover object-top border border-[var(--theme-card-border)] bg-white"
+                            />
+                          ) : (
+                            <div className="size-20 rounded-xl bg-purple-700 text-white font-black text-2xl flex items-center justify-center">
+                              {(t.full_name || 'T').charAt(0)}
+                            </div>
+                          )}
+                          <div className="min-w-0 w-full space-y-1">
+                            <p className="font-black text-sm text-[var(--theme-text-title)] truncate">
+                              {t.full_name}
+                            </p>
+                            <p className="text-[11px] opacity-75 truncate">
+                              {t.university_name || 'MBSTU'} · {t.department}
+                            </p>
+                            <span className="inline-flex items-center gap-1 rounded-full border border-rose-300/60 bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-300">
+                              <MapPin className="size-3" /> {t.district || 'Tangail'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTutor(t)}
+                            className="w-full rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white py-2 text-xs font-extrabold cursor-pointer"
+                          >
+                            View Details
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* সাবজেক্ট ও ক্লাস স্পেশালিস্ট দ্রুত এক্সপ্লোর */}
+                <section className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-5 space-y-4">
+                  <div className="text-center space-y-1">
+                    <h2 className="text-lg sm:text-xl font-black text-[var(--theme-text-title)]">
+                      Find Your Subject &amp; Class Specialist
+                    </h2>
+                    <p className="text-xs opacity-75">
+                      পছন্দের বিষয়, বিভাগ বা ক্লাসে ক্লিক করে সাথে সাথে টিউটর তালিকা দেখুন
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold opacity-75">কম্বাইন্ড বিভাগ ও সাবজেক্ট:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {TUITION_STREAMS.map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => openTutorsWith({ stream: st })}
+                          className="rounded-full bg-purple-600/10 border border-purple-600/30 px-3 py-1 text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-600/20 cursor-pointer"
+                        >
+                          {STREAM_LABELS_BN[st] || st}
+                        </button>
+                      ))}
+                      {ALL_TUITION_SUBJECTS.slice(0, 12).map((sub) => (
+                        <button
+                          key={sub}
+                          type="button"
+                          onClick={() => openTutorsWith({ subject: sub })}
+                          className="rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-1 text-xs font-bold text-[var(--theme-text-title)] hover:border-purple-600 cursor-pointer"
+                        >
+                          {sub}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
-                  <label className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 text-xs font-bold cursor-pointer shrink-0">
-                    <Camera className="size-3.5 text-cyan-300" />
-                    <span>{avatarBusy ? 'আপলোড হচ্ছে...' : me.avatar_url ? 'ছবি পরিবর্তন' : 'ছবি যোগ করুন'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={avatarBusy}
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0] || null
-                        if (f) void handleQuickAvatarUpload(f)
-                        e.target.value = ''
-                      }}
-                    />
-                  </label>
-                </div>
-
-                {/* ফর্ম সুইচার */}
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSubTab('tutor_form')}
-                    className={`flex-1 rounded-2xl border py-2.5 px-3 text-xs sm:text-sm font-bold cursor-pointer transition ${
-                      subTab === 'tutor_form'
-                        ? 'bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] border-[var(--theme-brand)]'
-                        : 'bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] border-[var(--theme-card-border)]'
-                    }`}
-                  >
-                    🎓 আমার টিউটর প্রোফাইল
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSubTab('tuition_form')}
-                    className={`flex-1 rounded-2xl border py-2.5 px-3 text-xs sm:text-sm font-bold cursor-pointer transition ${
-                      subTab === 'tuition_form'
-                        ? 'bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] border-[var(--theme-brand)]'
-                        : 'bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] border-[var(--theme-card-border)]'
-                    }`}
-                  >
-                    📢 টিউশন বিজ্ঞপ্তি পোস্ট ({myPosts.length})
-                  </button>
-                </div>
-
-                {subTab === 'tutor_form' && (
-                  <form
-                    onSubmit={handleSaveTutor}
-                    className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 sm:p-6 space-y-4 shadow-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-card-border)] pb-3">
-                      <div>
-                        <h2 className="text-base sm:text-lg font-black text-[var(--theme-text-title)]">
-                          {myTutor ? 'আমার টিউটর প্রোফাইল আপডেট করুন' : 'নতুন টিউটর প্রোফাইল তৈরি করুন'}
-                        </h2>
-                        <p className="text-xs text-[var(--theme-text-body)] opacity-75">
-                          সেভ করার পর অ্যাডমিন অনুমোদন দিলে ওয়েবসাইটের টিউটর তালিকায় ক্যাটাগরি অনুযায়ী যুক্ত হবে।
-                        </p>
-                      </div>
-
-                      {myTutor && (
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold border ${
-                              myTutor.status === 'approved'
-                                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                                : myTutor.status === 'rejected'
-                                  ? 'bg-rose-100 text-rose-800 border-rose-300'
-                                  : 'bg-amber-100 text-amber-800 border-amber-300'
-                            }`}
-                          >
-                            {myTutor.status === 'approved' ? (
-                              <>
-                                <CheckCircle2 className="size-3.5" /> অনুমোদিত ও লাইভ
-                              </>
-                            ) : myTutor.status === 'rejected' ? (
-                              <>
-                                <XCircle className="size-3.5" /> বাতিলকৃত
-                              </>
-                            ) : (
-                              <>
-                                <Clock className="size-3.5" /> অ্যাডমিন অনুমোদনের অপেক্ষায়
-                              </>
-                            )}
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              if (!confirm('আপনার টিউটর প্রোফাইলটি তালিকা থেকে মুছে ফেলতে চান?')) return
-                              setBusy(true)
-                              try {
-                                await deleteMyTutorProfile(token, myTutor.id)
-                                setMyTutor(null)
-                                syncTutorForm(me, null)
-                                await refreshPublic()
-                                setMsg('✅ আপনার টিউটর প্রোফাইল মুছে ফেলা হয়েছে।')
-                              } catch (err) {
-                                setMsg('❌ ' + (err instanceof Error ? err.message : 'মুছা যায়নি'))
-                              }
-                              setBusy(false)
-                            }}
-                            className="rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 p-2 cursor-pointer"
-                            title="টিউটর প্রোফাইল মুছুন"
-                          >
-                            <Trash2 className="size-4" />
-                          </button>
-                        </div>
-                      )}
+                  <div className="space-y-2 pt-2 border-t border-[var(--theme-card-border)]">
+                    <p className="text-xs font-bold opacity-75">ক্লাস অনুযায়ী খুঁজুন:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {TUITION_CLASSES.map((cls) => (
+                        <button
+                          key={cls}
+                          type="button"
+                          onClick={() => openTutorsWith({ cls })}
+                          className="rounded-full bg-emerald-600/10 border border-emerald-600/30 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/20 cursor-pointer"
+                        >
+                          {cls}
+                        </button>
+                      ))}
                     </div>
+                  </div>
+                </section>
+              </div>
+            )}
 
-                    {myTutor?.admin_note && (
-                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 font-semibold">
-                        অ্যাডমিন নোট: {myTutor.admin_note}
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                      <div>
-                        <label className="font-bold block mb-1">ডিপার্টমেন্ট *</label>
-                        <input
-                          required
-                          className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                          placeholder="যেমন: CSE, CPS, ICT"
-                          value={tDept}
-                          onChange={(e) => setTDept(e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <label className="font-bold block mb-1">সেশন / ব্যাচ *</label>
-                        <input
-                          required
-                          className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                          placeholder="যেমন: 2021-22"
-                          value={tSession}
-                          onChange={(e) => setTSession(e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <label className="font-bold block mb-1">মোবাইল নম্বর *</label>
-                        <input
-                          required
-                          type="tel"
-                          className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                          placeholder="017XXXXXXXX"
-                          value={tPhone}
-                          onChange={(e) => setTPhone(e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <label className="font-bold block mb-1">ইমেইল (ঐচ্ছিক)</label>
-                        <input
-                          type="email"
-                          className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                          value={tEmail}
-                          onChange={(e) => setTEmail(e.target.value)}
-                        />
-                      </div>
-                    </div>
-
-                    {/* বিভাগ/স্ট্রিম */}
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold block">কম্বাইন্ড বিভাগ নির্বাচন করুন:</label>
-                      <div className="flex flex-wrap gap-1.5">
-                        {TUITION_STREAMS.map((st) => {
-                          const active = tStreams.includes(st)
-                          return (
-                            <button
-                              key={st}
-                              type="button"
-                              onClick={() =>
-                                setTStreams((prev) =>
-                                  prev.includes(st) ? prev.filter((x) => x !== st) : [...prev, st]
-                                )
-                              }
-                              className={`rounded-full border px-3 py-1 text-xs font-bold cursor-pointer transition ${
-                                active
-                                  ? 'bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] border-[var(--theme-brand)]'
-                                  : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)]'
-                              }`}
-                            >
-                              {active ? '✓ ' : '+ '}
-                              {STREAM_LABELS_BN[st] || st}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-
-                    {/* পড়ানোর সাবজেক্ট */}
-                    <div className="space-y-2 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] p-3.5">
-                      <label className="text-xs font-bold block">
-                        কোন কোন সাবজেক্ট পড়ান * (একাধিক নির্বাচন করুন):
-                      </label>
-                      <div className="space-y-2.5">
-                        {SUBJECT_GROUPS.map((grp) => (
-                          <div key={grp.stream} className="space-y-1">
-                            <p className="text-[11px] font-extrabold text-[var(--theme-brand)]">
-                              {grp.labelBn}:
-                            </p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {grp.subjects.map((sub) => {
-                                const active = tSubjects.includes(sub)
-                                return (
-                                  <button
-                                    key={sub}
-                                    type="button"
-                                    onClick={() =>
-                                      setTSubjects((prev) =>
-                                        prev.includes(sub) ? prev.filter((x) => x !== sub) : [...prev, sub]
-                                      )
-                                    }
-                                    className={`rounded-xl border px-2.5 py-1 text-xs font-bold cursor-pointer transition ${
-                                      active
-                                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
-                                        : 'bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] border-[var(--theme-card-border)]'
-                                    }`}
-                                  >
-                                    {active ? '✓ ' : '+ '}
-                                    {sub}
-                                  </button>
-                                )
-                              })}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <input
-                        className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3 py-2 text-xs"
-                        placeholder="অন্য কোনো সাবজেক্ট থাকলে কমা (,) দিয়ে লিখুন (যেমন: Spoken English, Programming)"
-                        value={tCustomSubjects}
-                        onChange={(e) => setTCustomSubjects(e.target.value)}
-                      />
-                    </div>
-
-                    {/* কোন কোন ক্লাস */}
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold block">কোন কোন ক্লাস পড়ান *:</label>
-                      <div className="flex flex-wrap gap-1.5">
-                        {TUITION_CLASSES.map((cls) => {
-                          const active = tClasses.includes(cls)
-                          return (
-                            <button
-                              key={cls}
-                              type="button"
-                              onClick={() =>
-                                setTClasses((prev) =>
-                                  prev.includes(cls) ? prev.filter((x) => x !== cls) : [...prev, cls]
-                                )
-                              }
-                              className={`rounded-full border px-3 py-1 text-xs font-bold cursor-pointer transition ${
-                                active
-                                  ? 'bg-emerald-700 text-white border-emerald-700'
-                                  : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)]'
-                              }`}
-                            >
-                              {active ? '✓ ' : '+ '}
-                              {cls}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-
-                    {/* স্যালারি ও অন্যান্য তথ্য */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                      <div>
-                        <label className="font-bold block mb-1">প্রত্যাশিত স্যালারি (Expected Salary) *</label>
-                        <input
-                          required
-                          className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                          placeholder="যেমন: ৩,০০০ – ৫,০০০ টাকা"
-                          value={tExpectedSalary}
-                          onChange={(e) => setTExpectedSalary(e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <label className="font-bold block mb-1">বর্তমানে যে স্যালারিতে পড়ান (ঐচ্ছিক)</label>
-                        <input
-                          className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                          placeholder="যেমন: ৪,০০০ টাকা (ক্লাস ৯)"
-                          value={tCurrentSalary}
-                          onChange={(e) => setTCurrentSalary(e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <label className="font-bold block mb-1">পড়ানোর এলাকা</label>
-                        <input
-                          className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                          placeholder="যেমন: সন্তোষ, টাঙ্গাইল সদর, অনলাইন"
-                          value={tArea}
-                          onChange={(e) => setTArea(e.target.value)}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div>
-                        <label className="font-bold block mb-1">টিউশন অভিজ্ঞতা (ঐচ্ছিক)</label>
-                        <input
-                          className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                          placeholder="যেমন: ২ বছর (নটর ডেম / টাঙ্গাইল বিন্দুবাসিনী স্কুল)"
-                          value={tExperience}
-                          onChange={(e) => setTExperience(e.target.value)}
-                        />
-                      </div>
-                      <div className="flex items-end">
-                        <label className="flex items-center gap-2 rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3.5 py-2.5 w-full cursor-pointer font-bold">
-                          <input
-                            type="checkbox"
-                            checked={tAvailable}
-                            onChange={(e) => setTAvailable(e.target.checked)}
-                            className="size-4 accent-emerald-700"
-                          />
-                          <span>আমি এখন নতুন টিউশন নিতে আগ্রহী</span>
-                        </label>
-                      </div>
-                    </div>
-
+            {/* ভিউ ২: টিউটর লিস্ট (২-কলাম গ্রিড + ফিল্টার ড্রয়ার + সর্টিং + পেজিনেশন) */}
+            {view === 'tutors' && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <label className="text-xs font-bold block mb-1">বিস্তারিত পরিচিতি (ঐচ্ছিক)</label>
-                      <textarea
-                        rows={3}
-                        className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                        placeholder="আপনার পড়ানোর ধরন, সময় বা বাড়তি কোনো তথ্য লিখুন..."
-                        value={tBio}
-                        onChange={(e) => setTBio(e.target.value)}
-                      />
+                      <h1 className="text-lg sm:text-xl font-black text-[var(--theme-text-title)]">
+                        Tutor List
+                      </h1>
+                      <p className="text-xs opacity-75">
+                        Showing {filteredTutors.length === 0 ? 0 : (safePage - 1) * ITEMS_PER_PAGE + 1}–
+                        {Math.min(safePage * ITEMS_PER_PAGE, filteredTutors.length)} of{' '}
+                        {filteredTutors.length} Tutors
+                      </p>
                     </div>
 
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setFilterDrawerOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white px-3.5 py-2 text-xs font-extrabold shadow cursor-pointer"
+                      >
+                        <Filter className="size-3.5" />
+                        <span>Filter</span>
+                        {activeFilterCount > 0 && (
+                          <span className="rounded-full bg-white text-purple-800 px-1.5 py-0.2 text-[10px] font-black">
+                            {activeFilterCount}
+                          </span>
+                        )}
+                      </button>
+
+                      <select
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value as SortOption)}
+                        className="rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2 text-xs font-bold text-[var(--theme-text-title)]"
+                      >
+                        <option value="newest">Newest first</option>
+                        <option value="experienced">Most experienced</option>
+                        <option value="salary_asc">Salary: low to high</option>
+                        <option value="salary_desc">Salary: high to low</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* কুইক স্ট্যাটাস চিপস */}
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     <button
-                      type="submit"
-                      disabled={busy}
-                      className="w-full rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white py-3 text-sm font-extrabold shadow-md disabled:opacity-50 cursor-pointer"
+                      type="button"
+                      onClick={() =>
+                        setTutorBadgeFilter((p) => (p === 'mbstu' ? 'all' : 'mbstu'))
+                      }
+                      className={`rounded-full border px-3 py-1 font-bold cursor-pointer ${
+                        tutorBadgeFilter === 'mbstu'
+                          ? 'bg-emerald-700 text-white border-emerald-700'
+                          : 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border-emerald-600/30'
+                      }`}
                     >
-                      {busy
-                        ? 'সেভ হচ্ছে...'
-                        : myTutor
-                          ? '✓ টিউটর প্রোফাইল আপডেট করুন (অ্যাডমিন অনুমোদনের জন্য)'
-                          : '🚀 টিউটর প্রোফাইল সেভ ও জমা দিন'}
+                      🎓 MBSTU Special ({mbstuTutors.length})
                     </button>
-                  </form>
+
+                    {classFilter !== 'ALL' && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-purple-600/15 text-purple-700 dark:text-purple-300 px-3 py-1 font-bold">
+                        {classFilter}
+                        <button type="button" onClick={() => setClassFilter('ALL')} className="cursor-pointer">
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    )}
+                    {subjectFilter !== 'ALL' && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-purple-600/15 text-purple-700 dark:text-purple-300 px-3 py-1 font-bold">
+                        {subjectFilter}
+                        <button type="button" onClick={() => setSubjectFilter('ALL')} className="cursor-pointer">
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    )}
+                    {streamFilter !== 'ALL' && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-purple-600/15 text-purple-700 dark:text-purple-300 px-3 py-1 font-bold">
+                        {STREAM_LABELS_BN[streamFilter] || streamFilter}
+                        <button type="button" onClick={() => setStreamFilter('ALL')} className="cursor-pointer">
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    )}
+                    {activeFilterCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={resetAllFilters}
+                        className="text-xs font-extrabold text-rose-600 hover:underline px-2 cursor-pointer"
+                      >
+                        Clear all
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {paginatedTutors.length === 0 ? (
+                  <div className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-10 text-center space-y-3">
+                    <Users className="size-10 mx-auto text-purple-600 opacity-60" />
+                    <p className="text-sm font-bold text-[var(--theme-text-title)]">
+                      এই ফিল্টারে কোনো টিউটর পাওয়া যায়নি।
+                    </p>
+                    <button
+                      type="button"
+                      onClick={resetAllFilters}
+                      className="rounded-xl bg-purple-700 text-white px-4 py-2 text-xs font-bold cursor-pointer"
+                    >
+                      ফিল্টার রিসেট করুন
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                    {paginatedTutors.map((t) => (
+                      <article
+                        key={t.id}
+                        className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-4 flex flex-col items-center justify-between text-center shadow-xs hover:border-purple-600 transition space-y-2.5"
+                      >
+                        <div className="w-full flex flex-col items-center space-y-2">
+                          <div className="relative">
+                            {t.avatar_url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={t.avatar_url}
+                                alt={t.full_name}
+                                className="size-18 sm:size-20 rounded-full object-cover object-top border-2 border-purple-600/30 bg-white"
+                              />
+                            ) : (
+                              <div className="size-18 sm:size-20 rounded-full bg-purple-700 text-white font-black text-xl flex items-center justify-center">
+                                {(t.full_name || 'T').charAt(0)}
+                              </div>
+                            )}
+                            {t.is_mbstu_student !== false && (
+                              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-emerald-700 text-white px-2 py-0.2 text-[9px] font-black border border-white whitespace-nowrap">
+                                MBSTU
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="w-full space-y-0.5 pt-1">
+                            <h2 className="font-black text-xs sm:text-sm text-[var(--theme-text-title)] line-clamp-1 flex items-center justify-center gap-1">
+                              <span className="truncate">{t.full_name}</span>
+                              <CheckCircle2 className="size-3.5 fill-emerald-600 text-white shrink-0" />
+                            </h2>
+                            <p className="text-[11px] font-semibold opacity-80 line-clamp-1">
+                              {t.university_name || 'MBSTU'} · {t.department}
+                            </p>
+                            <p className="text-[10px] opacity-65 line-clamp-1">
+                              {t.subjects.slice(0, 3).join(', ')}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-center gap-1">
+                            <span className="inline-flex items-center gap-0.5 rounded-full border border-rose-300/60 bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-300">
+                              <MapPin className="size-2.5" /> {t.district || 'Tangail'}
+                            </span>
+                            <span className="rounded-full bg-[var(--theme-surface-2)] border border-[var(--theme-card-border)] px-2 py-0.5 text-[10px] font-bold">
+                              ৳ {t.expected_salary}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTutor(t)}
+                          className="w-full rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:opacity-95 text-white py-2 text-xs font-extrabold cursor-pointer"
+                        >
+                          View Details
+                        </button>
+                      </article>
+                    ))}
+                  </div>
                 )}
 
-                {subTab === 'tuition_form' && (
-                  <div className="space-y-4">
-                    <form
-                      onSubmit={handleSaveTuitionPost}
-                      className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 sm:p-6 space-y-4 shadow-xs"
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-center gap-1.5 pt-2">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-2 disabled:opacity-40 cursor-pointer"
                     >
-                      <div className="flex items-center justify-between border-b border-[var(--theme-card-border)] pb-2.5">
-                        <h2 className="text-base sm:text-lg font-black text-[var(--theme-text-title)]">
-                          {editPostId ? '✏️ টিউশন পোস্ট এডিট করুন' : '➕ নতুন টিউশন বিজ্ঞপ্তি পোস্ট করুন'}
-                        </h2>
-                        {editPostId && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditPostId(null)
-                              setPTitle('')
-                              setPSubjects([])
-                              setPCustomSubjects('')
-                            }}
-                            className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
-                          >
-                            বাতিল
-                          </button>
-                        )}
-                      </div>
-
-                      <input
-                        required
-                        className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3.5 py-2.5 text-sm"
-                        placeholder="বিজ্ঞপ্তির শিরোনাম * (যেমন: সন্তোষ এলাকায় ক্লাস ৯ বিজ্ঞান বিভাগের টিউশন)"
-                        value={pTitle}
-                        onChange={(e) => setPTitle(e.target.value)}
-                      />
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                        <div>
-                          <label className="font-bold block mb-1">ক্লাস *</label>
-                          <select
-                            className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                            value={pClass}
-                            onChange={(e) => setPClass(e.target.value)}
-                          >
-                            {TUITION_CLASSES.map((c) => (
-                              <option key={c} value={c}>{c}</option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label className="font-bold block mb-1">বিভাগ / স্ট্রিম</label>
-                          <select
-                            className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                            value={pStream}
-                            onChange={(e) => setPStream(e.target.value)}
-                          >
-                            {TUITION_STREAMS.map((s) => (
-                              <option key={s} value={s}>{STREAM_LABELS_BN[s] || s}</option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label className="font-bold block mb-1">সম্মানী / বেতন *</label>
-                          <input
-                            required
-                            className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                            placeholder="যেমন: ৪,০০০ টাকা"
-                            value={pSalary}
-                            onChange={(e) => setPSalary(e.target.value)}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold block">সাবজেক্ট নির্বাচন করুন:</label>
-                        <div className="flex flex-wrap gap-1.5">
-                          {ALL_TUITION_SUBJECTS.map((sub) => {
-                            const active = pSubjects.includes(sub)
-                            return (
-                              <button
-                                key={sub}
-                                type="button"
-                                onClick={() =>
-                                  setPSubjects((prev) =>
-                                    prev.includes(sub) ? prev.filter((x) => x !== sub) : [...prev, sub]
-                                  )
-                                }
-                                className={`rounded-full border px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                                  active
-                                    ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
-                                    : 'bg-[var(--theme-surface-2)] text-[var(--theme-text-title)] border-[var(--theme-card-border)]'
-                                }`}
-                              >
-                                {active ? '✓ ' : '+ '}
-                                {sub}
-                              </button>
-                            )
-                          })}
-                        </div>
-                        <input
-                          className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2 text-xs"
-                          placeholder="অন্য বিষয় থাকলে কমা (,) দিয়ে লিখুন"
-                          value={pCustomSubjects}
-                          onChange={(e) => setPCustomSubjects(e.target.value)}
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                        <div>
-                          <label className="font-bold block mb-1">সপ্তাহে কত দিন</label>
-                          <input
-                            className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                            placeholder="যেমন: সপ্তাহে ৪ দিন"
-                            value={pDays}
-                            onChange={(e) => setPDays(e.target.value)}
-                          />
-                        </div>
-                        <div>
-                          <label className="font-bold block mb-1">লোকেশন</label>
-                          <input
-                            className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                            placeholder="যেমন: সন্তোষ / কাগমারি"
-                            value={pLocation}
-                            onChange={(e) => setPLocation(e.target.value)}
-                          />
-                        </div>
-                        <div>
-                          <label className="font-bold block mb-1">যোগাযোগের নম্বর *</label>
-                          <input
-                            required
-                            type="tel"
-                            className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
-                            value={pPhone}
-                            onChange={(e) => setPPhone(e.target.value)}
-                          />
-                        </div>
-                      </div>
-
-                      <textarea
-                        rows={3}
-                        className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3.5 py-2.5 text-sm"
-                        placeholder="টিউশন সংক্রান্ত বিস্তারিত বিবরণ (ঐচ্ছিক)"
-                        value={pDetails}
-                        onChange={(e) => setPDetails(e.target.value)}
-                      />
-
+                      <ChevronLeft className="size-4" />
+                    </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
                       <button
-                        type="submit"
-                        disabled={busy}
-                        className="w-full rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white py-3 text-sm font-extrabold shadow-md disabled:opacity-50 cursor-pointer"
+                        key={n}
+                        type="button"
+                        onClick={() => setPage(n)}
+                        className={`size-8 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                          n === safePage
+                            ? 'bg-purple-700 text-white border-purple-700'
+                            : 'bg-[var(--theme-card-bg)] border-[var(--theme-card-border)]'
+                        }`}
                       >
-                        {busy ? 'জমা হচ্ছে...' : editPostId ? '✓ আপডেট করুন' : '🚀 টিউশন বিজ্ঞপ্তি জমা দিন'}
+                        {n}
                       </button>
-                    </form>
-
-                    {myPosts.length > 0 && (
-                      <div className="space-y-2.5">
-                        <h3 className="text-sm font-extrabold text-[var(--theme-text-title)]">
-                          আমার জমা দেওয়া টিউশন পোস্ট ({myPosts.length}টি)
-                        </h3>
-                        {myPosts.map((mp) => (
-                          <div
-                            key={mp.id}
-                            className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs"
-                          >
-                            <div className="space-y-1 min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-bold text-sm text-[var(--theme-text-title)]">
-                                  {mp.title}
-                                </span>
-                                <span
-                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                                    mp.status === 'approved'
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : mp.status === 'rejected'
-                                        ? 'bg-rose-100 text-rose-800'
-                                        : 'bg-amber-100 text-amber-800'
-                                  }`}
-                                >
-                                  {mp.status === 'approved'
-                                    ? 'অনুমোদিত'
-                                    : mp.status === 'rejected'
-                                      ? 'বাতিল'
-                                      : 'অপেক্ষমান'}
-                                </span>
-                              </div>
-                              <p className="opacity-75">
-                                {mp.target_class} · {mp.salary_offer} · {mp.contact_phone}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => startEditMyPost(mp)}
-                                className="inline-flex items-center gap-1 rounded-xl bg-slate-100 text-slate-800 px-3 py-1.5 font-bold cursor-pointer"
-                              >
-                                <Pencil className="size-3.5" /> এডিট
-                              </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  if (!confirm('টিউশন পোস্টটি মুছবেন?')) return
-                                  await deleteMyTuitionPost(token, mp.id)
-                                  setMyPosts((prev) => prev.filter((x) => x.id !== mp.id))
-                                  await refreshPublic()
-                                }}
-                                className="inline-flex items-center gap-1 rounded-xl bg-rose-50 text-rose-700 px-3 py-1.5 font-bold cursor-pointer"
-                              >
-                                <Trash2 className="size-3.5" /> মুছুন
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    ))}
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-2 disabled:opacity-40 cursor-pointer"
+                    >
+                      <ChevronRight className="size-4" />
+                    </button>
                   </div>
                 )}
               </div>
             )}
-          </section>
+
+            {/* ভিউ ৩: টিউশন জবস */}
+            {view === 'jobs' && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h1 className="text-lg sm:text-xl font-black text-[var(--theme-text-title)]">
+                        Tuition Jobs
+                      </h1>
+                      <p className="text-xs opacity-75">
+                        Showing {filteredJobs.length} available tuition posts
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => switchMainView('account')}
+                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 text-white px-3.5 py-2 text-xs font-bold cursor-pointer"
+                    >
+                      <Plus className="size-3.5" /> পোস্ট করুন (স্টুডেন্ট)
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-purple-600" />
+                      <input
+                        className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] pl-9 pr-3 py-2 text-xs sm:text-sm"
+                        placeholder="ক্লাস, সাবজেক্ট, লোকেশন বা Job ID দিয়ে খুঁজুন..."
+                        value={jobSearch}
+                        onChange={(e) => setJobSearch(e.target.value)}
+                      />
+                    </div>
+                    <select
+                      value={jobClassFilter}
+                      onChange={(e) => setJobClassFilter(e.target.value)}
+                      className="rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2 text-xs font-bold"
+                    >
+                      <option value="ALL">সকল ক্লাস</option>
+                      {TUITION_CLASSES.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setJobMbstuOnly((v) => !v)}
+                      className={`rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer ${
+                        jobMbstuOnly
+                          ? 'bg-emerald-700 text-white border-emerald-700'
+                          : 'bg-[var(--theme-surface-2)] border-[var(--theme-card-border)]'
+                      }`}
+                    >
+                      🎓 MBSTU অগ্রাধিকার
+                    </button>
+                  </div>
+                </div>
+
+                {filteredJobs.length === 0 ? (
+                  <div className="rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-10 text-center space-y-2">
+                    <Briefcase className="size-10 mx-auto text-purple-600 opacity-60" />
+                    <p className="text-sm font-bold">কোনো অনুমোদিত টিউশন জব পাওয়া যায়নি।</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {filteredJobs.map((job) => (
+                      <article
+                        key={job.id}
+                        className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-4 sm:p-5 space-y-3 shadow-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-1">
+                            <p className="text-[11px] font-bold opacity-75 flex items-center gap-1">
+                              <MapPin className="size-3.5 text-rose-500" />
+                              <span>
+                                {job.location || 'সন্তোষ'}, {job.district || 'Tangail'}
+                              </span>
+                            </p>
+                            <h2 className="text-base sm:text-lg font-black text-[var(--theme-text-title)]">
+                              {job.title}
+                            </h2>
+                          </div>
+                          <span className="shrink-0 rounded-lg border border-purple-400/50 bg-purple-600/10 px-2 py-0.5 text-[10px] font-extrabold text-purple-700 dark:text-purple-300 font-mono">
+                            ID: {getJobDisplayCode(job)}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                          <span className="rounded-full bg-purple-700 text-white px-2.5 py-0.5">
+                            {job.tutoring_type || 'Home Tutoring'}
+                          </span>
+                          <span className="rounded-full bg-slate-200 text-slate-800 px-2.5 py-0.5">
+                            {new Date(job.created_at).toLocaleDateString('bn-BD')}
+                          </span>
+                          {job.is_mbstu_only && (
+                            <span className="rounded-full bg-emerald-700 text-white px-2.5 py-0.5">
+                              🎓 MBSTU Only
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-xs pt-1">
+                          <div>
+                            <span className="opacity-70 block text-[10px]">Medium:</span>
+                            <b>{job.medium || 'Bangla Medium'}</b>
+                          </div>
+                          <div>
+                            <span className="opacity-70 block text-[10px]">Class:</span>
+                            <b>{job.target_class}</b>
+                          </div>
+                          <div>
+                            <span className="opacity-70 block text-[10px]">Preferred Tutor:</span>
+                            <b>{job.tutor_gender || 'Any'}</b>
+                          </div>
+                          <div>
+                            <span className="opacity-70 block text-[10px]">Tutoring Days:</span>
+                            <b>{job.days_per_week || '3 Days/Week'}</b>
+                          </div>
+                        </div>
+
+                        {job.subjects.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {job.subjects.map((sub) => (
+                              <span
+                                key={sub}
+                                className="rounded-md bg-emerald-700 text-white px-2 py-0.5 text-[10px] font-bold"
+                              >
+                                {sub}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--theme-card-border)]">
+                          <div>
+                            <span className="block text-[10px] opacity-70">Salary:</span>
+                            <span className="text-sm font-black text-purple-700 dark:text-purple-300">
+                              {job.salary_offer}/Month
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedJob(job)}
+                            className="rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white px-4 py-2 text-xs font-extrabold cursor-pointer"
+                          >
+                            View Details
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ভিউ ৪: টিউটর রিকোয়েস্ট ("আপনি কি টিউটর খুঁজছেন?") */}
+            {view === 'request' && (
+              <div className="max-w-2xl mx-auto rounded-3xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-5 sm:p-7 space-y-4 shadow-sm">
+                <div className="space-y-1 border-b border-[var(--theme-card-border)] pb-3">
+                  <h1 className="text-xl sm:text-2xl font-black text-[var(--theme-text-title)]">
+                    আপনি কি টিউটর খুঁজছেন?
+                  </h1>
+                  <p className="text-xs sm:text-sm opacity-80">
+                    তাহলে তথ্যটি পূরণ করে জানান আপনি কোন ক্লাস/এরিয়ার জন্য টিউটর খুঁজছেন। সাবমিট করলে অ্যাডমিন যাচাই করে ব্যবস্থা নেবেন।
+                  </p>
+                </div>
+
+                {reqMsg && (
+                  <div
+                    className={`rounded-2xl border p-3 text-xs font-bold text-center ${
+                      reqMsg.startsWith('✅')
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                        : 'bg-rose-50 border-rose-300 text-rose-900'
+                    }`}
+                  >
+                    {reqMsg}
+                  </div>
+                )}
+
+                <form onSubmit={handleRequestSubmit} className="space-y-3 text-xs">
+                  <div>
+                    <label className="font-bold block mb-1">Student / Guardian Name *</label>
+                    <input
+                      required
+                      className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3.5 py-2.5 text-sm"
+                      placeholder="আপনার নাম লিখুন"
+                      value={reqName}
+                      onChange={(e) => setReqName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold block mb-1">Phone *</label>
+                    <input
+                      required
+                      type="tel"
+                      className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3.5 py-2.5 text-sm"
+                      placeholder="017XXXXXXXX"
+                      value={reqPhone}
+                      onChange={(e) => setReqPhone(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-bold block mb-1">Select Medium *</label>
+                      <select
+                        className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
+                        value={reqMedium}
+                        onChange={(e) => setReqMedium(e.target.value)}
+                      >
+                        {TUITION_MEDIUMS.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-bold block mb-1">Select Class *</label>
+                      <select
+                        className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
+                        value={reqClass}
+                        onChange={(e) => setReqClass(e.target.value)}
+                      >
+                        {TUITION_CLASSES.map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-bold block mb-1">Select District *</label>
+                      <select
+                        className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
+                        value={reqDistrict}
+                        onChange={(e) => setReqDistrict(e.target.value)}
+                      >
+                        {TUITION_DISTRICTS.map((d) => (
+                          <option key={d} value={d}>{d}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-bold block mb-1">Area *</label>
+                      <input
+                        required
+                        className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2.5 text-sm"
+                        placeholder="যেমন: সন্তোষ / আকুরটাকুর পাড়া"
+                        value={reqArea}
+                        onChange={(e) => setReqArea(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="font-bold block mb-1">Subjects (ঐচ্ছিক)</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {ALL_TUITION_SUBJECTS.slice(0, 12).map((sub) => {
+                        const active = reqSubjects.includes(sub)
+                        return (
+                          <button
+                            key={sub}
+                            type="button"
+                            onClick={() =>
+                              setReqSubjects((p) =>
+                                p.includes(sub) ? p.filter((x) => x !== sub) : [...p, sub]
+                              )
+                            }
+                            className={`rounded-full border px-2.5 py-1 font-bold cursor-pointer ${
+                              active ? 'bg-purple-700 text-white border-purple-700' : 'bg-[var(--theme-surface-2)] border-[var(--theme-card-border)]'
+                            }`}
+                          >
+                            {sub}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <input
+                    className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3.5 py-2.5 text-sm"
+                    placeholder="বাজেট / বেতন (যেমন: ৪,০০০ – ৬,০০০ টাকা - ঐচ্ছিক)"
+                    value={reqSalary}
+                    onChange={(e) => setReqSalary(e.target.value)}
+                  />
+                  <textarea
+                    rows={3}
+                    className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3.5 py-2.5 text-sm"
+                    placeholder="বিস্তারিত তথ্য লিখুন (ঐচ্ছিক)"
+                    value={reqDetails}
+                    onChange={(e) => setReqDetails(e.target.value)}
+                  />
+
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={reqAgreed}
+                      onChange={(e) => setReqAgreed(e.target.checked)}
+                      className="size-4 accent-purple-700"
+                    />
+                    <span>তথ্য যাচাইয়ের পর যোগাযোগের জন্য সম্মতি দিচ্ছি।</span>
+                  </label>
+
+                  <button
+                    type="submit"
+                    disabled={reqBusy}
+                    className="w-full rounded-2xl bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white py-3 text-sm font-extrabold shadow-md cursor-pointer disabled:opacity-50"
+                  >
+                    {reqBusy ? 'সাবমিট হচ্ছে...' : 'Submit'}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* ভিউ ৫: স্টুডেন্ট অ্যাকাউন্ট / পোস্ট */}
+            {view === 'account' && (
+              <StudentTuitionAccountPanel
+                token={token}
+                me={me}
+                authChecked={authChecked}
+                onRefreshPublic={refreshPublic}
+                onProfileUpdated={(next) => setMe(next)}
+              />
+            )}
+          </>
         )}
       </div>
+
+      {/* অ্যাডভান্সড অ্যাকর্ডিয়ন ফিল্টার ড্রয়ার (TutorSheba স্টাইল) */}
+      {filterDrawerOpen && (
+        <div
+          className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-lg max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--theme-card-bg)] text-[var(--theme-text-body)] border border-[var(--theme-card-border)] shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)]">
+              <h2 className="text-base font-black text-[var(--theme-text-title)] flex items-center gap-2">
+                <SlidersHorizontal className="size-4 text-purple-600" />
+                <span>Find your tutor</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setFilterDrawerOpen(false)}
+                className="rounded-full p-1.5 border border-[var(--theme-card-border)] cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-purple-600" />
+                <input
+                  className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] pl-9 pr-3 py-2.5 text-sm"
+                  placeholder="Tutor name, ID (e.g. MBSTU-...), subject, class..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleExpandAll}
+                  className="font-bold text-purple-700 dark:text-purple-300 hover:underline cursor-pointer"
+                >
+                  {expandAllFilter ? 'Collapse all' : 'Expand all'}
+                </button>
+              </div>
+
+              {/* 1. Tutor */}
+              <div className="rounded-2xl border border-[var(--theme-card-border)] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleFilterSection('tutor')}
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[var(--theme-surface-2)] font-bold text-[var(--theme-text-title)] cursor-pointer"
+                >
+                  <span>Tutor Type &amp; Gender</span>
+                  {openFilterSections.tutor ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                </button>
+                {openFilterSections.tutor && (
+                  <div className="p-3 space-y-2.5">
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { k: 'all', l: 'All' },
+                          { k: 'mbstu', l: '🎓 MBSTU' },
+                          { k: 'featured', l: '⭐ Featured' },
+                        ] as const
+                      ).map((t) => (
+                        <button
+                          key={t.k}
+                          type="button"
+                          onClick={() => setTutorBadgeFilter(t.k)}
+                          className={`py-2 rounded-xl border font-bold cursor-pointer ${
+                            tutorBadgeFilter === t.k
+                              ? 'bg-purple-700 text-white border-purple-700'
+                              : 'bg-[var(--theme-surface-2)] border-[var(--theme-card-border)]'
+                          }`}
+                        >
+                          {t.l}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(['Any', 'Male', 'Female'] as const).map((g) => (
+                        <button
+                          key={g}
+                          type="button"
+                          onClick={() => setGenderFilter(g)}
+                          className={`py-2 rounded-xl border font-bold cursor-pointer ${
+                            genderFilter === g
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-[var(--theme-surface-2)] border-[var(--theme-card-border)]'
+                          }`}
+                        >
+                          {g}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Location */}
+              <div className="rounded-2xl border border-[var(--theme-card-border)] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleFilterSection('location')}
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[var(--theme-surface-2)] font-bold text-[var(--theme-text-title)] cursor-pointer"
+                >
+                  <span>Location</span>
+                  {openFilterSections.location ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                </button>
+                {openFilterSections.location && (
+                  <div className="p-3 space-y-2">
+                    <select
+                      className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2"
+                      value={districtFilter}
+                      onChange={(e) => setDistrictFilter(e.target.value)}
+                    >
+                      <option value="ALL">All districts</option>
+                      {TUITION_DISTRICTS.map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </select>
+                    <input
+                      className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2"
+                      placeholder="এলাকা লিখুন (যেমন: সন্তোষ, কাগমারি)"
+                      value={areaFilter}
+                      onChange={(e) => setAreaFilter(e.target.value)}
+                    />
+                    <div className="flex flex-wrap gap-1">
+                      {TANGAIL_AREAS.slice(0, 6).map((a) => (
+                        <button
+                          key={a}
+                          type="button"
+                          onClick={() => setAreaFilter(a.split('(')[0].trim())}
+                          className="rounded-full border border-[var(--theme-card-border)] px-2 py-0.5 text-[10px] font-bold cursor-pointer"
+                        >
+                          {a}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Medium, Class & Subject */}
+              <div className="rounded-2xl border border-[var(--theme-card-border)] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleFilterSection('academic')}
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[var(--theme-surface-2)] font-bold text-[var(--theme-text-title)] cursor-pointer"
+                >
+                  <span>Medium, class &amp; subject</span>
+                  {openFilterSections.academic ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                </button>
+                {openFilterSections.academic && (
+                  <div className="p-3 space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2.5 py-2"
+                        value={mediumFilter}
+                        onChange={(e) => setMediumFilter(e.target.value)}
+                      >
+                        <option value="ALL">All mediums</option>
+                        {TUITION_MEDIUMS.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                      <select
+                        className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2.5 py-2"
+                        value={classFilter}
+                        onChange={(e) => setClassFilter(e.target.value)}
+                      >
+                        <option value="ALL">All classes</option>
+                        {TUITION_CLASSES.map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <select
+                      className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2.5 py-2"
+                      value={streamFilter}
+                      onChange={(e) => setStreamFilter(e.target.value)}
+                    >
+                      <option value="ALL">All streams / combined</option>
+                      {TUITION_STREAMS.map((st) => (
+                        <option key={st} value={st}>{STREAM_LABELS_BN[st] || st}</option>
+                      ))}
+                    </select>
+                    <select
+                      className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2.5 py-2"
+                      value={subjectFilter}
+                      onChange={(e) => setSubjectFilter(e.target.value)}
+                    >
+                      <option value="ALL">All subjects</option>
+                      {ALL_TUITION_SUBJECTS.map((sub) => (
+                        <option key={sub} value={sub}>{sub}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* 4. Education */}
+              <div className="rounded-2xl border border-[var(--theme-card-border)] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleFilterSection('education')}
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[var(--theme-surface-2)] font-bold text-[var(--theme-text-title)] cursor-pointer"
+                >
+                  <span>Education (Department / University)</span>
+                  {openFilterSections.education ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                </button>
+                {openFilterSections.education && (
+                  <div className="p-3">
+                    <input
+                      className="w-full rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-2"
+                      placeholder="e.g. CSE, ICT, MBSTU"
+                      value={deptFilter}
+                      onChange={(e) => setDeptFilter(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* 5. Salary & Experience */}
+              <div className="rounded-2xl border border-[var(--theme-card-border)] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleFilterSection('salary')}
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[var(--theme-surface-2)] font-bold text-[var(--theme-text-title)] cursor-pointer"
+                >
+                  <span>Salary &amp; experience</span>
+                  {openFilterSections.salary ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                </button>
+                {openFilterSections.salary && (
+                  <div className="p-3 space-y-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { k: 'all', l: 'Any Salary' },
+                          { k: 'u3', l: 'Up to 3,000' },
+                          { k: '3to5', l: '3,000 – 5,000' },
+                          { k: '5to8', l: '5,000 – 8,000' },
+                          { k: '8plus', l: '8,000+' },
+                        ] as const
+                      ).map((b) => (
+                        <button
+                          key={b.k}
+                          type="button"
+                          onClick={() => setSalaryBucket(b.k)}
+                          className={`rounded-full border px-2.5 py-1 font-bold cursor-pointer ${
+                            salaryBucket === b.k
+                              ? 'bg-purple-700 text-white border-purple-700'
+                              : 'bg-[var(--theme-surface-2)] border-[var(--theme-card-border)]'
+                          }`}
+                        >
+                          {b.l}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[0, 1, 2, 3, 5].map((yr) => (
+                        <button
+                          key={yr}
+                          type="button"
+                          onClick={() => setMinExpYears(yr)}
+                          className={`rounded-full border px-2.5 py-1 font-bold cursor-pointer ${
+                            minExpYears === yr
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-[var(--theme-surface-2)] border-[var(--theme-card-border)]'
+                          }`}
+                        >
+                          {yr === 0 ? 'Any Exp' : `${yr}+ yrs`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 6. Schedule & Style */}
+              <div className="rounded-2xl border border-[var(--theme-card-border)] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleFilterSection('schedule')}
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[var(--theme-surface-2)] font-bold text-[var(--theme-text-title)] cursor-pointer"
+                >
+                  <span>Schedule &amp; style</span>
+                  {openFilterSections.schedule ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                </button>
+                {openFilterSections.schedule && (
+                  <div className="p-3 space-y-2">
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setDaysFilter('ALL')}
+                        className={`rounded-lg border px-2.5 py-1 font-bold cursor-pointer ${
+                          daysFilter === 'ALL' ? 'bg-purple-700 text-white border-purple-700' : 'border-[var(--theme-card-border)]'
+                        }`}
+                      >
+                        Any Days
+                      </button>
+                      {TUITION_DAYS_OPTIONS.map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setDaysFilter(d)}
+                          className={`rounded-lg border px-2.5 py-1 font-bold cursor-pointer ${
+                            daysFilter === d ? 'bg-purple-700 text-white border-purple-700' : 'border-[var(--theme-card-border)]'
+                          }`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {(['ALL', ...PREFERRED_TIMES] as const).map((tm) => (
+                        <button
+                          key={tm}
+                          type="button"
+                          onClick={() => setTimeFilter(tm)}
+                          className={`rounded-full border px-2.5 py-1 font-bold cursor-pointer ${
+                            timeFilter === tm ? 'bg-emerald-700 text-white border-emerald-700' : 'border-[var(--theme-card-border)]'
+                          }`}
+                        >
+                          {tm === 'ALL' ? 'Any Time' : tm}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {(['ALL', ...TUTORING_STYLES] as const).map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setStyleFilter(st)}
+                          className={`rounded-full border px-2.5 py-1 font-bold cursor-pointer ${
+                            styleFilter === st ? 'bg-slate-900 text-white border-slate-900' : 'border-[var(--theme-card-border)]'
+                          }`}
+                        >
+                          {st === 'ALL' ? 'All Styles' : st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 px-4 py-3 border-t border-[var(--theme-card-border)] bg-[var(--theme-surface-2)]">
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="rounded-xl border border-[var(--theme-card-border)] px-4 py-2.5 text-xs font-bold cursor-pointer"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterDrawerOpen(false)}
+                className="flex-1 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white py-2.5 text-xs font-extrabold cursor-pointer"
+              >
+                Search tutors ({filteredTutors.length})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* মোবাইল বটম ৫-আইটেম ট্যাব বার (শুধু /tuition পেজে) */}
+      <nav
+        aria-label="টিউটর পোর্টাল নেভিগেশন"
+        className="fixed bottom-0 inset-x-0 z-50 md:hidden border-t border-[var(--theme-card-border)] bg-[var(--theme-header-bg,var(--theme-bg-solid))]/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)]"
+      >
+        <div className="mx-auto grid h-14 grid-cols-5 items-stretch px-1 text-[10px]">
+          {(
+            [
+              { k: 'account', l: me ? 'অ্যাকাউন্ট' : 'লগইন', icon: User },
+              { k: 'jobs', l: 'টিউশন', icon: Briefcase },
+              { k: 'home', l: 'হোম', icon: Home },
+              { k: 'tutors', l: 'টিউটর', icon: GraduationCap },
+              { k: 'request', l: 'রিকোয়েস্ট', icon: Send },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon
+            const active = view === item.k && !selectedTutor && !selectedJob
+            return (
+              <button
+                key={item.k}
+                type="button"
+                onClick={() => switchMainView(item.k)}
+                className={`flex flex-col items-center justify-center gap-0.5 cursor-pointer transition ${
+                  active
+                    ? 'text-purple-700 dark:text-purple-300 font-extrabold'
+                    : 'text-[var(--theme-text-body)] font-medium opacity-80'
+                }`}
+              >
+                <span
+                  className={`flex items-center justify-center rounded-full p-1 ${
+                    active ? 'bg-purple-700 text-white shadow' : ''
+                  }`}
+                >
+                  <Icon className="size-4" />
+                </span>
+                <span className="truncate">{item.l}</span>
+              </button>
+            )
+          })}
+        </div>
+      </nav>
     </main>
   )
 }
