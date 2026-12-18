@@ -17,7 +17,8 @@ import { getActiveStories } from "@/lib/stories"
 import { getLiveReels } from "@/lib/reels"
 import { getSiteSettings } from "@/lib/site-settings"
 import { getOfficialPosts, getOfficialPresets } from "@/lib/official-posts"
-import { getLimits, getTopPopularPosts, getVisiblePosts } from "@/lib/sb"
+import { getFeaturedHomeTuitionPosts } from "@/lib/tuition"
+import { getLimits, getTopPopularPosts, getVisiblePosts, type Post } from "@/lib/sb"
 
 export const revalidate = 60
 
@@ -36,6 +37,7 @@ export default async function Page() {
     limits,
     officialPosts,
     officialPresets,
+    featuredTuitionPosts,
   ] = await Promise.all([
     getSiteSettings(),
     getVisiblePosts(200),
@@ -49,6 +51,7 @@ export default async function Page() {
     getLimits(),
     getOfficialPosts(false),
     getOfficialPresets(),
+    getFeaturedHomeTuitionPosts(),
   ])
   const allPublishedPosts = postRows.filter((post) => !post.hidden)
   const visibleCategoryNames = new Set(categories)
@@ -58,7 +61,32 @@ export default async function Page() {
     !post.category ||
     visibleCategoryNames.has(post.category)
 
-  const homepagePosts = allPublishedPosts.filter(isAllowedOnHome)
+  const tuitionNewsPosts: Post[] = featuredTuitionPosts.map((tp) => ({
+    id: `tuition-${tp.id}`,
+    title: tp.title,
+    heading: `${tp.target_class} · ${tp.salary_offer}${tp.location ? ` · ${tp.location}` : ""}`,
+    body: [
+      tp.medium ? `মিডিয়াম: ${tp.medium}` : "",
+      tp.subjects?.length ? `বিষয়: ${tp.subjects.join(", ")}` : "",
+      tp.days_per_week ? `সময়: ${tp.days_per_week}` : "",
+      tp.details || "",
+    ]
+      .filter(Boolean)
+      .join(" | "),
+    category: "টিউশন সংবাদ",
+    author: tp.poster_name || "MBSTU Tutor & Tuition",
+    author_avatar: tp.poster_avatar || null,
+    image_url: tp.home_image_url || tp.poster_avatar || "/logo.png",
+    video_url: null,
+    user_id: tp.user_id,
+    created_at: tp.updated_at || tp.created_at,
+    updated_at: tp.updated_at,
+    hidden: false,
+    link_url: `/tuition?view=jobs&job=${encodeURIComponent(tp.id)}`,
+    summary: `${tp.target_class} | বেতন: ${tp.salary_offer}${tp.location ? ` | ${tp.location}` : ""}${tp.subjects?.length ? ` | বিষয়: ${tp.subjects.slice(0, 4).join(", ")}` : ""}`,
+  }))
+
+  const homepagePosts = [...allPublishedPosts.filter(isAllowedOnHome), ...tuitionNewsPosts]
   const heroSection = settings.homeSections.sections.find((section) => section.key === "hero")
 
   return (
