@@ -14,7 +14,35 @@ export const metadata: Metadata = {
     'মাভাবিপ্রবি শিক্ষার্থীদের টিউটর তালিকা ও টিউশন বোর্ড — বিভাগ, সেশন, ক্লাস এবং সাবজেক্ট অনুযায়ী টিউটর খুঁজুন বা স্টুডেন্ট অ্যাকাউন্ট দিয়ে পোস্ট করুন।',
 }
 
-export default async function TuitionPage() {
+type SearchParamsInput = Record<string, string | string[] | undefined>
+
+function readParam(val: string | string[] | undefined): string {
+  if (Array.isArray(val)) return (val[0] || '').trim()
+  return (val || '').trim()
+}
+
+export default async function TuitionPage({
+  searchParams,
+}: {
+  searchParams?: Promise<SearchParamsInput> | SearchParamsInput
+}) {
+  const sp = searchParams ? await Promise.resolve(searchParams) : {}
+  const viewParam = readParam(sp.view)
+  const jobParam = readParam(sp.job) || null
+  const tutorParam = readParam(sp.tutor) || null
+  const mbstuParam = readParam(sp.mbstu) === '1'
+
+  const validViews = new Set(['home', 'tutors', 'jobs', 'request', 'account'])
+  const initialView = (
+    validViews.has(viewParam)
+      ? viewParam
+      : jobParam
+        ? 'jobs'
+        : tutorParam || mbstuParam
+          ? 'tutors'
+          : 'home'
+  ) as 'home' | 'tutors' | 'jobs' | 'request' | 'account'
+
   const [tutors, posts] = await Promise.all([
     getApprovedTutors(),
     getApprovedTuitionPosts(),
@@ -24,7 +52,14 @@ export default async function TuitionPage() {
     <>
       <TopBar />
       <SiteHeader />
-      <TuitionDirectoryApp initialTutors={tutors} initialPosts={posts} />
+      <TuitionDirectoryApp
+        initialTutors={tutors}
+        initialPosts={posts}
+        initialView={initialView}
+        initialJobId={jobParam}
+        initialTutorId={tutorParam}
+        initialMbstuOnly={mbstuParam}
+      />
       <SiteFooter />
       <BackToTop />
     </>
