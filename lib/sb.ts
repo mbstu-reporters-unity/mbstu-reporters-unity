@@ -261,6 +261,7 @@ export type SignupInfo = {
   staff_id?: string
   phone: string
   newspaper_name?: string
+  avatar_data_url?: string
 }
 
 function hdr(token?: string, json = false): Record<string, string> {
