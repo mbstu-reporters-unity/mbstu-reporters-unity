@@ -1,4 +1,6 @@
+import Link from "next/link"
 import { connection } from "next/server"
+import { GraduationCap } from "lucide-react"
 import { TopBar } from "@/components/portal/top-bar"
 import { SiteHeader } from "@/components/portal/site-header"
 import { NewsTicker } from "@/components/portal/news-ticker"
@@ -72,6 +74,19 @@ export default async function Page() {
           </h1>
           <p>{settings.footer.descriptionBn}</p>
         </section>
+
+        <div className="mx-auto max-w-7xl px-3 sm:px-4 pt-2.5 pb-1">
+          <Link
+            href="/tuition"
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--theme-brand)]/35 bg-[var(--theme-brand-soft)] px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-[var(--theme-brand)] shadow-2xs hover:bg-[var(--theme-brand)] hover:text-[var(--theme-brand-contrast,white)] transition-all"
+          >
+            <GraduationCap className="size-4 shrink-0" />
+            <span>টিউটর ও টিউশন</span>
+            <span className="rounded-full bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] px-2 py-0.5 text-[10px] font-bold">
+              খুঁজুন / পোস্ট করুন →
+            </span>
+          </Link>
+        </div>
 
         {heroSection?.visible && <HeroCarousel key={heroSection.key} />}
         <KalbelaHomeSections
