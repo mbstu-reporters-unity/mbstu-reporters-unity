@@ -1,8 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { usePathname } from 'next/navigation'
-import { Download, WifiOff, X } from 'lucide-react'
+import { WifiOff } from 'lucide-react'
 import { SB_URL, SB_KEY } from '@/lib/sb'
 
 const OFFLINE_SYNC_ROUTES = [
@@ -68,14 +67,7 @@ function collectLoadedResources(): string[] {
 }
 
 export function OfflinePwaManager() {
-  const pathname = usePathname() || ''
   const [isOnline, setIsOnline] = useState(true)
-  const [installPrompt, setInstallPrompt] = useState<any>(null)
-  const [dismissed, setDismissed] = useState(false)
-
-  const hideInstallPill =
-    pathname.startsWith('/admin') ||
-    pathname.startsWith('/reset')
 
   async function autoSyncOfflineData() {
     if (!navigator.onLine || !('serviceWorker' in navigator)) return
@@ -143,11 +135,6 @@ export function OfflinePwaManager() {
 
   useEffect(() => {
     setIsOnline(navigator.onLine)
-    try {
-      if (sessionStorage.getItem('mbsturu_install_dismissed') === '1') {
-        setDismissed(true)
-      }
-    } catch {}
 
     let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -181,65 +168,22 @@ export function OfflinePwaManager() {
       autoSyncOfflineData()
     }
     const onOffline = () => setIsOnline(false)
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault()
-      setInstallPrompt(e)
-    }
 
     window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
-    window.addEventListener('beforeinstallprompt', onBeforeInstall)
 
     return () => {
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall)
     }
   }, [])
 
-  async function handleInstallApp() {
-    if (!installPrompt) return
-    installPrompt.prompt()
-    await installPrompt.userChoice.catch(() => {})
-    setInstallPrompt(null)
-  }
-
-  function handleDismiss() {
-    setDismissed(true)
-    try {
-      sessionStorage.setItem('mbsturu_install_dismissed', '1')
-    } catch {}
-  }
+  if (isOnline) return null
 
   return (
-    <>
-      {!isOnline && (
-        <div className="fixed bottom-20 md:bottom-4 left-3 z-50 flex items-center gap-2 rounded-full bg-amber-600/95 text-white px-3.5 py-2 text-xs font-bold shadow-2xl border border-amber-300/50 backdrop-blur-md">
-          <WifiOff className="size-3.5 shrink-0" />
-          <span>অফলাইন মোড — সংরক্ষিত তথ্য দেখাচ্ছে</span>
-        </div>
-      )}
-
-      {isOnline && installPrompt && !hideInstallPill && !dismissed && (
-        <div className="fixed bottom-20 md:bottom-4 left-3 z-30 flex items-center rounded-full bg-slate-900/95 text-cyan-300 border border-cyan-400/40 shadow-xl backdrop-blur">
-          <button
-            type="button"
-            onClick={handleInstallApp}
-            className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 text-[11px] font-bold hover:text-white cursor-pointer"
-          >
-            <Download className="size-3.5" />
-            <span>অ্যাপ ইনস্টল</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleDismiss}
-            aria-label="বন্ধ করুন"
-            className="pr-2.5 pl-1 py-1.5 text-white/60 hover:text-white border-l border-white/15 cursor-pointer"
-          >
-            <X className="size-3" />
-          </button>
-        </div>
-      )}
-    </>
+    <div className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-4 left-3 z-50 flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full bg-amber-600/95 text-white px-3.5 py-2 text-xs font-bold shadow-2xl border border-amber-300/50 backdrop-blur-md">
+      <WifiOff className="size-3.5 shrink-0" />
+      <span className="truncate">অফলাইন মোড — সংরক্ষিত তথ্য দেখাচ্ছে</span>
+    </div>
   )
 }
