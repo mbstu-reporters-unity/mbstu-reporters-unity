@@ -12,6 +12,7 @@ import {
   CalendarDays,
   Camera,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Clock,
   Compass,
@@ -54,6 +55,7 @@ import {
   UserPlus,
   Users,
   Vote,
+  X,
 } from 'lucide-react'
 import { getCampusClubs, type ClubItem } from '@/lib/clubs'
 import { getVisibleCategoryNames } from '@/lib/categories'
@@ -103,6 +105,20 @@ type HeaderCachePayload = {
   emergencyList: EmergencyServiceItem[]
 }
 
+type NavSubItem = {
+  id: string
+  label: string
+  href: string
+  active?: boolean
+}
+
+type NavGroup = {
+  id: string
+  label: string
+  accentClass?: string
+  items: NavSubItem[]
+}
+
 let memHeaderCache: HeaderCachePayload | null = null
 let memHeaderPromise: Promise<HeaderCachePayload> | null = null
 let memMeCache: { token: string; ts: number; profile: Profile | null } | null = null
@@ -113,6 +129,46 @@ function safeDecodePath(value: string): string {
   } catch {
     return value
   }
+}
+
+function classifyHeaderCategory(name: string): 'campus' | 'opinion' | 'calendar' | 'news' {
+  const n = name.trim()
+  if (
+    n.includes('নামাজ') ||
+    n.includes('সেহরি') ||
+    n.includes('ইফতার') ||
+    n.includes('রমজান') ||
+    n.includes('ক্যালেন্ডার')
+  ) {
+    return 'calendar'
+  }
+  if (
+    n.includes('মতামত') ||
+    n.includes('সম্পাদকীয়') ||
+    n.includes('বিশ্লেষণ') ||
+    n.includes('সাক্ষাৎকার') ||
+    n.includes('ফ্যাক্ট') ||
+    n.includes('ফিচার') ||
+    n.includes('সাহিত্য') ||
+    n.includes('ফিল্ম')
+  ) {
+    return 'opinion'
+  }
+  if (
+    n.includes('ক্যাম্পাস') ||
+    n.includes('একাডেমিক') ||
+    n.includes('গবেষণা') ||
+    n.includes('প্রশাসন') ||
+    n.includes('শিক্ষার্থী') ||
+    n.includes('শিক্ষা') ||
+    n.includes('চাকরি') ||
+    n.includes('স্কলারশিপ') ||
+    n.includes('অনুষ্ঠান') ||
+    n.includes('ক্লাব')
+  ) {
+    return 'campus'
+  }
+  return 'news'
 }
 
 async function fetchHeaderData(): Promise<HeaderCachePayload> {
@@ -186,8 +242,12 @@ export function SiteHeader() {
   const [tipOpen, setTipOpen] = useState(false)
   const [installPromptEvent, setInstallPromptEvent] = useState<any>(null)
   const { count: bookmarkCount } = useBookmarks()
+  const navContainerRef = useRef<HTMLElement>(null)
   const navScrollRef = useRef<HTMLDivElement>(null)
+  const subNavScrollRef = useRef<HTMLDivElement>(null)
   const [canScrollNavRight, setCanScrollNavRight] = useState(false)
+  const [canScrollSubNavRight, setCanScrollSubNavRight] = useState(false)
+  const [openGroupId, setOpenGroupId] = useState<string | null>(null)
 
   const [clubsList, setClubsList] = useState<ClubItem[]>([])
   const [categoriesList, setCategoriesList] = useState<string[]>([])
@@ -307,11 +367,49 @@ export function SiteHeader() {
     setCanScrollNavRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8)
   }, [])
 
+  const updateSubNavScrollHint = useCallback(() => {
+    const el = subNavScrollRef.current
+    if (!el) {
+      setCanScrollSubNavRight(false)
+      return
+    }
+    setCanScrollSubNavRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8)
+  }, [])
+
   useEffect(() => {
     updateNavScrollHint()
+    updateSubNavScrollHint()
     window.addEventListener('resize', updateNavScrollHint)
-    return () => window.removeEventListener('resize', updateNavScrollHint)
-  }, [categoriesList, lang, updateNavScrollHint])
+    window.addEventListener('resize', updateSubNavScrollHint)
+    return () => {
+      window.removeEventListener('resize', updateNavScrollHint)
+      window.removeEventListener('resize', updateSubNavScrollHint)
+    }
+  }, [categoriesList, lang, openGroupId, updateNavScrollHint, updateSubNavScrollHint])
+
+  useEffect(() => {
+    setOpenGroupId(null)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!openGroupId) return
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (navContainerRef.current && !navContainerRef.current.contains(e.target as Node)) {
+        setOpenGroupId(null)
+      }
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenGroupId(null)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('touchstart', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('touchstart', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [openGroupId])
 
   const handleInstallApp = useCallback(async () => {
     if (!installPromptEvent) return
@@ -346,6 +444,7 @@ export function SiteHeader() {
     setMenuOpen(false)
     setBookmarksOpen(false)
     setTipOpen(false)
+    setOpenGroupId(null)
   }, [])
 
   const activeUnivLogo = settings.branding.univLogoUrl || univLogo
@@ -521,6 +620,17 @@ export function SiteHeader() {
       iconClass: 'bg-white/10 text-cyan-300',
       href: `/category/${encodeURIComponent(cat)}`,
     }))
+
+    const allCategoryDrawerChildren: MenuItem[] = [
+      {
+        id: 'all-categories-page',
+        label: pick('সব ক্যাটাগরি একসাথে দেখুন', 'View All Categories Page'),
+        icon: LayoutGrid,
+        iconClass: 'bg-rose-600 text-white',
+        href: '/categories',
+      },
+      ...categoryChildren,
+    ]
 
     const clubChildren: MenuItem[] = [
       {
@@ -698,7 +808,15 @@ export function SiteHeader() {
         iconClass: 'bg-cyan-700 text-white',
         href: '/tangail-newspapers',
       },
-      { id: 'all-categories', label: pick('সকল ক্যাটাগরি', 'All Categories'), icon: LayoutGrid, iconClass: 'bg-rose-600 text-white', href: '/categories' },
+      {
+        id: 'all-categories',
+        label: pick('সকল ক্যাটাগরি', 'All Categories'),
+        badge: categoriesList.length ? `${categoriesList.length}` : undefined,
+        icon: LayoutGrid,
+        iconClass: 'bg-rose-600 text-white',
+        children: categoryChildren.length > 0 ? allCategoryDrawerChildren : undefined,
+        href: categoryChildren.length > 0 ? undefined : '/categories',
+      },
       ...(isVisible('official-posts') ? [{ id: 'official-posts', label: getLabel('official-posts', 'দাপ্তরিক পোস্ট / Official post', 'Official Post'), icon: FileCheck2, iconClass: 'bg-cyan-700 text-white', href: '/official-posts' }] : []),
       { id: 'epaper-publications', label: pick('ই-পেপার ও প্রকাশনা', 'E-Paper & Publications'), icon: BookOpen, iconClass: 'bg-emerald-600 text-white', href: '/publications' },
       { id: 'global-search', label: pick('সংবাদ অনুসন্ধান', 'Search News'), icon: Search, iconClass: 'bg-cyan-600 text-white', href: '/search' },
@@ -758,13 +876,301 @@ export function SiteHeader() {
     () =>
       Array.from(
         new Set(
-          categoriesList.filter((category) => {
-            const c = category.trim()
-            return Boolean(c) && c !== 'দাপ্তরিক পোস্ট'
-          })
+          categoriesList
+            .map((c) => c.trim())
+            .filter((c) => Boolean(c) && c !== 'দাপ্তরিক পোস্ট')
         )
       ),
     [categoriesList]
+  )
+
+  const navGroups = useMemo<NavGroup[]>(() => {
+    const ctrlMap = new Map(settings.menu.items.map((c) => [c.id, c]))
+    const isVisible = (id: string) => ctrlMap.get(id)?.visible !== false
+    const getLabel = (id: string, fallbackBn: string, fallbackEn: string) => {
+      const found = ctrlMap.get(id)
+      if (!found) return pick(fallbackBn, fallbackEn)
+      return pick(found.labelBn || fallbackBn, found.labelEn || fallbackEn)
+    }
+
+    const newsCats: NavSubItem[] = []
+    const campusCats: NavSubItem[] = []
+    const opinionCats: NavSubItem[] = []
+    const calendarCats: NavSubItem[] = []
+
+    categoryNavigation.forEach((cat) => {
+      const encodedHref = `/category/${encodeURIComponent(cat)}`
+      const active = pathname === encodedHref || decodedPathname === `/category/${cat}`
+      const item: NavSubItem = { id: `cat-${cat}`, label: cat, href: encodedHref, active }
+      const bucket = classifyHeaderCategory(cat)
+      if (bucket === 'campus') campusCats.push(item)
+      else if (bucket === 'opinion') opinionCats.push(item)
+      else if (bucket === 'calendar') calendarCats.push(item)
+      else newsCats.push(item)
+    })
+
+    const groups: NavGroup[] = [
+      {
+        id: 'group-news',
+        label: pick('সংবাদ বিভাগ', 'News Sections'),
+        items: [
+          {
+            id: 'all-cats-link',
+            label: pick('সব ক্যাটাগরি', 'All Categories'),
+            href: '/categories',
+            active: pathname === '/categories',
+          },
+          ...newsCats,
+        ],
+      },
+      {
+        id: 'group-campus',
+        label: pick('ক্যাম্পাস', 'Campus'),
+        items: [
+          ...(isVisible('news-campus')
+            ? [
+                {
+                  id: 'campus-all-news',
+                  label: getLabel('news-campus', 'ক্যাম্পাস সংবাদ', 'Campus News'),
+                  href: '/news',
+                  active: pathname === '/news',
+                },
+              ]
+            : []),
+          ...(isVisible('official-posts')
+            ? [
+                {
+                  id: 'campus-official-posts',
+                  label: getLabel('official-posts', 'দাপ্তরিক পোস্ট / Official post', 'Official Post'),
+                  href: '/official-posts',
+                  active: pathname === '/official-posts',
+                },
+              ]
+            : []),
+          ...campusCats,
+          ...(isVisible('comm-clubs')
+            ? [
+                {
+                  id: 'campus-clubs',
+                  label: getLabel('comm-clubs', 'ক্যাম্পাস ক্লাবসমূহ', 'Campus Clubs'),
+                  href: '/clubs',
+                  active: pathname === '/clubs',
+                },
+              ]
+            : []),
+          ...(isVisible('comm-pages')
+            ? [
+                {
+                  id: 'campus-pages',
+                  label: getLabel('comm-pages', 'ক্যাম্পাস পেজসমূহ', 'Campus Pages'),
+                  href: '/community',
+                  active: pathname === '/community',
+                },
+              ]
+            : []),
+          ...(isVisible('comm-student')
+            ? [
+                {
+                  id: 'campus-student-corner',
+                  label: getLabel('comm-student', 'শিক্ষার্থী বিভাগ', 'Student Corner'),
+                  href: '/student-corner',
+                  active: pathname === '/student-corner',
+                },
+              ]
+            : []),
+          ...(isVisible('univ-admin')
+            ? [
+                {
+                  id: 'campus-admin',
+                  label: getLabel('univ-admin', 'প্রশাসন ও দপ্তর', 'Administration'),
+                  href: '/administration',
+                  active: pathname === '/administration',
+                },
+              ]
+            : []),
+        ],
+      },
+      {
+        id: 'group-opinion',
+        label: pick('মতামত ও ফিচার', 'Opinion & Feature'),
+        items: [
+          ...(isVisible('editorial')
+            ? [
+                {
+                  id: 'opinion-editorial',
+                  label: getLabel('editorial', 'সম্পাদকীয় ও মতামত', 'Editorial & Opinion'),
+                  href: '/editorial',
+                  active: pathname === '/editorial',
+                },
+              ]
+            : []),
+          ...opinionCats,
+          ...(isVisible('news-factcheck')
+            ? [
+                {
+                  id: 'opinion-factcheck',
+                  label: getLabel('news-factcheck', 'ফ্যাক্ট-চেক ডেস্ক', 'Fact-Check'),
+                  href: '/fact-check',
+                  active: pathname === '/fact-check',
+                },
+              ]
+            : []),
+          ...(isVisible('news-timeline')
+            ? [
+                {
+                  id: 'opinion-timeline',
+                  label: getLabel('news-timeline', 'ক্যাম্পাস টাইমলাইন', 'Timeline'),
+                  href: '/timeline',
+                  active: pathname === '/timeline',
+                },
+              ]
+            : []),
+          ...(isVisible('news-gallery')
+            ? [
+                {
+                  id: 'opinion-gallery',
+                  label: getLabel('news-gallery', 'ফটো ও ভিডিও গ্যালারি', 'Gallery'),
+                  href: '/gallery',
+                  active: pathname === '/gallery',
+                },
+              ]
+            : []),
+        ],
+      },
+      {
+        id: 'group-notices',
+        label: pick('নোটিশ', 'Notices'),
+        items: [
+          ...(isVisible('news-notices')
+            ? [
+                {
+                  id: 'notices-board',
+                  label: getLabel('news-notices', 'ডিজিটাল নোটিশ বোর্ড', 'Digital Notices'),
+                  href: '/notices',
+                  active: pathname === '/notices',
+                },
+              ]
+            : []),
+          ...(isVisible('official-posts')
+            ? [
+                {
+                  id: 'notices-official',
+                  label: getLabel('official-posts', 'দাপ্তরিক পোস্ট / Official post', 'Official Post'),
+                  href: '/official-posts',
+                  active: pathname === '/official-posts',
+                },
+              ]
+            : []),
+          {
+            id: 'notices-events',
+            label: pick('অনুষ্ঠানসূচি', 'Events'),
+            href: '/events',
+            active: pathname === '/events',
+          },
+          {
+            id: 'notices-opportunities',
+            label: pick('কর্মশালা ও শিক্ষানবিশি', 'Workshops & Internships'),
+            href: '/opportunities',
+            active: pathname === '/opportunities',
+          },
+          ...(isVisible('news-polls')
+            ? [
+                {
+                  id: 'notices-polls',
+                  label: getLabel('news-polls', 'ক্যাম্পাস জরিপ', 'Campus Polls'),
+                  href: '/polls',
+                  active: pathname === '/polls',
+                },
+              ]
+            : []),
+        ],
+      },
+      {
+        id: 'group-papers',
+        label: pick('ই-পেপার ও পত্রিকা', 'E-Paper & Press'),
+        accentClass: 'text-[var(--theme-brand)]',
+        items: [
+          ...(isVisible('news-publications')
+            ? [
+                {
+                  id: 'papers-epaper',
+                  label: getLabel('news-publications', 'ই-পেপার ও প্রকাশনা', 'E-Paper & Publications'),
+                  href: '/publications',
+                  active: pathname === '/publications',
+                },
+              ]
+            : []),
+          {
+            id: 'papers-all',
+            label: pick('সকল নিউজপেপার', 'All Newspapers'),
+            href: '/newspapers',
+            active: pathname === '/newspapers',
+          },
+          {
+            id: 'papers-tangail',
+            label: pick('টাঙ্গাইল নিউজপেপার', 'Tangail Newspapers'),
+            href: '/tangail-newspapers',
+            active: pathname === '/tangail-newspapers',
+          },
+          ...(isVisible('comm-associations')
+            ? [
+                {
+                  id: 'papers-assoc',
+                  label: getLabel('comm-associations', 'সাংবাদিক সমিতি', 'Associations'),
+                  href: '/associations',
+                  active: pathname === '/associations',
+                },
+              ]
+            : []),
+        ],
+      },
+      {
+        id: 'group-calendar',
+        label: pick('ক্যালেন্ডার ও সেবা', 'Calendar & Services'),
+        accentClass: 'text-emerald-700 dark:text-emerald-300',
+        items: [
+          {
+            id: 'cal-main',
+            label: pick('ডিজিটাল ক্যালেন্ডার', 'Digital Calendar'),
+            href: '/calendar',
+            active: pathname === '/calendar',
+          },
+          {
+            id: 'cal-mbstu-tab',
+            label: pick('মাভাবিপ্রবি ক্যালেন্ডার', 'MBSTU Calendar'),
+            href: '/calendar?tab=mbstu',
+          },
+          {
+            id: 'cal-namaz-tab',
+            label: pick('নামাজের সময়সূচি', 'Namaz Schedule'),
+            href: '/calendar?tab=namaz',
+          },
+          {
+            id: 'cal-ramadan-tab',
+            label: pick('রমজান ক্যালেন্ডার', 'Ramadan Calendar'),
+            href: '/calendar?tab=ramadan',
+          },
+          ...calendarCats,
+          ...(isVisible('emergency-services')
+            ? [
+                {
+                  id: 'cal-emergency',
+                  label: getLabel('emergency-services', 'জরুরি সেবা', 'Emergency Services'),
+                  href: '/emergency',
+                  active: pathname === '/emergency',
+                },
+              ]
+            : []),
+        ],
+      },
+    ]
+
+    return groups.filter((g) => g.items.length > 0)
+  }, [categoryNavigation, decodedPathname, pathname, pick, settings.menu.items])
+
+  const activeOpenGroup = useMemo(
+    () => navGroups.find((g) => g.id === openGroupId) || null,
+    [navGroups, openGroupId]
   )
 
   const noOverlayOpen = !menuOpen && !bookmarksOpen && !tipOpen
@@ -787,6 +1193,7 @@ export function SiteHeader() {
 
         {/* স্ক্রলিংয়ের সময় শুধু ক্যাটাগরি বারটি উপরে স্টিকি থাকবে */}
         <nav
+          ref={navContainerRef}
           className="home-category-nav sticky top-0 z-50 w-full border-b border-[var(--theme-card-border)] bg-[var(--theme-nav-bg)]/95 text-[var(--theme-text-title)] shadow-2xs backdrop-blur-xl"
           aria-label="সংবাদ বিভাগ"
         >
@@ -798,6 +1205,7 @@ export function SiteHeader() {
             >
               <Link
                 href="/"
+                onClick={() => setOpenGroupId(null)}
                 aria-label={pick('হোম', 'Home')}
                 aria-current={pathname === '/' ? 'page' : undefined}
                 className="home-category-nav-link shrink-0 px-3 py-2.5 text-sm font-bold text-[var(--theme-text-title)] transition hover:text-[var(--theme-brand)]"
@@ -807,6 +1215,7 @@ export function SiteHeader() {
 
               <Link
                 href="/search"
+                onClick={() => setOpenGroupId(null)}
                 aria-label="Search"
                 aria-current={pathname === '/search' ? 'page' : undefined}
                 title={pick('সংবাদ অনুসন্ধান করুন', 'Search News')}
@@ -818,73 +1227,39 @@ export function SiteHeader() {
 
               <Link
                 href="/news"
+                onClick={() => setOpenGroupId(null)}
                 aria-current={pathname === '/news' ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-black text-[#c8102e] whitespace-nowrap"
+                className="home-category-nav-link shrink-0 px-3 py-2.5 text-[14px] sm:text-sm font-black text-[#c8102e] whitespace-nowrap"
               >
                 {pick('সর্বশেষ', 'Latest')}
               </Link>
-              <Link
-                href="/publications"
-                aria-current={pathname === '/publications' ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
-              >
-                {pick('ই-পেপার', 'E-Paper')}
-              </Link>
-              <Link
-                href="/editorial"
-                aria-current={pathname === '/editorial' ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
-              >
-                {pick('মতামত', 'Opinion')}
-              </Link>
-              <Link
-                href="/notices"
-                aria-current={pathname === '/notices' ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
-              >
-                {pick('নোটিশ', 'Notices')}
-              </Link>
-              <Link
-                href="/calendar"
-                aria-current={pathname === '/calendar' ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
-              >
-                {pick('ক্যালেন্ডার', 'Calendar')}
-              </Link>
-              <Link
-                href="/newspapers"
-                aria-current={pathname === '/newspapers' ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
-              >
-                {pick('সকল নিউজপেপার', 'All Newspapers')}
-              </Link>
-              <Link
-                href="/tangail-newspapers"
-                aria-current={pathname === '/tangail-newspapers' ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-extrabold text-[var(--theme-brand)] whitespace-nowrap"
-              >
-                {pick('টাঙ্গাইল নিউজপেপার', 'Tangail News')}
-              </Link>
-              <Link
-                href="/official-posts"
-                aria-current={pathname === '/official-posts' ? 'page' : undefined}
-                className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
-              >
-                {pick('দাপ্তরিক পোস্ট / Official post', 'Official Post')}
-              </Link>
-              {categoryNavigation.map((category) => {
-                const encodedHref = `/category/${encodeURIComponent(category)}`
-                const isActive =
-                  pathname === encodedHref || decodedPathname === `/category/${category}`
+
+              {navGroups.map((group) => {
+                const isGroupOpen = openGroupId === group.id
+                const hasActiveChild = group.items.some((item) => item.active)
                 return (
-                  <Link
-                    key={category}
-                    href={encodedHref}
-                    aria-current={isActive ? 'page' : undefined}
-                    className="home-category-nav-link shrink-0 px-3.5 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap"
+                  <button
+                    key={group.id}
+                    type="button"
+                    aria-expanded={isGroupOpen}
+                    aria-controls="header-subnav-panel"
+                    onClick={() =>
+                      setOpenGroupId((prev) => (prev === group.id ? null : group.id))
+                    }
+                    className={`home-category-nav-link shrink-0 inline-flex items-center gap-1 px-3 py-2.5 text-[14px] sm:text-sm font-bold whitespace-nowrap cursor-pointer transition ${
+                      isGroupOpen || hasActiveChild
+                        ? 'text-[var(--theme-brand)] bg-[var(--theme-brand-soft)]/70'
+                        : group.accentClass || ''
+                    }`}
                   >
-                    {category}
-                  </Link>
+                    <span>{group.label}</span>
+                    <ChevronDown
+                      className={`size-3.5 shrink-0 transition-transform duration-200 ${
+                        isGroupOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
                 )
               })}
             </div>
@@ -902,6 +1277,60 @@ export function SiteHeader() {
               </button>
             )}
           </div>
+
+          {/* টাচ করলে সংশ্লিষ্ট গ্রুপের সব সাব-ট্যাব এখানে খুলে যাবে (ডানে-বামে স্ক্রলযোগ্য) */}
+          {activeOpenGroup && (
+            <div
+              id="header-subnav-panel"
+              className="border-t border-[var(--theme-card-border)] bg-[var(--theme-surface-2,var(--theme-nav-bg))] text-[var(--theme-text-title)] shadow-md"
+            >
+              <div className="mx-auto flex max-w-7xl items-center gap-1 px-2 sm:px-4 py-2">
+                <div
+                  ref={subNavScrollRef}
+                  onScroll={updateSubNavScrollHint}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto scroll-smooth scrollbar-none py-0.5"
+                >
+                  {activeOpenGroup.items.map((sub) => (
+                    <Link
+                      key={sub.id}
+                      href={sub.href}
+                      onClick={() => setOpenGroupId(null)}
+                      aria-current={sub.active ? 'page' : undefined}
+                      className={`shrink-0 rounded-full border px-3 py-1 text-[13px] font-bold whitespace-nowrap transition ${
+                        sub.active
+                          ? 'border-[var(--theme-brand)] bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] shadow-2xs'
+                          : 'border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)]'
+                      }`}
+                    >
+                      {sub.label}
+                    </Link>
+                  ))}
+                </div>
+
+                {canScrollSubNavRight && (
+                  <button
+                    type="button"
+                    aria-label={pick('ডানে আরও দেখুন', 'Scroll sub-items right')}
+                    onClick={() => {
+                      subNavScrollRef.current?.scrollBy({ left: 160, behavior: 'smooth' })
+                    }}
+                    className="flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-brand)] hover:bg-[var(--theme-brand-soft)] transition cursor-pointer"
+                  >
+                    <ChevronRight className="size-3.5" aria-hidden="true" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  aria-label={pick('বন্ধ করুন', 'Close')}
+                  onClick={() => setOpenGroupId(null)}
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] transition cursor-pointer"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
         </nav>
       </header>
 
@@ -972,6 +1401,7 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => {
+              setOpenGroupId(null)
               if (typeof window !== 'undefined') {
                 try {
                   const url = new URL(window.location.href)
