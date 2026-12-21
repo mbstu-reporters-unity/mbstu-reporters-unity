@@ -3,7 +3,6 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { LangProvider } from '@/lib/i18n'
 import { SiteSettingsProvider } from '@/components/portal/site-settings-context'
-import { WaveCurtainSplash } from '@/components/portal/wave-curtain-splash'
 import { OfflinePwaManager } from '@/components/portal/offline-pwa-manager'
 import { ScrollPositionRestoration } from '@/components/portal/scroll-position-restoration'
 
@@ -131,7 +130,6 @@ export default function RootLayout({
         />
         <LangProvider>
           <SiteSettingsProvider>
-            <WaveCurtainSplash />
             {children}
             <OfflinePwaManager />
             <ScrollPositionRestoration />
