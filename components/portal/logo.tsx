@@ -28,23 +28,23 @@ export function Logo({
       {/* প্রথম অংশ: মাভাবিপ্রবি / MBSTU */}
       <span
         className={cn(
-          'logo-wave-text logo-wave-step-1 font-serif font-black tracking-tight whitespace-nowrap leading-[1.18] py-0.5 select-none inline-block shrink-0',
+          'font-serif font-black tracking-tight whitespace-nowrap leading-[1.18] py-0.5 select-none inline-block shrink-0',
           compact
-            ? 'text-[clamp(17px,4.6vw,25px)] sm:text-[40px]'
-            : 'text-[clamp(19px,5vw,28px)] sm:text-[46px]',
-          inverted && 'logo-wave-text-inverted'
+            ? 'text-[clamp(15px,4.3vw,24px)] sm:text-[40px]'
+            : 'text-[clamp(17px,4.6vw,28px)] sm:text-[46px]',
+          inverted ? 'text-white' : 'text-[var(--theme-text-title)]'
         )}
       >
         {isEn ? 'MBSTU' : 'মাভাবিপ্রবি'}
       </span>
 
-      {/* মাঝের অংশ: লোগো (শুধু লোগোর আকৃতির ভেতরে ঢেউযুক্ত শাইন) */}
+      {/* মাঝের অংশ: লোগো */}
       <div
         className={cn(
           'relative shrink-0 flex items-center justify-center mx-0 px-0 transition-transform duration-300 group-hover:scale-105',
           compact
-            ? 'size-9 sm:size-18'
-            : 'size-11 sm:size-21'
+            ? 'size-8 sm:size-18'
+            : 'size-10 sm:size-21'
         )}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -53,24 +53,16 @@ export function Logo({
           alt="MBSTURU Logo"
           className="size-full object-contain bg-transparent filter drop-shadow-xs p-0 m-0"
         />
-        <span
-          aria-hidden="true"
-          className="logo-wave-emblem-shine pointer-events-none absolute inset-0"
-          style={{
-            WebkitMaskImage: `url("${logoSrc}")`,
-            maskImage: `url("${logoSrc}")`,
-          }}
-        />
       </div>
 
       {/* শেষ অংশ: রিপোর্টার্স ইউনিটি / Reporters' Unity */}
       <span
         className={cn(
-          'logo-wave-text logo-wave-step-3 font-serif font-black tracking-tight whitespace-nowrap leading-[1.18] py-0.5 select-none inline-block shrink-0',
+          'font-serif font-black tracking-tight whitespace-nowrap leading-[1.18] py-0.5 select-none inline-block shrink-0',
           compact
-            ? 'text-[clamp(17px,4.6vw,25px)] sm:text-[40px]'
-            : 'text-[clamp(19px,5vw,28px)] sm:text-[46px]',
-          inverted && 'logo-wave-text-inverted'
+            ? 'text-[clamp(15px,4.3vw,24px)] sm:text-[40px]'
+            : 'text-[clamp(17px,4.6vw,28px)] sm:text-[46px]',
+          inverted ? 'text-white' : 'text-[var(--theme-text-title)]'
         )}
       >
         {isEn ? "Reporters' Unity" : 'রিপোর্টার্স ইউনিটি'}
