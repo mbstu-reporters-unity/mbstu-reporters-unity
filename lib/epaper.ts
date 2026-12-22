@@ -76,7 +76,6 @@ export interface EpaperPage {
   pageMode?: EpaperPageMode
   pageImageUrl?: string | null
   hotspots?: EpaperHotspot[]
-  /** প্রথম পাতায় জায়গা না ধরলে ২য় পাতার ওপরের অংশে অতিরিক্ত শিরোনাম+ছবি কার্ড */
   overflowHeadlineItems?: EpaperArticleItem[]
   items: EpaperArticleItem[]
 }
@@ -383,34 +382,41 @@ export function autoGenerateEpaperEdition(
   const detailPages: EpaperPage[] = []
   const usedIds = new Set<string>()
   const usedTitles = new Set<string>()
-  const postToDetailPage = new Map<string, number>()
+  // কোন সংবাদের বিস্তারিত কোন পাতা ও কোন কলামে আছে
+  const postToDetailLoc = new Map<string, { page: number; col: number }>()
+  const pageBuckets: Post[][] = []
 
-  const getLen = (p: Post) => stripHtmlToCleanText(p.body || p.summary || p.heading || '').length
+  const getCost = (p: Post) =>
+    stripHtmlToCleanText(p.body || p.summary || p.heading || '').length + (p.image_url ? 260 : 0)
 
-  /**
-   * প্রথমে পাতা ২ থেকে শেষ পাতা পর্যন্ত প্রতিটি বিস্তারিত খবরের পাতা সাজানো,
-   * যাতে ১ম পাতার প্রতিটি শিরোনাম+ছবির নিচে সঠিক বিস্তারিত পাতার নম্বর (`পৃষ্ঠা X →`) দেওয়া যায়।
-   */
-  const takeByCharBudget = (
+  /** কঠোর অক্ষর-বাজেট: প্রতিটি পাতা যেন ঠিক ১টি PDF পৃষ্ঠায় ধরে এবং পরের পাতায় ভেঙে না যায় */
+  const takeByStrictBudget = (
     predicate: (p: Post) => boolean,
-    charBudget: number,
+    targetBudget: number,
+    hardCapBudget: number,
     minCount: number,
     maxCount: number
   ): Post[] => {
     const chosen: Post[] = []
     let chars = 0
 
-    const pushPost = (p: Post) => {
+    const tryAdd = (p: Post): boolean => {
+      const cost = getCost(p)
+      // কমপক্ষে minCount পূর্ণ হলে, বাজেট ছাড়িয়ে গেলে বড় আর্টিকেল আর ওই পাতায় নেওয়া হবে না
+      if (chosen.length >= minCount && chars + cost > hardCapBudget) {
+        return false
+      }
       usedIds.add(p.id)
       chosen.push(p)
-      chars += getLen(p) + (p.image_url ? 220 : 0)
+      chars += cost
+      return true
     }
 
     for (const p of pool) {
       if (usedIds.has(p.id)) continue
       if (predicate(p)) {
-        pushPost(p)
-        if (chosen.length >= maxCount || (chosen.length >= minCount && chars >= charBudget)) {
+        tryAdd(p)
+        if (chosen.length >= maxCount || (chosen.length >= minCount && chars >= targetBudget)) {
           return chosen
         }
       }
@@ -418,8 +424,8 @@ export function autoGenerateEpaperEdition(
 
     for (const p of pool) {
       if (usedIds.has(p.id)) continue
-      pushPost(p)
-      if (chosen.length >= maxCount || (chosen.length >= minCount && chars >= charBudget)) {
+      tryAdd(p)
+      if (chosen.length >= maxCount || (chosen.length >= minCount && chars >= targetBudget)) {
         return chosen
       }
     }
@@ -427,31 +433,46 @@ export function autoGenerateEpaperEdition(
     if (chosen.length < minCount && pool.length > 0) {
       for (const p of pool) {
         if (chosen.some((c) => c.id === p.id)) continue
+        const cost = getCost(p)
+        if (chosen.length >= 3 && chars + cost > hardCapBudget) continue
         chosen.push(p)
-        chars += getLen(p) + (p.image_url ? 220 : 0)
-        if (chosen.length >= minCount || (chosen.length >= 4 && chars >= charBudget)) break
+        chars += cost
+        if (chosen.length >= minCount || (chosen.length >= 3 && chars >= targetBudget)) break
       }
     }
 
     return chosen
   }
 
+  const estimateColumn = (idx: number, totalCount: number): number => {
+    if (idx === 0) return 1 // লিড (ক. ১)
+    if (idx === 1) return 6 // ডান সাইডবক্স (ক. ৬)
+    const flowCount = Math.max(1, totalCount - 2)
+    const flowIdx = idx - 2
+    return Math.min(4, Math.floor((flowIdx / flowCount) * 4) + 1)
+  }
+
   const addDetailPage = (
     title: string,
     layout: EpaperPageLayout,
     predicate: (p: Post) => boolean,
-    charBudget = 7600
+    targetBudget = 6300,
+    hardCapBudget = 7300
   ) => {
-    // পাতা ১ বাদে বাকি পাতাগুলো (২ থেকে requestedPages)
     if (detailPages.length >= requestedPages - 2) return
-    const chunk = takeByCharBudget(predicate, charBudget, 6, 10)
+    const chunk = takeByStrictBudget(predicate, targetBudget, hardCapBudget, 3, 9)
     if (chunk.length === 0) return
 
     const assignedPageNum = detailPages.length + 2
     usedTitles.add(title)
-    chunk.forEach((p) => {
-      if (!postToDetailPage.has(p.id)) {
-        postToDetailPage.set(p.id, assignedPageNum)
+    pageBuckets.push(chunk)
+
+    chunk.forEach((p, idx) => {
+      if (!postToDetailLoc.has(p.id)) {
+        postToDetailLoc.set(p.id, {
+          page: assignedPageNum,
+          col: estimateColumn(idx, chunk.length),
+        })
       }
     })
 
@@ -472,7 +493,7 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // পাতা ২: ক্যাম্পাস ও শিক্ষাঙ্গন (শুরুতে ১ম পাতার অতিরিক্ত শিরোনাম+ছবি কার্ড থাকতে পারে, এরপর বিস্তারিত)
+  // পাতা ২: ক্যাম্পাস ও বিস্তারিত সংবাদ (ওপরে ওভারফ্লো কার্ড থাকার জন্য বাজেট কিছুটা কম রাখা)
   addDetailPage(
     'ক্যাম্পাস ও বিস্তারিত সংবাদ',
     'news',
@@ -480,7 +501,8 @@ export function autoGenerateEpaperEdition(
       /ক্যাম্পাস|শিক্ষা|একাডেমিক|গবেষণা|প্রশাসন|ছাত্র|বিশ্ববিদ্যালয়|চাকরি|স্কলারশিপ/i.test(
         p.category || ''
       ),
-    6200
+    5000,
+    5900
   )
 
   if (requestedPages >= 4) {
@@ -491,14 +513,23 @@ export function autoGenerateEpaperEdition(
 
   if (requestedPages >= 5) {
     if (requestedPages <= 6) {
-      addDetailPage('সম্পাদকীয় ও অর্থনীতি', 'editorial', (p) =>
-        /সম্পাদক|মতামত|বিশ্লেষণ|অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|কলাম|সাক্ষাৎকার/i.test(
-          p.category || ''
-        )
+      addDetailPage(
+        'সম্পাদকীয় ও অর্থনীতি',
+        'editorial',
+        (p) =>
+          /সম্পাদক|মতামত|বিশ্লেষণ|অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|কলাম|সাক্ষাৎকার/i.test(
+            p.category || ''
+          ),
+        5800,
+        6900
       )
     } else {
-      addDetailPage('সম্পাদকীয় ও মতামত', 'editorial', (p) =>
-        /সম্পাদক|মতামত|বিশ্লেষণ|কলাম|সাক্ষাৎকার|সাহিত্য/i.test(p.category || '')
+      addDetailPage(
+        'সম্পাদকীয় ও মতামত',
+        'editorial',
+        (p) => /সম্পাদক|মতামত|বিশ্লেষণ|কলাম|সাক্ষাৎকার|সাহিত্য/i.test(p.category || ''),
+        5800,
+        6900
       )
       addDetailPage('দেশ-বিদেশ ও অর্থনীতি', 'news', (p) =>
         /অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|বিজ্ঞান|প্রযুক্তি|প্রবাস|সোশ্যাল/i.test(
@@ -531,7 +562,7 @@ export function autoGenerateEpaperEdition(
   ]
   let cIdx = 0
   while (detailPages.length < requestedPages - 2) {
-    const chunk = takeByCharBudget(() => true, 7500, 6, 10)
+    const chunk = takeByStrictBudget(() => true, 6300, 7300, 3, 9)
     if (chunk.length === 0) break
 
     let sectionTitle = ''
@@ -548,9 +579,13 @@ export function autoGenerateEpaperEdition(
     usedTitles.add(sectionTitle)
 
     const assignedPageNum = detailPages.length + 2
-    chunk.forEach((p) => {
-      if (!postToDetailPage.has(p.id)) {
-        postToDetailPage.set(p.id, assignedPageNum)
+    pageBuckets.push(chunk)
+    chunk.forEach((p, idx) => {
+      if (!postToDetailLoc.has(p.id)) {
+        postToDetailLoc.set(p.id, {
+          page: assignedPageNum,
+          col: estimateColumn(idx, chunk.length),
+        })
       }
     })
 
@@ -571,12 +606,16 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // শেষ পৃষ্ঠা (detailPages-এর একদম শেষ পাতা)
-  const backPosts = takeByCharBudget(() => true, 7600, 6, 10)
+  // শেষ পৃষ্ঠা
+  const backPosts = takeByStrictBudget(() => true, 6000, 7000, 3, 8)
   const backPageNum = detailPages.length + 2
-  backPosts.forEach((p) => {
-    if (!postToDetailPage.has(p.id)) {
-      postToDetailPage.set(p.id, backPageNum)
+  pageBuckets.push(backPosts)
+  backPosts.forEach((p, idx) => {
+    if (!postToDetailLoc.has(p.id)) {
+      postToDetailLoc.set(p.id, {
+        page: backPageNum,
+        col: estimateColumn(idx, backPosts.length),
+      })
     }
   })
 
@@ -596,16 +635,34 @@ export function autoGenerateEpaperEdition(
     ),
   })
 
-  // পাতা ১ (ভিজ্যুয়াল প্রথম পাতা): শুধুমাত্র শিরোনাম, সম্পূর্ণ ছবি ও বিস্তারিত পাতার নম্বর!
-  // ছবি আছে এমন সংবাদকে অগ্রাধিকার দিয়ে পাতা ১-এ ১১টি + না আঁটলে পাতা ২-এর ওপরের অংশে ৪টি রাখা
-  const scheduledPosts = pool.filter((p) => postToDetailPage.has(p.id))
-  const showcaseOrdered = [
-    ...scheduledPosts.filter((p) => Boolean(p.image_url)),
-    ...scheduledPosts.filter((p) => !p.image_url),
-  ]
+  // পাতা ১-এ একই ক্যাটাগরির খবর একই লাইনে না আসতে দেওয়ার জন্য সব পাতা থেকে রাউন্ড-রবিন (Round-Robin) মিক্সিং
+  const interleaved: Post[] = []
+  const seenShowcase = new Set<string>()
+  const maxBucketLen = Math.max(0, ...pageBuckets.map((b) => b.length))
+  for (let r = 0; r < maxBucketLen; r++) {
+    for (const bucket of pageBuckets) {
+      const p = bucket[r]
+      if (p && !seenShowcase.has(p.id)) {
+        seenShowcase.add(p.id)
+        interleaved.push(p)
+      }
+    }
+  }
 
-  const frontShowcase = showcaseOrdered.slice(0, 11)
-  const overflowShowcase = showcaseOrdered.slice(11, 15)
+  // ছবিযুক্ত সংবাদ অগ্রাধিকার, তবে রাউন্ড-রবিন বৈচিত্র্য বজায় রেখে
+  const withImg = interleaved.filter((p) => Boolean(p.image_url))
+  const withoutImg = interleaved.filter((p) => !p.image_url)
+  const showcasePool = [...withImg, ...withoutImg]
+
+  const frontShowcase = showcasePool.slice(0, 11)
+  // ২য় পাতার ওপরে শুধু পাতা ৩–৬ থেকে অতিরিক্ত ৪টি শিরোনাম+ছবি কার্ড (যাতে পাতা ২-এর নিজের খবরের সাথে পুনরাবৃত্তি না হয়)
+  const overflowCandidates = showcasePool
+    .slice(11)
+    .filter((p) => (postToDetailLoc.get(p.id)?.page || 2) > 2)
+  const overflowShowcase = (overflowCandidates.length >= 4
+    ? overflowCandidates
+    : showcasePool.slice(11)
+  ).slice(0, 4)
 
   const toFrontShowcaseItem = (
     p: Post,
@@ -613,14 +670,14 @@ export function autoGenerateEpaperEdition(
     colSpan: EpaperArticleItem['colSpan'],
     highlightColor: EpaperHighlightColor = 'none'
   ): EpaperArticleItem => {
-    const targetPg = postToDetailPage.get(p.id) || 2
+    const loc = postToDetailLoc.get(p.id) || { page: 2, col: 1 }
     return postToArticleItem(p, {
       span,
       colSpan,
       highlightColor,
       isHeadlineOnly: true,
-      jumpNote: `বিস্তারিত: পৃষ্ঠা ${toBnDigits(targetPg)} →`,
-      jumpTargetPage: targetPg,
+      jumpNote: `পৃষ্ঠা ${toBnDigits(loc.page)}, ক. ${toBnDigits(loc.col)} →`,
+      jumpTargetPage: loc.page,
     })
   }
 
@@ -638,7 +695,6 @@ export function autoGenerateEpaperEdition(
     }),
   }
 
-  // পাতা ১-এ না আঁটা অতিরিক্ত শিরোনাম+ছবি কার্ড পাতা ২-এর শুরুতে যুক্ত করা
   if (overflowShowcase.length > 0 && detailPages.length > 0) {
     detailPages[0].overflowHeadlineItems = overflowShowcase.map((p) =>
       toFrontShowcaseItem(p, 'normal', 2)
