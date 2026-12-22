@@ -51,7 +51,6 @@ function getTodayDhakaIso(): string {
   }
 }
 
-/** কালবেলা-স্টাইল আপলোডকৃত পাতার ছবি থেকে নির্দিষ্ট হটস্পট অংশ ক্রপ করে দেখানোর কম্পোনেন্ট */
 function CroppedHotspotImage({
   imageUrl,
   hotspot,
@@ -123,13 +122,11 @@ export default function EpaperPage() {
   const [loading, setLoading] = useState<boolean>(true)
   const [isAutoFallback, setIsAutoFallback] = useState<boolean>(false)
 
-  // ডাইনামিক আর্টিকেল রিডার মোডাল
   const [zoomArticle, setZoomArticle] = useState<EpaperArticleItem | null>(null)
   const [zoomFullBody, setZoomFullBody] = useState<string | null>(null)
   const [zoomLoading, setZoomLoading] = useState<boolean>(false)
   const [articleModalTab, setArticleModalTab] = useState<'text' | 'clipping'>('text')
 
-  // অপশন ২: ইমেজ হটস্পট রিডার মোডাল (কালবেলা স্টাইল)
   const [activeHotspot, setActiveHotspot] = useState<{
     hotspot: EpaperHotspot
     page: EpaperPage
@@ -177,7 +174,7 @@ export default function EpaperPage() {
         return
       }
 
-      const posts = await getVisiblePosts(80)
+      const posts = await getVisiblePosts(100)
       if (!alive) return
       const today = reqDate || getTodayDhakaIso()
       const fq = reqFreq === 'weekly' || reqFreq === 'monthly' ? reqFreq : 'daily'
@@ -233,7 +230,7 @@ export default function EpaperPage() {
       return
     }
 
-    const posts = await getVisiblePosts(80)
+    const posts = await getVisiblePosts(100)
     const autoEd = autoGenerateEpaperEdition(posts, {
       date: nextDate,
       frequency: nextFreq,
@@ -349,19 +346,61 @@ export default function EpaperPage() {
 
   return (
     <>
+      {/* ১টি পত্রিকার পাতা = ১টি সম্পূর্ণ PDF পাতা করার জন্য প্রিন্ট স্টাইল */}
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 5mm;
+          }
+          html,
+          body {
+            background: #ffffff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .epaper-print-page {
+            break-after: page;
+            page-break-after: always;
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .epaper-print-page:last-child {
+            break-after: auto;
+            page-break-after: auto;
+          }
+        }
+      `}</style>
+
       <div className="print:hidden">
         <TopBar />
         <SiteHeader />
       </div>
 
-      <main className="min-h-screen py-3 sm:py-6 pb-20 bg-[var(--theme-bg-solid,#ffffff)]">
-        <div className="mx-auto max-w-6xl px-3 sm:px-5 space-y-4">
-          <div className="print:hidden">
-            <BackNavigation items={[{ label: 'ই-পেপার' }]} />
-          </div>
+      {/* প্রিন্ট / PDF-এর জন্য ডেডিকেটেড পূর্ণ-পত্রিকা আউটপুট (স্ক্রিনে লুকানো, প্রিন্টে সব পাতা) */}
+      {edition && pages.length > 0 && (
+        <div className="hidden print:block bg-white">
+          {pages.map((pg) => (
+            <div key={`print-${pg.id}`} className="epaper-print-page w-full">
+              <EpaperBroadsheet
+                edition={edition}
+                page={pg}
+                orgNameBn={orgNameBn}
+                orgNameEn={orgNameEn}
+                orgLogoUrl={orgLogoUrl}
+                forPrint
+              />
+            </div>
+          ))}
+        </div>
+      )}
 
-          {/* ১. জাতীয় দৈনিক স্টাইল ই-পেপার হেডার ও কন্ট্রোল বার */}
-          <section className="print:hidden rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-5 shadow-xs space-y-3.5 text-center">
+      <main className="print:hidden min-h-screen py-3 sm:py-6 pb-20 bg-[var(--theme-bg-solid,#ffffff)]">
+        <div className="mx-auto max-w-6xl px-3 sm:px-5 space-y-4">
+          <BackNavigation items={[{ label: 'ই-পেপার' }]} />
+
+          {/* ১. ই-পেপার হেডার ও কন্ট্রোল বার */}
+          <section className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-5 shadow-xs space-y-3.5 text-center">
             <div className="flex flex-col items-center space-y-1">
               <div className="inline-flex items-center gap-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -375,7 +414,6 @@ export default function EpaperPage() {
               </p>
             </div>
 
-            {/* তারিখ পিকার + দৈনিক/সাপ্তাহিক/মাসিক + সংরক্ষিত সংখ্যা + শেয়ার */}
             <div className="flex flex-wrap items-center justify-center gap-2">
               <input
                 type="date"
@@ -426,7 +464,6 @@ export default function EpaperPage() {
               </button>
             </div>
 
-            {/* < ১ ২ ৩ ৪ ... > পেজ নম্বর বার */}
             {!loading && pages.length > 0 && (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-center gap-1 overflow-x-auto py-0.5 scrollbar-none">
@@ -482,7 +519,6 @@ export default function EpaperPage() {
                   </button>
                 </div>
 
-                {/* কন্ট্রোল বোতাম সারি (সব পাতা, রিড মোড, জুম, প্রিন্ট) */}
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
                   <span className="rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)]">
                     {toBnDigits(safePageIdx + 1)} / {toBnDigits(pages.length)} পাতা
@@ -525,7 +561,6 @@ export default function EpaperPage() {
                     </button>
                   )}
 
-                  {/* জুম কন্ট্রোল (পত্রিকা ভিউ বা ইমেজ মোডের জন্য) */}
                   {!allPagesMode && (readMode === 'broadsheet' || activePage?.pageMode === 'image') && (
                     <div className="inline-flex items-center rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] overflow-hidden">
                       <button
@@ -568,7 +603,7 @@ export default function EpaperPage() {
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer"
                   >
                     <Printer className="size-3.5 text-[color:var(--theme-brand)]" />
-                    <span>প্রিন্ট / PDF</span>
+                    <span>পূর্ণ ই-পেপার PDF</span>
                   </button>
                 </div>
 
@@ -597,7 +632,6 @@ export default function EpaperPage() {
               </p>
             </div>
           ) : allPagesMode ? (
-            /* সব পাতা গ্রিড ভিউ */
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
               {pages.map((pg, idx) => {
                 const isCurrent = idx === safePageIdx
@@ -641,7 +675,7 @@ export default function EpaperPage() {
           ) : (
             activePage && (
               <div className="relative group">
-                <div className="print:hidden flex items-center justify-between py-1 px-1 text-[11px] font-bold text-slate-600 border-b border-slate-200 mb-2">
+                <div className="flex items-center justify-between py-1 px-1 text-[11px] font-bold text-slate-600 border-b border-slate-200 mb-2">
                   <span>
                     পাতা {toBnDigits(activePage.pageNumber)}: {activePage.sectionTitle}
                   </span>
@@ -664,7 +698,7 @@ export default function EpaperPage() {
                     }}
                     aria-label="আগের পাতা"
                     style={{ color: '#ffffff' }}
-                    className="print:hidden hidden sm:flex absolute -left-5 top-1/2 -translate-y-1/2 z-20 size-10 items-center justify-center bg-[#c8102e]/90 hover:bg-[#c8102e] shadow-lg transition cursor-pointer rounded-r"
+                    className="hidden sm:flex absolute -left-5 top-1/2 -translate-y-1/2 z-20 size-10 items-center justify-center bg-[#c8102e]/90 hover:bg-[#c8102e] shadow-lg transition cursor-pointer rounded-r"
                   >
                     <ChevronLeft className="size-5" />
                   </button>
@@ -680,7 +714,7 @@ export default function EpaperPage() {
                     }}
                     aria-label="পরের পাতা"
                     style={{ color: '#ffffff' }}
-                    className="print:hidden hidden sm:flex absolute -right-5 top-1/2 -translate-y-1/2 z-20 size-10 items-center justify-center bg-[#c8102e]/90 hover:bg-[#c8102e] shadow-lg transition cursor-pointer rounded-l"
+                    className="hidden sm:flex absolute -right-5 top-1/2 -translate-y-1/2 z-20 size-10 items-center justify-center bg-[#c8102e]/90 hover:bg-[#c8102e] shadow-lg transition cursor-pointer rounded-l"
                   >
                     <ChevronRight className="size-5" />
                   </button>
@@ -705,7 +739,7 @@ export default function EpaperPage() {
           {!loading && edition && pages.length > 0 && !allPagesMode && (
             <section
               aria-label="সব পাতার থাম্বনেইল"
-              className="print:hidden pt-3 border-t border-[var(--theme-card-border)] space-y-2"
+              className="pt-3 border-t border-[var(--theme-card-border)] space-y-2"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[color:var(--theme-text-title)]">
@@ -764,7 +798,7 @@ export default function EpaperPage() {
         </div>
       </main>
 
-      {/* ৪. অপশন ১: ডাইনামিক আর্টিকেল রিডার ও ক্লিপিং মোডাল */}
+      {/* ৪. ডাইনামিক আর্টিকেল রিডার ও ক্লিপিং মোডাল */}
       {zoomArticle && (
         <div
           className="print:hidden fixed inset-0 z-[150] flex items-center justify-center bg-black/70 p-3 sm:p-5 backdrop-blur-xs"
@@ -907,7 +941,7 @@ export default function EpaperPage() {
         </div>
       )}
 
-      {/* ৫. অপশন ২: কালবেলা-স্টাইল হটস্পট রিডার মোডাল (ইমেজ ভিউ + টেক্সট ভিউ + ডাউনলোড) */}
+      {/* ৫. কালবেলা-স্টাইল হটস্পট রিডার মোডাল */}
       {activeHotspot && activeHotspot.page.pageImageUrl && (
         <div
           className="print:hidden fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-2.5 sm:p-5 backdrop-blur-xs"
@@ -920,7 +954,6 @@ export default function EpaperPage() {
             aria-hidden="true"
           />
           <article className="relative z-10 flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[color:var(--theme-text-body)] shadow-2xl">
-            {/* কালবেলার মতো টপ ট্যাব বার: ইমেজ ভিউ | টেক্সট ভিউ | ফুল পেজ ভিউ | ডাউনলোড */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 sm:px-4 py-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
