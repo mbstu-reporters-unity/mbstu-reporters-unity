@@ -79,7 +79,6 @@ function renderMasthead(
   const isKalerKantho = activeTemplate === 'kaler-kantho'
   const isProthomAlo = activeTemplate === 'prothom-alo'
 
-  // ভেতরের পাতা থেকে স্কাইবক্সের জন্য ৪টি ফিচার্ড খবর নেওয়া
   const skyboxEntries = edition.pages
     .filter((pg) => pg.pageNumber > 1 && pg.items.length > 0)
     .slice(0, 4)
@@ -116,7 +115,6 @@ function renderMasthead(
       )}
 
       <div className="flex items-stretch justify-between gap-2.5 py-0.5">
-        {/* বাম কানের বক্স */}
         <div
           className={`w-48 shrink-0 border border-slate-400 bg-white/80 text-[10px] leading-snug text-[#1A1A1A] flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
@@ -140,7 +138,6 @@ function renderMasthead(
           </p>
         </div>
 
-        {/* কেন্দ্রের ক্লাসিক ম্যাস্টহেড */}
         <div className="flex-1 text-center flex flex-col items-center justify-center px-1">
           <div className="inline-flex items-center gap-2 text-[10px] font-black text-slate-700 mb-0.5">
             {isKalerKantho ? (
@@ -180,7 +177,6 @@ function renderMasthead(
           </p>
         </div>
 
-        {/* ডান কানের বক্স */}
         <div
           className={`w-48 shrink-0 border border-slate-400 bg-white/80 text-right text-[10px] leading-snug text-[#1A1A1A] flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
@@ -205,7 +201,6 @@ function renderMasthead(
         </div>
       </div>
 
-      {/* স্কাইবক্স (Skybox) স্ট্রিপ — ভেতরের ৩-৪টি পাতার খবরের ছোট ছবি, শিরোনাম ও পাতার নম্বর ট্যাগ */}
       {skyboxEntries.length > 0 && (
         <div
           className={`mt-2 pt-1.5 border-t border-slate-400 grid gap-2 ${
@@ -345,6 +340,130 @@ function renderInnerHeader(
   )
 }
 
+/** ১ম পাতা ও ২য় পাতার ওপরের ওভারফ্লো কার্ড: শুধুমাত্র শিরোনাম + সম্পূর্ণ ছবি + বিস্তারিত পাতার নম্বর */
+function VisualShowcaseCard({
+  item,
+  activeTemplate,
+  variant,
+  onSelectArticle,
+  onJumpToPage,
+}: {
+  item: EpaperArticleItem
+  activeTemplate: EpaperTemplateId
+  variant: 'lead' | 'second-lead' | 'box' | 'grid'
+  onSelectArticle?: (item: EpaperArticleItem) => void
+  onJumpToPage?: (pageIdx: number) => void
+}) {
+  const tpl = getTemplateMeta(activeTemplate)
+  const isLead = variant === 'lead'
+  const isSecond = variant === 'second-lead'
+  const isBox = variant === 'box'
+  const headlineColor = getHeadlineColor(activeTemplate, variant === 'grid' ? 'normal' : variant, isBox)
+  const jumpPageNum = parseJumpPageNumber(item)
+
+  const openModalWithFullText = () => {
+    if (!onSelectArticle) return
+    onSelectArticle({
+      ...item,
+      excerpt: item.fullExcerpt || item.excerpt,
+    })
+  }
+
+  return (
+    <article
+      onClick={openModalWithFullText}
+      className={`flex flex-col justify-between h-full ${
+        isBox ? `border p-2.5 ${highlightBoxClasses(item.highlightColor, activeTemplate)}` : ''
+      } ${
+        onSelectArticle
+          ? 'cursor-pointer hover:bg-amber-50/50 hover:outline hover:outline-1 hover:outline-slate-400 transition p-1 -m-1'
+          : ''
+      }`}
+    >
+      <div className="space-y-1.5">
+        {(item.kicker || item.category) && (
+          <span
+            style={{ color: isBox ? 'inherit' : tpl.accentHex }}
+            className="inline-block text-[10px] font-black tracking-wide"
+          >
+            ▪ {item.kicker || item.category}
+          </span>
+        )}
+
+        {/* লিড ও সেকেন্ড লিডে শিরোনাম ওপরে ও বড় সম্পূর্ণ ছবি নিচে; সাধারণ গ্রিডে সম্পূর্ণ ছবি ওপরে ও শিরোনাম নিচে */}
+        {(isLead || isSecond || isBox) ? (
+          <>
+            <h3
+              style={{ fontFamily: SERIF_STACK, color: headlineColor }}
+              className={`font-black leading-[1.14] ${
+                isLead ? 'text-[34px]' : isSecond ? 'text-[21px]' : 'text-[16.5px]'
+              }`}
+            >
+              {item.title}
+            </h3>
+
+            {item.imageUrl && (
+              <figure className="border border-slate-400 w-fit max-w-full mx-auto overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.imageUrl}
+                  alt={item.title}
+                  className={`block max-w-full h-auto object-contain ${
+                    isLead ? 'max-h-[370px]' : isSecond ? 'max-h-[185px]' : 'max-h-[145px]'
+                  }`}
+                />
+              </figure>
+            )}
+          </>
+        ) : (
+          <>
+            {item.imageUrl && (
+              <figure className="border border-slate-400 w-fit max-w-full mx-auto overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.imageUrl}
+                  alt={item.title}
+                  className="block max-w-full h-auto max-h-[140px] object-contain"
+                />
+              </figure>
+            )}
+
+            <h3
+              style={{ fontFamily: SERIF_STACK, color: headlineColor }}
+              className="font-black text-[15px] leading-[1.2] text-[#1A1A1A]"
+            >
+              {item.title}
+            </h3>
+          </>
+        )}
+      </div>
+
+      {/* নিচে ক্লিকেবল পাতা নম্বর ব্যাজ */}
+      <div className="mt-2 pt-1 border-t border-slate-300/80 flex items-center justify-between gap-2 text-[10px] font-bold">
+        {item.author && <span className="text-slate-600 truncate">{item.author}</span>}
+        {item.jumpNote &&
+          (onJumpToPage && jumpPageNum ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onJumpToPage(jumpPageNum - 1)
+              }}
+              style={{ backgroundColor: tpl.accentHex, color: '#ffffff' }}
+              className="hero-daylight-dark-surface shrink-0 px-2 py-0.5 font-black hover:opacity-90 cursor-pointer"
+            >
+              {item.jumpNote}
+            </button>
+          ) : (
+            <span style={{ color: tpl.accentHex }} className="shrink-0 font-black">
+              {item.jumpNote}
+            </span>
+          ))}
+      </div>
+    </article>
+  )
+}
+
 function ArticleCell({
   item,
   activeTemplate,
@@ -396,7 +515,7 @@ function ArticleCell({
     )
   }
 
-  // ১. লিড নিউজ
+  // ১. বিস্তারিত পাতার লিড নিউজ
   if (isLead && !isMobileReader) {
     const hasRightMedia = Boolean(item.imageUrl || (item.highlights && item.highlights.length > 0))
     return (
@@ -668,6 +787,10 @@ function BroadsheetPaperInner({
     )
   }
 
+  // ১ম পাতা (বা যেকোনো পাতা যার সব আইটেম `isHeadlineOnly` হিসেবে সাজানো)
+  const isVisualIndexPage =
+    page.items.length > 0 && page.items.every((it) => Boolean(it.isHeadlineOnly))
+
   const explicitLead = page.items.find((it) => it.span === 'lead') || null
   const nonBoxItems = page.items.filter((it) => it.span !== 'box' && it.span !== 'second-lead')
   const effectiveLead = explicitLead || nonBoxItems[0] || null
@@ -679,6 +802,7 @@ function BroadsheetPaperInner({
   )
 
   const shouldTuckUnderLead =
+    !isVisualIndexPage &&
     !isMobileReader &&
     !isEditorial &&
     Boolean(effectiveLead) &&
@@ -693,6 +817,7 @@ function BroadsheetPaperInner({
     ? allRegularItems.slice(0, allRegularItems.length - 1)
     : allRegularItems
 
+  const overflowHeadlines = page.overflowHeadlineItems || []
   const otherPagesIndex = edition.pages.filter((p) => p.pageNumber !== 1).slice(0, 7)
 
   return (
@@ -715,10 +840,225 @@ function BroadsheetPaperInner({
           )
         : renderInnerHeader(activeTemplate, page, orgNameBn, orgNameEn, dates)}
 
+      {/* পাতা ২-এর শুরুতে ১ম পাতা থেকে না আঁটা অতিরিক্ত শিরোনাম ও সম্পূর্ণ ছবির সারি */}
+      {overflowHeadlines.length > 0 && (
+        <section className="mb-3 pb-2.5 border-b-2 border-slate-900">
+          <div className="flex items-center justify-between mb-2">
+            <span
+              style={{ backgroundColor: tpl.accentHex, color: '#ffffff' }}
+              className="hero-daylight-dark-surface px-2.5 py-0.5 text-[10.5px] font-black"
+            >
+              প্রথম পাতার পর · আরও প্রধান শিরোনাম ও ছবি
+            </span>
+            <span className="text-[10px] font-bold text-slate-600">
+              নিচে সকল সংবাদের বিস্তারিত পড়ুন ↓
+            </span>
+          </div>
+          <div
+            className={`grid gap-3 ${
+              isMobileReader ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-4'
+            }`}
+          >
+            {overflowHeadlines.map((item, idx) => (
+              <div
+                key={item.id}
+                className={
+                  !isMobileReader && idx < overflowHeadlines.length - 1
+                    ? 'border-r border-[#d1d5db] pr-3'
+                    : ''
+                }
+              >
+                <VisualShowcaseCard
+                  item={item}
+                  activeTemplate={activeTemplate}
+                  variant="grid"
+                  onSelectArticle={onSelectArticle}
+                  onJumpToPage={onJumpToPage}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {page.items.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-slate-400 text-slate-500">
           <Newspaper className="size-10 mx-auto mb-2 opacity-40" />
           <p className="font-bold">এই পাতায় এখনো কোনো সংবাদ যুক্ত করা হয়নি।</p>
+        </div>
+      ) : isVisualIndexPage ? (
+        /* ==================== ভিজ্যুয়াল প্রথম পাতা: শুধু শিরোনাম, বড়/ছোট সম্পূর্ণ ছবি ও পাতা নম্বর ==================== */
+        <div className="space-y-3">
+          {/* ওপরের হিরো সেকশন: বামে বড় লিড (৫ কলাম) + ডানে ২য়/৩য় গুরুত্বপূর্ণ খবর (৩ কলাম) */}
+          <div
+            className={`grid gap-0 border-b-2 border-slate-900 pb-3 ${
+              isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-8'
+            }`}
+          >
+            {effectiveLead && (
+              <div
+                className={
+                  isMobileReader
+                    ? 'col-span-1 border-b border-[#d1d5db] pb-3'
+                    : `${
+                        secondLeadItem || boxItems.length > 0
+                          ? 'col-span-5 border-r border-[#d1d5db] pr-3'
+                          : 'col-span-8'
+                      }`
+                }
+              >
+                <VisualShowcaseCard
+                  item={effectiveLead}
+                  activeTemplate={activeTemplate}
+                  variant="lead"
+                  onSelectArticle={onSelectArticle}
+                  onJumpToPage={onJumpToPage}
+                />
+              </div>
+            )}
+
+            {(secondLeadItem || boxItems.length > 0) && (
+              <div
+                className={
+                  isMobileReader
+                    ? 'col-span-1 flex flex-col gap-3'
+                    : `${effectiveLead ? 'col-span-3 pl-3' : 'col-span-8'} flex flex-col gap-3`
+                }
+              >
+                {secondLeadItem && (
+                  <div className={boxItems.length > 0 ? 'border-b border-[#d1d5db] pb-2.5' : ''}>
+                    <VisualShowcaseCard
+                      item={secondLeadItem}
+                      activeTemplate={activeTemplate}
+                      variant="second-lead"
+                      onSelectArticle={onSelectArticle}
+                      onJumpToPage={onJumpToPage}
+                    />
+                  </div>
+                )}
+
+                {boxItems.map((box) => (
+                  <VisualShowcaseCard
+                    key={box.id}
+                    item={box}
+                    activeTemplate={activeTemplate}
+                    variant="box"
+                    onSelectArticle={onSelectArticle}
+                    onJumpToPage={onJumpToPage}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* নিচের ৪-কলাম সারিবদ্ধ শিরোনাম + সম্পূর্ণ ছবি গ্রিড */}
+          {allRegularItems.length > 0 && (
+            <div
+              className={`grid gap-x-0 gap-y-3 ${
+                isMobileReader ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-4'
+              }`}
+            >
+              {allRegularItems.map((item, idx) => {
+                const isRowEnd = isMobileReader ? idx % 2 === 1 : idx % 4 === 3
+                return (
+                  <div
+                    key={item.id}
+                    className={`border-b border-[#d1d5db] pb-2.5 ${
+                      isMobileReader
+                        ? !isRowEnd
+                          ? 'sm:border-r sm:pr-2.5'
+                          : 'sm:pl-2.5'
+                        : idx % 4 === 0
+                          ? 'border-r pr-2.5'
+                          : isRowEnd
+                            ? 'pl-2.5'
+                            : 'border-r px-2.5'
+                    }`}
+                  >
+                    <VisualShowcaseCard
+                      item={item}
+                      activeTemplate={activeTemplate}
+                      variant="grid"
+                      onSelectArticle={onSelectArticle}
+                      onJumpToPage={onJumpToPage}
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* নিচের তথ্য বক্স (নামাজের সময়সূচি, সূচিপত্র ও পরিচিতি) */}
+          <div
+            className={`grid gap-2.5 pt-2 border-t-2 border-slate-900 ${
+              isMobileReader ? 'grid-cols-1' : 'grid-cols-3'
+            }`}
+          >
+            <div className="border border-emerald-800/50 bg-emerald-50/75 p-1.5 text-[10px]">
+              <p
+                style={{ backgroundColor: '#065f46' }}
+                className="hero-daylight-dark-surface text-white font-black text-center py-0.5 mb-1 text-[10px]"
+              >
+                নামাজের সময়সূচি (সন্তোষ, টাঙ্গাইল)
+              </p>
+              <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-bold text-[#1A1A1A]">
+                {corner.prayerTimes.map((pt) => (
+                  <div
+                    key={pt.label}
+                    className="flex justify-between border-b border-emerald-300/80 py-0.5"
+                  >
+                    <span>{pt.label}</span>
+                    <span className="text-emerald-900">{pt.time}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between border-b border-emerald-300/80 py-0.5">
+                  <span>সূর্যোদয়</span>
+                  <span className="text-amber-800">{corner.sunrise}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="border border-slate-500 bg-white/80 p-1.5 text-[10px]">
+              <p
+                style={{ backgroundColor: tpl.accentHex }}
+                className="hero-daylight-dark-surface text-white font-black text-center py-0.5 mb-1 text-[10px]"
+              >
+                ভেতরের পাতায় কী থাকছে
+              </p>
+              <ul className="space-y-0.5 font-bold text-[#1A1A1A]">
+                {otherPagesIndex.map((pg) => (
+                  <li
+                    key={pg.id}
+                    className="flex justify-between gap-1 truncate border-b border-slate-300 pb-0.5 last:border-0"
+                  >
+                    <span className="truncate">{pg.sectionTitle}</span>
+                    <span style={{ color: tpl.accentHex }} className="shrink-0">
+                      পাতা {toBnDigits(pg.pageNumber)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="border border-slate-500 bg-amber-50/55 p-1.5 text-[10px] flex flex-col justify-between text-[#1A1A1A]">
+              <div>
+                <p
+                  className="font-black text-[10.5px] flex items-center gap-1"
+                  style={{ color: tpl.secondaryHex }}
+                >
+                  <Clock className="size-3" />
+                  <span>{orgNameBn}</span>
+                </p>
+                <p className="mt-0.5 font-normal leading-snug text-slate-700">
+                  মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়ের ক্যাম্পাস সাংবাদিকদের
+                  প্রতিদিনের ডিজিটাল ও প্রিন্ট সংস্করণ।
+                </p>
+              </div>
+              <p className="mt-1 pt-1 border-t border-amber-300 font-bold text-[9.5px] text-slate-700">
+                কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, মাভাবিপ্রবি · mbsturu.me
+              </p>
+            </div>
+          </div>
         </div>
       ) : isEditorial ? (
         <div className="space-y-2.5">
@@ -1037,8 +1377,8 @@ function BroadsheetPaperInner({
           প্রকাশক: {orgNameBn} ({orgNameEn}) • {FREQUENCY_LABELS[edition.frequency]} সংস্করণ
         </span>
         <span>
-          পৃষ্ঠা {toBnDigits(page.pageNumber)} / {toBnDigits(edition.pages.length)} · জুম বা ক্লিপিং
-          দেখতে সংবাদে টাচ করুন
+          পৃষ্ঠা {toBnDigits(page.pageNumber)} / {toBnDigits(edition.pages.length)} · বিস্তারিত বা
+          ক্লিপিং দেখতে সংবাদে টাচ করুন
         </span>
       </footer>
     </div>
