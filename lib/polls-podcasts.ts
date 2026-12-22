@@ -238,23 +238,56 @@ export async function castPollVote(
 }
 
 export async function createCampusPoll(token: string, data: Partial<CampusPoll>) {
-  await ok(
-    await fetch(`${SB_URL}/rest/v1/campus_polls`, {
-      method: "POST",
-      headers: { ...hdr(token, true), Prefer: "return=minimal" },
-      body: JSON.stringify(data),
-    })
-  )
+  try {
+    await ok(
+      await fetch(`${SB_URL}/rest/v1/campus_polls`, {
+        method: "POST",
+        headers: { ...hdr(token, true), Prefer: "return=minimal" },
+        body: JSON.stringify(data),
+      })
+    )
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : ""
+    if (/image_url/i.test(msg) && "image_url" in data) {
+      const { image_url: _omit, ...fallbackData } = data
+      await ok(
+        await fetch(`${SB_URL}/rest/v1/campus_polls`, {
+          method: "POST",
+          headers: { ...hdr(token, true), Prefer: "return=minimal" },
+          body: JSON.stringify(fallbackData),
+        })
+      )
+      return
+    }
+    throw err
+  }
 }
 
 export async function updateCampusPoll(token: string, id: string, data: Partial<CampusPoll>) {
-  await ok(
-    await fetch(`${SB_URL}/rest/v1/campus_polls?id=eq.${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: { ...hdr(token, true), Prefer: "return=minimal" },
-      body: JSON.stringify(data),
-    })
-  )
+  const url = `${SB_URL}/rest/v1/campus_polls?id=eq.${encodeURIComponent(id)}`
+  try {
+    await ok(
+      await fetch(url, {
+        method: "PATCH",
+        headers: { ...hdr(token, true), Prefer: "return=minimal" },
+        body: JSON.stringify(data),
+      })
+    )
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : ""
+    if (/image_url/i.test(msg) && "image_url" in data) {
+      const { image_url: _omit, ...fallbackData } = data
+      await ok(
+        await fetch(url, {
+          method: "PATCH",
+          headers: { ...hdr(token, true), Prefer: "return=minimal" },
+          body: JSON.stringify(fallbackData),
+        })
+      )
+      return
+    }
+    throw err
+  }
 }
 
 export async function deleteCampusPoll(token: string, id: string) {
