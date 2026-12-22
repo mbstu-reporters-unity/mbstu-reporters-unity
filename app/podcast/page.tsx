@@ -25,7 +25,8 @@ function parsePodcastEmbed(rawUrl: string):
   | { kind: 'audio'; src: string }
   | { kind: 'video'; src: string }
   | { kind: 'external'; src: string } {
-  const url = rawUrl.trim()
+  const trimmed = rawUrl.trim()
+  const url = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
 
   const yt = url.match(
     /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|(?:embed|v)\/|shorts\/))([^?&"'>]+)/i
@@ -104,7 +105,7 @@ export default function PodcastSeriesPage() {
             ]}
           />
 
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-purple-950 to-slate-950 text-white p-6 sm:p-10 shadow-2xl border border-white/20 text-center space-y-3">
+          <div className="hero-daylight-dark-surface relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-purple-950 to-slate-950 text-white p-6 sm:p-10 shadow-2xl border border-white/20 text-center space-y-3">
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-cyan-400 text-slate-950 font-bold text-xs uppercase tracking-wider shadow">
               <Headphones className="size-3.5" />
               <span>Podcast & Video Series • ক্যাম্পাস কথোপকথন</span>
@@ -118,23 +119,23 @@ export default function PodcastSeriesPage() {
             </p>
           </div>
 
-          <section className="glass-card p-4 sm:p-5 space-y-4 text-white">
+          <section className="glass-card p-4 sm:p-5 space-y-4">
             <div className="flex flex-col sm:flex-row gap-3 items-center">
               <div className="relative flex-1 w-full">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-white/50" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[color:var(--theme-text-muted)]" />
                 <input
                   type="text"
                   placeholder="পডকাস্ট পর্ব, অতিথি বা সিরিজের নাম দিয়ে খুঁজুন..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-2xl border border-white/20 bg-white/10 pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-white/40 focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-2xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[color:var(--theme-input-text,var(--theme-text-title))] placeholder:text-[color:var(--theme-input-placeholder)] focus:outline-none focus:border-[var(--theme-brand)]"
                 />
               </div>
               <button
                 type="button"
                 onClick={load}
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] hover:border-[var(--theme-brand)] px-4 py-2.5 text-xs font-bold text-[color:var(--theme-text-title)] cursor-pointer shrink-0 transition"
               >
                 <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
                 <span>রিফ্রেশ</span>
@@ -148,10 +149,15 @@ export default function PodcastSeriesPage() {
                     key={sn}
                     type="button"
                     onClick={() => setSeriesFilter(sn)}
+                    style={
+                      seriesFilter === sn
+                        ? { color: 'var(--theme-brand-contrast, #ffffff)' }
+                        : undefined
+                    }
                     className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold cursor-pointer transition ${
                       seriesFilter === sn
-                        ? 'border-cyan-300 bg-cyan-500 text-slate-950 shadow'
-                        : 'border-white/20 bg-white/10 text-white/85 hover:bg-white/20'
+                        ? 'border-[var(--theme-brand)] bg-[var(--theme-brand)] shadow'
+                        : 'border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] text-[color:var(--theme-text-body)] hover:border-[var(--theme-brand)]'
                     }`}
                   >
                     {sn}
@@ -162,7 +168,7 @@ export default function PodcastSeriesPage() {
           </section>
 
           {loading ? (
-            <div className="glass-card p-12 text-center text-sm text-slate-300">
+            <div className="glass-card p-12 text-center text-sm font-bold text-[color:var(--theme-text-muted)]">
               পডকাস্ট পর্ব লোড হচ্ছে...
             </div>
           ) : filtered.length > 0 ? (
@@ -170,27 +176,27 @@ export default function PodcastSeriesPage() {
               {filtered.map((ep) => {
                 const player = parsePodcastEmbed(ep.media_url)
                 return (
-                  <article key={ep.id} className="glass-card p-5 space-y-4 text-white flex flex-col justify-between">
+                  <article key={ep.id} className="glass-card p-5 space-y-4 flex flex-col justify-between">
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/25 border border-purple-400/40 text-purple-200 px-3 py-0.5 font-bold">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/15 border border-purple-500/35 text-purple-700 [html:not([data-theme='daylight-light']):not([data-theme='pure-frost'])_&]:text-purple-200 px-3 py-0.5 font-bold">
                           <Mic className="size-3" />
                           <span>{ep.series_name}</span>
                           {ep.episode_number ? ` · ${ep.episode_number}` : ''}
                         </span>
                         {ep.duration && (
-                          <span className="inline-flex items-center gap-1 text-cyan-200 text-[11px]">
+                          <span className="inline-flex items-center gap-1 text-[color:var(--theme-brand)] font-semibold text-[11px]">
                             <Clock className="size-3" /> {ep.duration}
                           </span>
                         )}
                       </div>
 
-                      <h2 className="font-serif text-lg font-bold text-white leading-snug">
+                      <h2 className="font-serif text-lg font-bold text-[color:var(--theme-text-title)] leading-snug">
                         {ep.title}
                       </h2>
 
                       {player.kind === 'youtube' && (
-                        <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black border border-white/15">
+                        <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black border border-[var(--theme-card-border)]">
                           <iframe
                             src={player.src}
                             className="size-full border-0"
@@ -217,12 +223,12 @@ export default function PodcastSeriesPage() {
                           poster={ep.thumbnail_url || undefined}
                           controls
                           playsInline
-                          className="w-full aspect-video rounded-2xl bg-black border border-white/15"
+                          className="w-full aspect-video rounded-2xl bg-black border border-[var(--theme-card-border)]"
                         />
                       )}
 
                       {player.kind === 'audio' && (
-                        <div className="p-3 rounded-2xl bg-black/35 border border-white/15 space-y-2">
+                        <div className="p-3 rounded-2xl bg-[var(--theme-surface-2)] border border-[var(--theme-card-border)] space-y-2">
                           {ep.thumbnail_url && (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -236,36 +242,47 @@ export default function PodcastSeriesPage() {
                       )}
 
                       {player.kind === 'external' && (
-                        <a
-                          href={player.src}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 text-slate-950 px-4 py-2 text-xs font-bold"
-                        >
-                          <Play className="size-3.5 fill-current" />
-                          <span>পর্বটি শুনুন / দেখুন</span>
-                          <ExternalLink className="size-3" />
-                        </a>
+                        <div className="space-y-3">
+                          {ep.thumbnail_url && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={ep.thumbnail_url}
+                              alt={ep.title}
+                              className="w-full max-h-56 object-cover rounded-2xl border border-[var(--theme-card-border)]"
+                            />
+                          )}
+                          <a
+                            href={player.src}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+                            className="inline-flex items-center gap-2 rounded-xl bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] px-4 py-2 text-xs font-bold shadow-xs transition"
+                          >
+                            <Play className="size-3.5 fill-current" />
+                            <span>পর্বটি শুনুন / দেখুন</span>
+                            <ExternalLink className="size-3" />
+                          </a>
+                        </div>
                       )}
 
                       {ep.description && (
-                        <p className="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+                        <p className="text-xs sm:text-sm text-[color:var(--theme-text-body)] leading-relaxed whitespace-pre-line">
                           {ep.description}
                         </p>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-slate-300">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--theme-card-border)] pt-3 text-[11px] text-[color:var(--theme-text-muted)]">
                       <div className="flex flex-wrap gap-3">
                         {ep.guest_name && (
                           <span className="inline-flex items-center gap-1">
-                            <User className="size-3 text-amber-300" /> অতিথি: <b>{ep.guest_name}</b>
+                            <User className="size-3 text-amber-600 dark:text-amber-300" /> অতিথি: <b className="text-[color:var(--theme-text-title)]">{ep.guest_name}</b>
                           </span>
                         )}
                         {ep.host_name && <span>সঞ্চালনায়: {ep.host_name}</span>}
                       </div>
-                      <span className="inline-flex items-center gap-1 text-white/60">
-                        <CalendarDays className="size-3 text-cyan-400" />
+                      <span className="inline-flex items-center gap-1 text-[color:var(--theme-text-muted)]">
+                        <CalendarDays className="size-3 text-[color:var(--theme-brand)]" />
                         {new Date(ep.created_at).toLocaleDateString('bn-BD')}
                       </span>
                     </div>
@@ -274,14 +291,14 @@ export default function PodcastSeriesPage() {
               })}
             </div>
           ) : (
-            <div className="glass-card p-12 text-center text-slate-300 space-y-2">
-              <Headphones className="size-10 text-white/40 mx-auto" />
-              <p className="text-base font-bold text-white">এখনো কোনো পডকাস্ট পর্ব যুক্ত করা হয়নি।</p>
+            <div className="glass-card p-12 text-center text-[color:var(--theme-text-muted)] space-y-2">
+              <Headphones className="size-10 mx-auto opacity-50" />
+              <p className="text-base font-bold text-[color:var(--theme-text-title)]">এখনো কোনো পডকাস্ট পর্ব যুক্ত করা হয়নি।</p>
               <p className="text-xs">অ্যাডমিন প্যানেল থেকে পডকাস্ট বা ভিডিও সিরিজ যোগ করলেই এখানে দেখা যাবে।</p>
             </div>
           )}
 
-          <div className="pt-4 border-t border-white/15">
+          <div className="pt-4 border-t border-[var(--theme-card-border)]">
             <BackNavigation fallbackHref="/" />
           </div>
         </div>
