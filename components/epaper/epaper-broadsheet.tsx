@@ -259,6 +259,7 @@ function renderInnerHeader(
   page: EpaperPage,
   orgNameBn: string,
   orgNameEn: string,
+  orgLogoUrl: string,
   dates: ReturnType<typeof formatEpaperMastheadDates>
 ) {
   const tpl = getTemplateMeta(activeTemplate)
@@ -282,8 +283,16 @@ function renderInnerHeader(
           <span className="text-[10.5px] font-semibold opacity-95">
             {dates.weekdayBn} • {dates.gregorianBn} • {dates.bengaliBn}
           </span>
-          <span className="text-xs font-bold">
-            {orgNameBn} • পাতা {toBnDigits(page.pageNumber)}
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={orgLogoUrl || '/logo.png'}
+              alt=""
+              className="size-5 object-contain bg-white rounded-xs p-0.5 shrink-0"
+            />
+            <span>
+              {orgNameBn} • পাতা {toBnDigits(page.pageNumber)}
+            </span>
           </span>
         </div>
       </header>
@@ -296,8 +305,12 @@ function renderInnerHeader(
         <span style={{ fontFamily: SERIF_STACK }} className="uppercase tracking-widest text-lg font-black">
           {page.sectionTitle}
         </span>
-        <span className="text-[11px] font-normal text-slate-700">
-          {orgNameEn} | {dates.gregorianBn}
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-normal text-slate-700">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={orgLogoUrl || '/logo.png'} alt="" className="size-5 object-contain shrink-0" />
+          <span>
+            {orgNameEn} | {dates.gregorianBn}
+          </span>
         </span>
         <span className="bg-slate-900 text-white px-2.5 py-0.5 font-black">
           PAGE {toBnDigits(page.pageNumber)}
@@ -332,15 +345,23 @@ function renderInnerHeader(
             {page.sectionTitle}
           </h3>
         </div>
-        <span style={{ fontFamily: SERIF_STACK }} className="text-xs font-black text-[#1A1A1A]">
-          {orgNameBn}
-        </span>
+        <div className="inline-flex items-center gap-1.5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={orgLogoUrl || '/logo.png'}
+            alt=""
+            className="size-6 object-contain shrink-0"
+          />
+          <span style={{ fontFamily: SERIF_STACK }} className="text-sm font-black text-[#1A1A1A]">
+            {orgNameBn}
+          </span>
+        </div>
       </div>
     </header>
   )
 }
 
-/** ১ম পাতা ও ২য় পাতার ওপরের ওভারফ্লো কার্ড: শুধুমাত্র শিরোনাম + সম্পূর্ণ ছবি + বিস্তারিত পাতার নম্বর */
+/** ১ম পাতা ও ২য় পাতার ওপরের ওভারফ্লো কার্ড: শুধুমাত্র শিরোনাম + সম্পূর্ণ ছবি + পৃষ্ঠা ও কলাম নম্বর */
 function VisualShowcaseCard({
   item,
   activeTemplate,
@@ -390,8 +411,7 @@ function VisualShowcaseCard({
           </span>
         )}
 
-        {/* লিড ও সেকেন্ড লিডে শিরোনাম ওপরে ও বড় সম্পূর্ণ ছবি নিচে; সাধারণ গ্রিডে সম্পূর্ণ ছবি ওপরে ও শিরোনাম নিচে */}
-        {(isLead || isSecond || isBox) ? (
+        {isLead || isSecond || isBox ? (
           <>
             <h3
               style={{ fontFamily: SERIF_STACK, color: headlineColor }}
@@ -438,7 +458,6 @@ function VisualShowcaseCard({
         )}
       </div>
 
-      {/* নিচে ক্লিকেবল পাতা নম্বর ব্যাজ */}
       <div className="mt-2 pt-1 border-t border-slate-300/80 flex items-center justify-between gap-2 text-[10px] font-bold">
         {item.author && <span className="text-slate-600 truncate">{item.author}</span>}
         {item.jumpNote &&
@@ -515,7 +534,6 @@ function ArticleCell({
     )
   }
 
-  // ১. বিস্তারিত পাতার লিড নিউজ
   if (isLead && !isMobileReader) {
     const hasRightMedia = Boolean(item.imageUrl || (item.highlights && item.highlights.length > 0))
     return (
@@ -600,7 +618,6 @@ function ArticleCell({
     )
   }
 
-  // ২. কলাম ফ্লো / সেকেন্ড লিড / বক্স
   const useFloatedThumb = !isMobileReader && !isSecondLead && !isBox && Boolean(inColumnFlow)
 
   return (
@@ -733,6 +750,7 @@ function BroadsheetPaperInner({
   orgNameEn,
   orgLogoUrl,
   isMobileReader,
+  isForPrint,
   onSelectArticle,
   onSelectHotspot,
   onJumpToPage,
@@ -743,6 +761,7 @@ function BroadsheetPaperInner({
   orgNameEn: string
   orgLogoUrl: string
   isMobileReader: boolean
+  isForPrint?: boolean
   onSelectArticle?: (item: EpaperArticleItem) => void
   onSelectHotspot?: (hotspot: EpaperHotspot, page: EpaperPage) => void
   onJumpToPage?: (pageIdx: number) => void
@@ -787,7 +806,6 @@ function BroadsheetPaperInner({
     )
   }
 
-  // ১ম পাতা (বা যেকোনো পাতা যার সব আইটেম `isHeadlineOnly` হিসেবে সাজানো)
   const isVisualIndexPage =
     page.items.length > 0 && page.items.every((it) => Boolean(it.isHeadlineOnly))
 
@@ -838,9 +856,8 @@ function BroadsheetPaperInner({
             isMobileReader,
             onJumpToPage
           )
-        : renderInnerHeader(activeTemplate, page, orgNameBn, orgNameEn, dates)}
+        : renderInnerHeader(activeTemplate, page, orgNameBn, orgNameEn, orgLogoUrl, dates)}
 
-      {/* পাতা ২-এর শুরুতে ১ম পাতা থেকে না আঁটা অতিরিক্ত শিরোনাম ও সম্পূর্ণ ছবির সারি */}
       {overflowHeadlines.length > 0 && (
         <section className="mb-3 pb-2.5 border-b-2 border-slate-900">
           <div className="flex items-center justify-between mb-2">
@@ -849,9 +866,6 @@ function BroadsheetPaperInner({
               className="hero-daylight-dark-surface px-2.5 py-0.5 text-[10.5px] font-black"
             >
               প্রথম পাতার পর · আরও প্রধান শিরোনাম ও ছবি
-            </span>
-            <span className="text-[10px] font-bold text-slate-600">
-              নিচে সকল সংবাদের বিস্তারিত পড়ুন ↓
             </span>
           </div>
           <div
@@ -887,9 +901,7 @@ function BroadsheetPaperInner({
           <p className="font-bold">এই পাতায় এখনো কোনো সংবাদ যুক্ত করা হয়নি।</p>
         </div>
       ) : isVisualIndexPage ? (
-        /* ==================== ভিজ্যুয়াল প্রথম পাতা: শুধু শিরোনাম, বড়/ছোট সম্পূর্ণ ছবি ও পাতা নম্বর ==================== */
         <div className="space-y-3">
-          {/* ওপরের হিরো সেকশন: বামে বড় লিড (৫ কলাম) + ডানে ২য়/৩য় গুরুত্বপূর্ণ খবর (৩ কলাম) */}
           <div
             className={`grid gap-0 border-b-2 border-slate-900 pb-3 ${
               isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-8'
@@ -951,7 +963,6 @@ function BroadsheetPaperInner({
             )}
           </div>
 
-          {/* নিচের ৪-কলাম সারিবদ্ধ শিরোনাম + সম্পূর্ণ ছবি গ্রিড */}
           {allRegularItems.length > 0 && (
             <div
               className={`grid gap-x-0 gap-y-3 ${
@@ -988,7 +999,6 @@ function BroadsheetPaperInner({
             </div>
           )}
 
-          {/* নিচের তথ্য বক্স (নামাজের সময়সূচি, সূচিপত্র ও পরিচিতি) */}
           <div
             className={`grid gap-2.5 pt-2 border-t-2 border-slate-900 ${
               isMobileReader ? 'grid-cols-1' : 'grid-cols-3'
@@ -1063,7 +1073,7 @@ function BroadsheetPaperInner({
       ) : isEditorial ? (
         <div className="space-y-2.5">
           <div
-            className={`grid gap-0 border-b border-slate-500 pb-2.5 ${
+            className={`grid gap-0 border-b border-slate-500 pb-2.5 items-start ${
               isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-8'
             }`}
           >
@@ -1072,20 +1082,18 @@ function BroadsheetPaperInner({
                 isMobileReader
                   ? 'col-span-1'
                   : 'col-span-2 border-r border-[#d1d5db] pr-2.5'
-              } bg-amber-50/80 border border-amber-400 p-2 text-[10.5px] flex flex-col justify-between space-y-2`}
+              } bg-amber-50/80 border border-amber-400 p-2 text-[10.5px] space-y-2`}
             >
-              <div className="space-y-1.5">
-                <p
-                  style={{ fontFamily: SERIF_STACK, borderColor: tpl.accentHex, color: tpl.accentHex }}
-                  className="text-base font-black border-b-2 pb-1"
-                >
-                  সম্পাদকীয় বিভাগ
-                </p>
-                <p className="font-normal text-[#1A1A1A] leading-snug">
-                  {orgNameBn}-এর মতামত ও বিশ্লেষণ পাতায় প্রকাশিত সকল নিবন্ধ লেখকের নিজস্ব
-                  চিন্তাধারা। ক্যাম্পাস ও জাতীয় বিভিন্ন বিষয়ে মতামত পাঠাতে ইমেইল করুন।
-                </p>
-              </div>
+              <p
+                style={{ fontFamily: SERIF_STACK, borderColor: tpl.accentHex, color: tpl.accentHex }}
+                className="text-base font-black border-b-2 pb-1"
+              >
+                সম্পাদকীয় বিভাগ
+              </p>
+              <p className="font-normal text-[#1A1A1A] leading-snug">
+                {orgNameBn}-এর মতামত ও বিশ্লেষণ পাতায় প্রকাশিত সকল নিবন্ধ লেখকের নিজস্ব
+                চিন্তাধারা। ক্যাম্পাস ও জাতীয় বিভিন্ন বিষয়ে মতামত পাঠাতে ইমেইল করুন।
+              </p>
               <p className="font-bold text-[9.5px] text-slate-700 pt-1 border-t border-amber-300">
                 ইমেইল: mbstureportersunity@gmail.com
               </p>
@@ -1377,8 +1385,9 @@ function BroadsheetPaperInner({
           প্রকাশক: {orgNameBn} ({orgNameEn}) • {FREQUENCY_LABELS[edition.frequency]} সংস্করণ
         </span>
         <span>
-          পৃষ্ঠা {toBnDigits(page.pageNumber)} / {toBnDigits(edition.pages.length)} · বিস্তারিত বা
-          ক্লিপিং দেখতে সংবাদে টাচ করুন
+          {isForPrint
+            ? `পৃষ্ঠা ${toBnDigits(page.pageNumber)} / ${toBnDigits(edition.pages.length)} · ওয়েব: mbsturu.me`
+            : `পৃষ্ঠা ${toBnDigits(page.pageNumber)} / ${toBnDigits(edition.pages.length)} · বিস্তারিত বা ক্লিপিং দেখতে সংবাদে টাচ করুন`}
         </span>
       </footer>
     </div>
@@ -1463,7 +1472,7 @@ export function EpaperBroadsheet({
       <div
         style={{
           width: `${BROADSHEET_BASE_WIDTH}px`,
-          zoom: 0.56,
+          zoom: 0.55,
         }}
         className="mx-auto bg-white"
       >
@@ -1474,6 +1483,7 @@ export function EpaperBroadsheet({
           orgNameEn={orgNameEn}
           orgLogoUrl={orgLogoUrl}
           isMobileReader={false}
+          isForPrint
         />
       </div>
     )
