@@ -253,20 +253,20 @@ export function TangailNewspapersApp() {
       }`}
       style={{ backgroundColor: pageBg }}
     >
-      {/* অ্যাপের মতো টপ হেডার (মূল সাইটের স্টিকি ক্যাটাগরি বারের ঠিক নিচে স্টিকি থাকবে) */}
+      {/* উপরের টাইটেল ও সার্চ অংশ (স্ক্রল করলে স্বাভাবিকভাবে উপরে সরে যাবে) */}
       <div
-        className="hero-daylight-dark-surface sticky z-30 text-white shadow-md transition-[top] duration-150"
-        style={{ backgroundColor: headerBg, top: `${stickyTop}px` }}
+        className="hero-daylight-dark-surface border-b border-white/15 text-white"
+        style={{ backgroundColor: headerBg }}
       >
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3 py-2 sm:px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
+              className="flex size-8.5 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
               aria-label="মেনু খুলুন"
             >
-              <Menu className="size-5" />
+              <Menu className="size-4.5" />
             </button>
             <div className="flex items-center gap-2 min-w-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -290,10 +290,10 @@ export function TangailNewspapersApp() {
             <button
               type="button"
               onClick={() => setSearchOpen((v) => !v)}
-              className="flex size-9 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+              className="flex size-8.5 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
               aria-label="অনুসন্ধান"
             >
-              <Search className="size-4.5" />
+              <Search className="size-4" />
             </button>
             <button
               type="button"
@@ -301,12 +301,12 @@ export function TangailNewspapersApp() {
                 setBookmarksOnly((v) => !v)
                 if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
               }}
-              className={`relative flex size-9 items-center justify-center rounded-lg transition cursor-pointer ${
+              className={`relative flex size-8.5 items-center justify-center rounded-lg transition cursor-pointer ${
                 bookmarksOnly ? 'bg-rose-500 text-white' : 'bg-white/10 text-white hover:bg-white/20'
               }`}
               aria-label="বুকমার্ক"
             >
-              <Heart className={`size-4.5 ${bookmarksOnly ? 'fill-current' : ''}`} />
+              <Heart className={`size-4 ${bookmarksOnly ? 'fill-current' : ''}`} />
               {bookmarkedIds.length > 0 && (
                 <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-amber-400 text-[9px] font-black text-slate-950">
                   {bookmarkedIds.length}
@@ -316,10 +316,10 @@ export function TangailNewspapersApp() {
             <button
               type="button"
               onClick={toggleDarkMode}
-              className="flex size-9 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+              className="flex size-8.5 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
               aria-label="ডার্ক মোড"
             >
-              {darkMode ? <Sun className="size-4.5" /> : <Moon className="size-4.5" />}
+              {darkMode ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </button>
           </div>
         </div>
@@ -348,8 +348,13 @@ export function TangailNewspapersApp() {
             </div>
           </div>
         )}
+      </div>
 
-        {/* ৪-ট্যাব বার (সবগুলো | দৈনিক | সাপ্তাহিক | পাক্ষিক/মাসিক — লেখা না কাটার জন্য সমানুপাতিক ফ্লেক্স) */}
+      {/* শুধু এই সরু ৪-ট্যাব বারটি মূল সাইটের ক্যাটাগরি বারের নিচে স্টিকি থাকবে */}
+      <div
+        className="hero-daylight-dark-surface sticky z-30 text-white shadow-md transition-[top] duration-150"
+        style={{ backgroundColor: headerBg, top: `${stickyTop}px` }}
+      >
         <div className="mx-auto flex max-w-4xl items-stretch justify-between overflow-x-auto scrollbar-none text-center text-[11px] sm:text-xs font-bold">
           {TABS.map((t) => {
             const active = !bookmarksOnly && activeTab === t.key
@@ -416,7 +421,7 @@ export function TangailNewspapersApp() {
                           />
                         ) : (
                           <div
-                            className="flex size-12 shrink-0 items-center justify-center rounded-xl text-sm font-black text-white shadow-xs"
+                            className="hero-daylight-dark-surface flex size-12 shrink-0 items-center justify-center rounded-xl text-sm font-black text-white shadow-xs"
                             style={{ backgroundColor: item.brand_color || '#0b6e7d' }}
                           >
                             <Newspaper className="size-5" />
@@ -493,7 +498,7 @@ export function TangailNewspapersApp() {
                         href={validUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:opacity-90"
+                        className="hero-daylight-dark-surface inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:opacity-90"
                         style={{ backgroundColor: headerBg }}
                       >
                         <ExternalLink className="size-3.5" />
