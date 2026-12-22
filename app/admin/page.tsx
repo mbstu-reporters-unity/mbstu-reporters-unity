@@ -51,6 +51,7 @@ import EventManager from "./event-manager"
 import FeedbackNewsletterManager from "./feedback-newsletter-manager"
 import PollsPodcastManager from "./polls-podcast-manager"
 import BackupExportManager from "./backup-export-manager"
+import EpaperManager from "./epaper-manager"
 import NewsroomWorkflow from "./newsroom-workflow"
 import CouncilArchiveManager from "./council-archive-manager"
 import AlumniOpportunityManager from "./alumni-opportunity-manager"
@@ -133,7 +134,7 @@ function validateEmailAddress(raw: string): string | null {
   }
 
   const [local, domain] = parts
-  if (!local || domain === undefined || domain.length > 64 && false || local.length > 64 || local.startsWith(".") || local.endsWith(".") || local.includes("..")) {
+  if (!local || domain === undefined || local.length > 64 || local.startsWith(".") || local.endsWith(".") || local.includes("..")) {
     return "❌ সঠিক ইমেইল ঠিকানা দিন (যেমন: name@gmail.com)"
   }
   if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(local)) {
@@ -168,7 +169,7 @@ const lbl = "text-[11px] font-semibold text-cyan-200/90 block mb-1"
 const profileLbl = "text-xs font-bold text-slate-700 block mb-1"
 
 type Tab =
-  | "posts" | "official_posts" | "photocard_studio" | "stories" | "comments" | "profile" | "leaders" | "notices"
+  | "posts" | "epaper_manager" | "official_posts" | "photocard_studio" | "stories" | "comments" | "profile" | "leaders" | "notices"
   | "hero" | "hero_banner" | "ticker" | "students" | "limits" | "site_settings"
   | "directors" | "categories" | "clubs" | "faculties" | "associations"
   | "social_sites" | "administration" | "community_pages" | "send_submission"
@@ -1535,6 +1536,7 @@ export default function AdminPage() {
         { id: "tuition_manager", label: "টিউটর ও টিউশন ম্যানেজার", icon: GraduationCap, badge: tuitionInboxCount, adminOnly: true },
         { id: "teacher_columns", label: "শিক্ষকদের কলাম মনিটরিং", icon: Feather, adminOnly: true },
         { id: "posts", label: "সংবাদ ও পোস্ট", icon: Newspaper, modOrAdmin: true },
+        { id: "epaper_manager", label: "ই-পেপার স্টুডিও (দৈনিক/সাপ্তাহিক/মাসিক)", icon: Newspaper, adminOnly: true },
         { id: "official_posts", label: "দাপ্তরিক পোস্ট / Official post", icon: FileCheck2, modOrAdmin: true },
         { id: "photocard_studio", label: "নিউজ ফটোকার্ড স্টুডিও", icon: Palette, modOrAdmin: true },
         { id: "stories", label: "ফেসবুক স্টোরিজ ও রিলস", icon: Film, modOrAdmin: true },
@@ -1885,6 +1887,10 @@ export default function AdminPage() {
 
         {tab === "polls_podcast" && isAdmin && (
           <PollsPodcastManager token={token} shrink={shrink} />
+        )}
+
+        {tab === "epaper_manager" && isAdmin && (
+          <EpaperManager token={token} />
         )}
 
         {tab === "backup_export" && isAdmin && (
