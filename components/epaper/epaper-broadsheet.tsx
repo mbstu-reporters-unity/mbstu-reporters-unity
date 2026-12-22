@@ -22,16 +22,16 @@ function highlightBoxClasses(color?: EpaperHighlightColor, templateId?: EpaperTe
   switch (color) {
     case 'sky':
       return templateId === 'jugantor'
-        ? 'bg-[#e0f2fe] border-[#7dd3fc] text-[#0c4a6e]'
-        : 'bg-[#eff6ff] border-[#93c5fd] text-[#0f172a]'
+        ? 'bg-[#e0f2fe] border-[#38bdf8] text-[#0c4a6e]'
+        : 'bg-[#eff6ff] border-[#60a5fa] text-[#0f172a]'
     case 'amber':
-      return 'bg-[#fef9c3]/80 border-[#eab308]/60 text-[#422006]'
+      return 'bg-[#fef9c3]/85 border-[#eab308]/75 text-[#422006]'
     case 'rose':
-      return 'bg-[#fff1f2] border-[#fda4af] text-[#881337]'
+      return 'bg-[#fff1f2] border-[#fb7185] text-[#881337]'
     case 'emerald':
-      return 'bg-[#ecfdf5] border-[#6ee7b7] text-[#064e3b]'
+      return 'bg-[#ecfdf5] border-[#34d399] text-[#064e3b]'
     default:
-      return 'bg-[#f8fafc] border-[#cbd5e1] text-[#0f172a]'
+      return 'bg-[#f8fafc] border-[#94a3b8] text-[#0f172a]'
   }
 }
 
@@ -167,28 +167,36 @@ function renderMasthead(
         </div>
       )}
 
-      <div className="flex items-stretch justify-between gap-3 py-0.5">
+      <div className="flex items-stretch justify-between gap-2.5 py-0.5">
+        {/* বাম কানের বক্স (আসল পত্রিকার মতো রঙিন প্রোমো/সংস্করণ ব্যাজসহ) */}
         <div
-          className={`w-48 shrink-0 border border-slate-400 bg-slate-50/90 px-2.5 py-1.5 text-[10px] leading-snug text-slate-800 flex-col justify-between ${
+          className={`w-48 shrink-0 border border-slate-500 bg-white text-[10px] leading-snug text-slate-900 flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
           }`}
         >
-          <div>
-            <p className="font-black uppercase tracking-wide" style={{ color: tpl.accentHex }}>
-              {isDailyStar ? 'CAMPUS BROADSHEET' : `${FREQUENCY_LABELS[edition.frequency]} সংস্করণ`}
-            </p>
-            <p className="font-bold text-slate-900 mt-0.5">{edition.editionLabel}</p>
-            <p className="text-[9.5px] text-slate-600">{edition.volumeLabel || 'বর্ষ ১ • সংখ্যা ১'}</p>
+          <div
+            style={{ backgroundColor: tpl.accentHex }}
+            className="hero-daylight-dark-surface text-white px-2 py-0.5 font-black text-[9.5px] uppercase tracking-wide flex items-center justify-between"
+          >
+            <span>{isDailyStar ? 'CAMPUS EDITION' : `${FREQUENCY_LABELS[edition.frequency]} সংস্করণ`}</span>
+            <span>mbsturu.me</span>
           </div>
-          <p className="text-[9.5px] font-bold text-slate-700 border-t border-slate-300 pt-0.5 mt-1">
+          <div className="px-2 py-1">
+            <p className="font-black text-[11px] text-slate-900">{edition.editionLabel}</p>
+            <p className="text-[9.5px] font-semibold text-slate-600">
+              {edition.volumeLabel || 'বর্ষ ১ • সংখ্যা ১'}
+            </p>
+          </div>
+          <p className="text-[9.5px] font-bold text-slate-700 bg-slate-100 border-t border-slate-300 px-2 py-0.5">
             সন্তোষ · টাঙ্গাইল-১৯০২
           </p>
         </div>
 
-        <div className="flex-1 text-center flex flex-col items-center justify-center">
-          <div className="inline-flex items-center gap-2 text-[10px] font-extrabold text-slate-700 mb-0.5">
+        {/* কেন্দ্রের আসল পত্রিকার মতো বড় শিরোনাম */}
+        <div className="flex-1 text-center flex flex-col items-center justify-center px-1">
+          <div className="inline-flex items-center gap-2 text-[10px] font-black text-slate-700 mb-0.5">
             {isKalerKantho ? (
-              <span className="border-b border-slate-400 px-2 pb-0.5 text-[#b91c1c]">
+              <span className="border-b-2 border-[#b91c1c] px-2 pb-0.5 text-[#b91c1c] tracking-wide">
                 আংশিক নয় পুরো সত্য
               </span>
             ) : (
@@ -201,43 +209,52 @@ function renderMasthead(
             <img
               src={orgLogoUrl || '/logo.png'}
               alt=""
-              className={`${isMobileReader ? 'size-9 sm:size-12' : 'size-12'} object-contain shrink-0`}
+              className={`${isMobileReader ? 'size-9 sm:size-12' : 'size-13'} object-contain shrink-0`}
             />
             <h2
               style={{
                 color: isDailyStar || isKalerKantho || isJugantor ? '#0f172a' : tpl.accentHex,
               }}
               className={`font-serif font-black tracking-tight leading-none ${
-                isMobileReader ? 'text-2xl sm:text-4xl' : 'text-[46px]'
+                isMobileReader ? 'text-2xl sm:text-4xl' : 'text-[54px]'
               }`}
             >
               {isDailyStar ? orgNameEn : orgNameBn}
             </h2>
           </div>
 
-          <p className="text-[10.5px] font-bold text-slate-700 mt-1">{dates.fullLineBn}</p>
+          <p className="text-[10.5px] font-bold text-slate-800 mt-1 border-t border-slate-400 pt-0.5 px-3">
+            {dates.fullLineBn}
+          </p>
         </div>
 
+        {/* ডান কানের বক্স */}
         <div
-          className={`w-48 shrink-0 border border-slate-400 bg-slate-50/90 px-2.5 py-1.5 text-right text-[10px] leading-snug text-slate-800 flex-col justify-between ${
+          className={`w-48 shrink-0 border border-slate-500 bg-white text-right text-[10px] leading-snug text-slate-900 flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
           }`}
         >
-          <div>
-            <p className="font-black text-[11px]" style={{ color: tpl.secondaryHex }}>
+          <div
+            style={{ backgroundColor: tpl.secondaryHex }}
+            className="hero-daylight-dark-surface text-white px-2 py-0.5 font-black text-[9.5px] flex items-center justify-between"
+          >
+            <span>ডিজিটাল প্রিন্ট</span>
+            <span>আজ {toBnDigits(edition.pages.length)} পৃষ্ঠা</span>
+          </div>
+          <div className="px-2 py-1">
+            <p className="font-black text-[11.5px]" style={{ color: tpl.accentHex }}>
               {dates.weekdayBn}
             </p>
-            <p className="font-bold text-slate-900">
-              আজ {toBnDigits(edition.pages.length)} পৃষ্ঠা
-            </p>
+            <p className="font-bold text-slate-800">{dates.gregorianBn}</p>
           </div>
-          <p className="text-[9.5px] font-bold text-slate-700 border-t border-slate-300 pt-0.5 mt-1">
-            ওয়েব: mbsturu.me
+          <p className="text-[9.5px] font-bold text-slate-700 bg-slate-100 border-t border-slate-300 px-2 py-0.5">
+            {dates.bengaliBn}
           </p>
         </div>
       </div>
 
-      <div className="mt-1.5 pt-1 border-t border-slate-400 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-slate-800">
+      {/* ভেতরের পাতার কুইক সেকশন স্ট্রিপ */}
+      <div className="mt-1.5 pt-1 border-t border-slate-500 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-slate-900">
         {edition.pages.slice(0, 6).map((pg) => (
           <span key={pg.id} className="inline-flex items-center gap-1">
             <span style={{ color: tpl.accentHex }}>▪</span>
@@ -302,7 +319,7 @@ function renderInnerHeader(
 
   return (
     <header className="mb-2.5">
-      <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600 border-b border-slate-300 pb-0.5 mb-1">
+      <div className="flex items-center justify-between text-[10px] font-semibold text-slate-700 border-b border-slate-400 pb-0.5 mb-1">
         <span>
           {dates.weekdayBn} · {dates.gregorianBn} · {dates.bengaliBn}
         </span>
@@ -318,12 +335,12 @@ function renderInnerHeader(
           </span>
           <h3
             style={{ color: isJugantor ? '#0f172a' : tpl.accentHex }}
-            className="font-serif text-[22px] font-black leading-none"
+            className="font-serif text-[23px] font-black leading-none"
           >
             {page.sectionTitle}
           </h3>
         </div>
-        <span className="font-serif text-xs font-black text-slate-800">{orgNameBn}</span>
+        <span className="font-serif text-xs font-black text-slate-900">{orgNameBn}</span>
       </div>
     </header>
   )
@@ -354,8 +371,9 @@ function ArticleCell({
 
   const headlineColor = getHeadlineColor(activeTemplate, isLead ? 'lead' : item.span, isBox)
 
-  // ১. লিড নিউজ লেআউট (শিরোনাম ওপরে, নিচে বামে ২-কলাম লেখা ও ডানে ছবি+বুলেট বক্স)
+  // ১. কালের কণ্ঠ / যুগান্তর স্টাইল লিড নিউজ: ছবি+বুলেট ডানে float-right, ফলে লেখা ছবির পাশে ও নিচে সমানভাবে বয়ে যায়
   if (isLead && !isMobileReader) {
+    const hasRightMedia = Boolean(item.imageUrl || (item.highlights && item.highlights.length > 0))
     return (
       <article
         onClick={() => onSelectArticle?.(item)}
@@ -367,55 +385,32 @@ function ArticleCell({
           {(item.kicker || item.category) && (
             <span
               style={{ color: tpl.accentHex }}
-              className="inline-block text-[10px] font-black uppercase tracking-wider mb-0.5"
+              className="inline-block text-[10px] font-black tracking-wide mb-0.5 border-b border-slate-300 pb-0.5"
             >
-              ■ {item.kicker || item.category}
+              {item.kicker || item.category}
             </span>
           )}
 
           <h3
             style={{ color: headlineColor }}
-            className="font-serif font-black text-[32px] leading-[1.14] mb-2"
+            className="font-serif font-black text-[34px] leading-[1.12] mb-2"
           >
             {item.title}
           </h3>
 
-          <div className="grid grid-cols-5 gap-3 items-start">
-            <div
-              className={
-                item.imageUrl || (item.highlights && item.highlights.length > 0)
-                  ? 'col-span-2'
-                  : 'col-span-5 columns-2 gap-3.5'
-              }
-            >
-              {item.subtitle && (
-                <p className="text-[11.5px] font-bold text-slate-700 mb-1 leading-snug">
-                  {item.subtitle}
-                </p>
-              )}
-              {item.author && (
-                <p className="text-[10px] font-bold text-slate-600 mb-1 inline-flex items-center gap-1">
-                  <User className="size-2.5" />
-                  <span>{item.author} ▸</span>
-                </p>
-              )}
-              <div className="font-normal text-justify text-[11.5px] leading-[1.38] text-slate-900 whitespace-pre-line">
-                {item.excerpt}
-              </div>
-            </div>
-
-            {(item.imageUrl || (item.highlights && item.highlights.length > 0)) && (
-              <div className="col-span-3 space-y-1.5">
+          <div className="font-normal text-justify text-[11.5px] leading-[1.38] text-slate-900">
+            {hasRightMedia && (
+              <div className="float-right w-[57%] ml-3 mb-1.5 space-y-1.5">
                 {item.imageUrl && (
-                  <figure className="border border-slate-300 bg-slate-100">
+                  <figure className="border border-slate-400 bg-slate-100">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={item.imageUrl}
                       alt={item.title}
-                      className="w-full h-[176px] object-cover"
+                      className="w-full h-[178px] object-cover"
                     />
                     {item.imageCaption && (
-                      <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-50 border-t border-slate-200 leading-tight">
+                      <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-50 border-t border-slate-300 leading-tight">
                         {item.imageCaption}
                       </figcaption>
                     )}
@@ -424,10 +419,10 @@ function ArticleCell({
 
                 {item.highlights && item.highlights.length > 0 && (
                   <ul
-                    className={`border p-2 space-y-0.5 text-[10.5px] font-bold leading-snug ${
+                    className={`border p-2 space-y-0.5 text-[10.5px] font-bold leading-snug text-left ${
                       activeTemplate === 'jugantor'
-                        ? 'bg-[#e0f2fe]/80 border-[#7dd3fc] text-slate-900'
-                        : 'bg-[#f1f5f9] border-slate-300 text-slate-900'
+                        ? 'bg-[#e0f2fe]/85 border-[#38bdf8] text-slate-900'
+                        : 'bg-[#fef2f2]/90 border-rose-300 text-slate-900'
                     }`}
                   >
                     {item.highlights.map((pt, i) => (
@@ -445,10 +440,23 @@ function ArticleCell({
                 )}
               </div>
             )}
+
+            {item.subtitle && (
+              <p className="text-[11.5px] font-bold text-slate-800 mb-1 leading-snug">
+                {item.subtitle}
+              </p>
+            )}
+            {item.author && (
+              <p className="text-[10px] font-bold text-slate-700 mb-1 inline-flex items-center gap-1">
+                <User className="size-2.5" />
+                <span>{item.author} ▸</span>
+              </p>
+            )}
+            <div className="whitespace-pre-line">{item.excerpt}</div>
           </div>
         </div>
 
-        <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-bold">
+        <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-bold clear-both pt-0.5">
           {item.jumpNote ? (
             <span style={{ color: tpl.accentHex }}>{item.jumpNote}</span>
           ) : (
@@ -478,11 +486,11 @@ function ArticleCell({
         }`}
       >
         <div className="col-span-3">
-          <figure className="border border-slate-300 bg-slate-100">
+          <figure className="border border-slate-400 bg-slate-100">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={item.imageUrl} alt={item.title} className="w-full h-36 object-cover" />
             {item.imageCaption && (
-              <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-600 bg-slate-50 border-t border-slate-200 leading-tight">
+              <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-50 border-t border-slate-300 leading-tight">
                 {item.imageCaption}
               </figcaption>
             )}
@@ -494,9 +502,9 @@ function ArticleCell({
             {(item.kicker || item.category) && (
               <span
                 style={{ color: tpl.accentHex }}
-                className="inline-block text-[10px] font-black uppercase tracking-wider mb-0.5"
+                className="inline-block text-[10px] font-black tracking-wide mb-0.5"
               >
-                ■ {item.kicker || item.category}
+                {item.kicker || item.category}
               </span>
             )}
             <h3
@@ -506,7 +514,7 @@ function ArticleCell({
               {item.title}
             </h3>
             {item.author && (
-              <p className="text-[10px] font-bold text-slate-600 mb-0.5 inline-flex items-center gap-1">
+              <p className="text-[10px] font-bold text-slate-700 mb-0.5 inline-flex items-center gap-1">
                 <User className="size-2.5" />
                 <span>{item.author} ▸</span>
               </p>
@@ -536,7 +544,7 @@ function ArticleCell({
     )
   }
 
-  // ৩. সাধারণ কলাম, সেকেন্ড লিড ও হাইলাইট বক্স (সতর্কতা: এখানে কোনো h-full থাকবে না যাতে বক্স ওভারল্যাপ না করে)
+  // ৩. সাধারণ কলাম, সেকেন্ড লিড ও হাইলাইট বক্স
   const useFloatedThumb =
     !isMobileReader && !isSecondLead && !isWide && !isBox && (assignedCols ?? 2) <= 2
 
@@ -552,10 +560,10 @@ function ArticleCell({
       <div>
         {(item.kicker || item.category) && (
           <span
-            style={{ color: isBox ? 'inherit' : tpl.accentHex }}
-            className="inline-block text-[9.5px] font-black uppercase tracking-wider mb-0.5 opacity-90"
+            style={{ color: isBox ? 'inherit' : tpl.secondaryHex }}
+            className="inline-block text-[9.5px] font-black tracking-wide mb-0.5 opacity-95"
           >
-            ■ {item.kicker || item.category}
+            {isBox ? `■ ${item.kicker || item.category}` : item.kicker || item.category}
           </span>
         )}
 
@@ -567,7 +575,7 @@ function ArticleCell({
               : isSecondLead
                 ? isMobileReader
                   ? 'text-[19px] sm:text-[22px]'
-                  : 'text-[20px]'
+                  : 'text-[21px]'
                 : isWide
                   ? 'text-[17.5px]'
                   : isBox
@@ -592,7 +600,7 @@ function ArticleCell({
         )}
 
         {item.imageUrl && !useFloatedThumb && (
-          <figure className="mb-1.5 border border-slate-300 bg-slate-100">
+          <figure className="mb-1.5 border border-slate-400 bg-slate-100">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={item.imageUrl}
@@ -601,14 +609,14 @@ function ArticleCell({
                 isLead
                   ? 'max-h-56'
                   : isSecondLead
-                    ? 'h-[120px]'
+                    ? 'h-[124px]'
                     : isWide
                       ? 'h-[108px]'
                       : 'h-[92px]'
               }`}
             />
             {item.imageCaption && !isBox && (
-              <figcaption className="px-1.5 py-0.5 text-[9px] font-normal text-slate-600 bg-slate-50 border-t border-slate-200 leading-tight line-clamp-1">
+              <figcaption className="px-1.5 py-0.5 text-[9px] font-normal text-slate-700 bg-slate-50 border-t border-slate-300 leading-tight line-clamp-1">
                 {item.imageCaption}
               </figcaption>
             )}
@@ -619,8 +627,8 @@ function ArticleCell({
           <ul
             className={`my-1.5 border p-1.5 space-y-0.5 text-[10px] font-bold leading-snug ${
               activeTemplate === 'jugantor'
-                ? 'bg-sky-50/80 border-sky-300 text-slate-900'
-                : 'bg-slate-100/90 border-slate-300 text-slate-900'
+                ? 'bg-sky-50/85 border-sky-300 text-slate-900'
+                : 'bg-[#f1f5f9] border-slate-400 text-slate-900'
             }`}
           >
             {item.highlights.map((pt, i) => (
@@ -635,7 +643,7 @@ function ArticleCell({
         )}
 
         {item.author && (
-          <p className="text-[10px] font-bold text-slate-600 mb-0.5 inline-flex items-center gap-1">
+          <p className="text-[10px] font-bold text-slate-700 mb-0.5 inline-flex items-center gap-1">
             <User className="size-2.5" />
             <span>{item.author} ▸</span>
           </p>
@@ -655,7 +663,7 @@ function ArticleCell({
             <img
               src={item.imageUrl}
               alt={item.title}
-              className="float-left w-[94px] h-[72px] object-cover border border-slate-300 mr-2 mb-1"
+              className="float-left w-[92px] h-[70px] object-cover border border-slate-400 mr-2 mb-1"
             />
           )}
           {item.excerpt}
@@ -714,7 +722,7 @@ function BroadsheetPaperInner({
   if (page.pageMode === 'image' && page.pageImageUrl) {
     const hotspots = page.hotspots || []
     return (
-      <div className="relative w-full bg-white border border-slate-400 shadow-md print:shadow-none">
+      <div className="relative w-full bg-white border border-slate-500 shadow-md print:shadow-none">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={page.pageImageUrl}
@@ -743,7 +751,6 @@ function BroadsheetPaperInner({
     )
   }
 
-  // যদি কোনো পাতায় (যেমন পুরোনো ডেটায়) explicit 'lead' না থাকে, তবে প্রথম সাধারণ সংবাদটিকে অটো লিড হিসেবে নেওয়া
   const explicitLead = page.items.find((it) => it.span === 'lead') || null
   const nonBoxItems = page.items.filter((it) => it.span !== 'box' && it.span !== 'second-lead')
   const effectiveLead = explicitLead || nonBoxItems[0] || null
@@ -760,7 +767,7 @@ function BroadsheetPaperInner({
   return (
     <div
       style={{ backgroundColor: tpl.paperTintHex, color: '#111827' }}
-      className={`w-full border border-slate-600 shadow-md font-sans print:shadow-none ${
+      className={`w-full border border-slate-700 shadow-md font-sans print:shadow-none ${
         isMobileReader ? 'p-3.5 sm:p-5' : 'p-3.5'
       }`}
     >
@@ -769,14 +776,14 @@ function BroadsheetPaperInner({
         : renderInnerHeader(activeTemplate, page, orgNameBn, orgNameEn, dates)}
 
       {page.items.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-slate-300 text-slate-500">
+        <div className="py-16 text-center border border-dashed border-slate-400 text-slate-500">
           <Newspaper className="size-10 mx-auto mb-2 opacity-40" />
           <p className="font-bold">এই পাতায় এখনো কোনো সংবাদ যুক্ত করা হয়নি।</p>
         </div>
       ) : isEditorial ? (
         <div className="space-y-2.5">
           <div
-            className={`grid gap-0 border-b border-slate-400 pb-2.5 ${
+            className={`grid gap-0 border-b border-slate-500 pb-2.5 ${
               isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-8'
             }`}
           >
@@ -784,8 +791,8 @@ function BroadsheetPaperInner({
               className={`${
                 isMobileReader
                   ? 'col-span-1'
-                  : 'col-span-2 border-r border-slate-300 pr-2.5'
-              } bg-amber-50/75 border border-amber-300 p-2 text-[10.5px] flex flex-col justify-between space-y-2`}
+                  : 'col-span-2 border-r border-slate-400 pr-2.5'
+              } bg-amber-50/80 border border-amber-400 p-2 text-[10.5px] flex flex-col justify-between space-y-2`}
             >
               <div className="space-y-1.5">
                 <p
@@ -799,7 +806,7 @@ function BroadsheetPaperInner({
                   চিন্তাধারা। ক্যাম্পাস ও জাতীয় বিভিন্ন বিষয়ে মতামত পাঠাতে ইমেইল করুন।
                 </p>
               </div>
-              <p className="font-bold text-[9.5px] text-slate-700 pt-1 border-t border-amber-200">
+              <p className="font-bold text-[9.5px] text-slate-700 pt-1 border-t border-amber-300">
                 ইমেইল: mbstureportersunity@gmail.com
               </p>
             </aside>
@@ -808,8 +815,8 @@ function BroadsheetPaperInner({
               <div
                 className={
                   isMobileReader
-                    ? 'col-span-1 border-b border-slate-300 pb-2.5'
-                    : `${boxItems.length > 0 ? 'col-span-4 border-r border-slate-300 pr-2.5' : 'col-span-6'} pl-2.5`
+                    ? 'col-span-1 border-b border-slate-400 pb-2.5'
+                    : `${boxItems.length > 0 ? 'col-span-4 border-r border-slate-400 pr-2.5' : 'col-span-6'} pl-2.5`
                 }
               >
                 <ArticleCell
@@ -850,8 +857,8 @@ function BroadsheetPaperInner({
                   key={item.id}
                   className={
                     isMobileReader
-                      ? 'border-b border-slate-300 pb-2.5 last:border-0'
-                      : `border-b border-slate-300 pb-2.5 ${
+                      ? 'border-b border-slate-400 pb-2.5 last:border-0'
+                      : `border-b border-slate-400 pb-2.5 ${
                           idx % 2 === 0 ? 'border-r pr-2.5' : 'pl-1'
                         }`
                   }
@@ -870,10 +877,10 @@ function BroadsheetPaperInner({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {/* ১. ওপরের লিড সেকশন: বামে ৫ কলাম লিড + ডানে ৩ কলাম সাইডবক্স */}
+          {/* ১. ওপরের লিড সেকশন */}
           {(effectiveLead || secondLeadItem || boxItems.length > 0) && (
             <div
-              className={`grid gap-0 border-b border-slate-400 pb-2.5 ${
+              className={`grid gap-0 border-b border-slate-500 pb-2.5 ${
                 isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-8'
               }`}
             >
@@ -881,10 +888,10 @@ function BroadsheetPaperInner({
                 <div
                   className={
                     isMobileReader
-                      ? 'col-span-1 border-b border-slate-300 pb-2.5'
+                      ? 'col-span-1 border-b border-slate-400 pb-2.5'
                       : `${
                           secondLeadItem || boxItems.length > 0
-                            ? 'col-span-5 border-r border-slate-300 pr-2.5'
+                            ? 'col-span-5 border-r border-slate-400 pr-2.5'
                             : 'col-span-8'
                         }`
                   }
@@ -909,7 +916,7 @@ function BroadsheetPaperInner({
                   }
                 >
                   {secondLeadItem && (
-                    <div className={boxItems.length > 0 ? 'border-b border-slate-300 pb-2' : ''}>
+                    <div className={boxItems.length > 0 ? 'border-b border-slate-400 pb-2' : ''}>
                       <ArticleCell
                         item={secondLeadItem}
                         activeTemplate={activeTemplate}
@@ -939,7 +946,7 @@ function BroadsheetPaperInner({
           {isMobileReader ? (
             <div className="space-y-3">
               {regularItems.map((item) => (
-                <div key={item.id} className="border-b border-slate-300 pb-3 last:border-0">
+                <div key={item.id} className="border-b border-slate-400 pb-3 last:border-0">
                   <ArticleCell
                     item={item}
                     activeTemplate={activeTemplate}
@@ -955,7 +962,7 @@ function BroadsheetPaperInner({
               <div
                 key={rowIdx}
                 className={`grid grid-cols-8 gap-0 ${
-                  rowIdx < packedRows.length - 1 ? 'border-b border-slate-300 pb-2.5' : ''
+                  rowIdx < packedRows.length - 1 ? 'border-b border-slate-400 pb-2.5' : ''
                 }`}
               >
                 {row.map(({ item, cols }, cellIdx) => {
@@ -966,7 +973,7 @@ function BroadsheetPaperInner({
                       key={item.id}
                       className={`${colSpanClass(cols, false)} ${
                         isFirst ? 'pr-2.5' : isLast ? 'pl-2.5' : 'px-2.5'
-                      } ${!isLast ? 'border-r border-slate-300' : ''}`}
+                      } ${!isLast ? 'border-r border-slate-400' : ''}`}
                     >
                       <ArticleCell
                         item={item}
@@ -986,11 +993,11 @@ function BroadsheetPaperInner({
           {/* ৩. প্রথম ও শেষ পাতার নিচের তথ্য বক্স */}
           {(isFrontPage || isBackPage) && (
             <div
-              className={`grid gap-2.5 pt-2 border-t-2 border-slate-800 ${
+              className={`grid gap-2.5 pt-2 border-t-2 border-slate-900 ${
                 isMobileReader ? 'grid-cols-1' : 'grid-cols-3'
               }`}
             >
-              <div className="border border-emerald-800/40 bg-emerald-50/70 p-1.5 text-[10px]">
+              <div className="border border-emerald-800/50 bg-emerald-50/75 p-1.5 text-[10px]">
                 <p
                   style={{ backgroundColor: '#065f46' }}
                   className="hero-daylight-dark-surface text-white font-black text-center py-0.5 mb-1 text-[10px]"
@@ -1001,20 +1008,20 @@ function BroadsheetPaperInner({
                   {corner.prayerTimes.map((pt) => (
                     <div
                       key={pt.label}
-                      className="flex justify-between border-b border-emerald-200/80 py-0.5"
+                      className="flex justify-between border-b border-emerald-300/80 py-0.5"
                     >
                       <span>{pt.label}</span>
                       <span className="text-emerald-900">{pt.time}</span>
                     </div>
                   ))}
-                  <div className="flex justify-between border-b border-emerald-200/80 py-0.5">
+                  <div className="flex justify-between border-b border-emerald-300/80 py-0.5">
                     <span>সূর্যোদয়</span>
                     <span className="text-amber-800">{corner.sunrise}</span>
                   </div>
                 </div>
               </div>
 
-              <div className="border border-slate-400 bg-slate-50 p-1.5 text-[10px]">
+              <div className="border border-slate-500 bg-slate-50 p-1.5 text-[10px]">
                 <p
                   style={{ backgroundColor: tpl.accentHex }}
                   className="hero-daylight-dark-surface text-white font-black text-center py-0.5 mb-1 text-[10px]"
@@ -1025,7 +1032,7 @@ function BroadsheetPaperInner({
                   {otherPagesIndex.map((pg) => (
                     <li
                       key={pg.id}
-                      className="flex justify-between gap-1 truncate border-b border-slate-200 pb-0.5 last:border-0"
+                      className="flex justify-between gap-1 truncate border-b border-slate-300 pb-0.5 last:border-0"
                     >
                       <span className="truncate">{pg.sectionTitle}</span>
                       <span style={{ color: tpl.accentHex }} className="shrink-0">
@@ -1036,7 +1043,7 @@ function BroadsheetPaperInner({
                 </ul>
               </div>
 
-              <div className="border border-slate-400 bg-amber-50/50 p-1.5 text-[10px] flex flex-col justify-between text-slate-800">
+              <div className="border border-slate-500 bg-amber-50/55 p-1.5 text-[10px] flex flex-col justify-between text-slate-800">
                 <div>
                   <p
                     className="font-black text-[10.5px] flex items-center gap-1"
@@ -1050,7 +1057,7 @@ function BroadsheetPaperInner({
                     প্রতিদিনের ডিজিটাল ও প্রিন্ট সংস্করণ।
                   </p>
                 </div>
-                <p className="mt-1 pt-1 border-t border-amber-200 font-bold text-[9.5px] text-slate-700">
+                <p className="mt-1 pt-1 border-t border-amber-300 font-bold text-[9.5px] text-slate-700">
                   কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, মাভাবিপ্রবি · mbsturu.me
                 </p>
               </div>
@@ -1060,7 +1067,7 @@ function BroadsheetPaperInner({
       )}
 
       {/* প্রিন্ট ইমপ্রিন্ট ফুটার */}
-      <footer className="mt-2.5 pt-1 border-t-2 border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[9.5px] font-bold text-slate-700">
+      <footer className="mt-2.5 pt-1 border-t-2 border-slate-900 flex flex-wrap items-center justify-between gap-2 text-[9.5px] font-bold text-slate-800">
         <span>
           প্রকাশক: {orgNameBn} ({orgNameEn}) • {FREQUENCY_LABELS[edition.frequency]} সংস্করণ
         </span>
