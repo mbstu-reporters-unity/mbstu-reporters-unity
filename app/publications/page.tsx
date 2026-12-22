@@ -79,7 +79,7 @@ export default function PublicationsAndArchivePage() {
   const [loading, setLoading] = useState(true)
   const count = (value: number) => value.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')
 
-  async function loadAll() {
+  async function loadAll(allowAutoTab = false) {
     setLoading(true)
     const [pubRows, postRows] = await Promise.all([
       getPublicationItems(),
@@ -87,19 +87,23 @@ export default function PublicationsAndArchivePage() {
     ])
     setPubs(pubRows)
     setPosts(postRows)
+    if (allowAutoTab && pubRows.length === 0 && postRows.length > 0) {
+      setActiveTab('news_archive')
+    }
     setLoading(false)
   }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const requestedTab = params.get('tab')
-    if (requestedTab === 'news_archive' || requestedTab === 'publications') {
+    const hasExplicitTab = requestedTab === 'news_archive' || requestedTab === 'publications'
+    if (hasExplicitTab) {
       setActiveTab(requestedTab)
     }
     const requestedType = params.get('type')
     const matchingType = PUBLICATION_TYPES.find((type) => type === requestedType)
     if (matchingType) setPubTypeFilter(matchingType)
-    void loadAll()
+    void loadAll(!hasExplicitTab)
   }, [])
 
   const switchTab = (tab: 'publications' | 'news_archive') => {
@@ -175,7 +179,7 @@ export default function PublicationsAndArchivePage() {
           />
 
           {/* হেডার ব্যানার */}
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-900/90 via-indigo-950 to-slate-950 text-white p-6 sm:p-10 shadow-2xl border border-white/20 text-center space-y-3">
+          <div className="hero-daylight-dark-surface relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-900/90 via-indigo-950 to-slate-950 text-white p-6 sm:p-10 shadow-2xl border border-white/20 text-center space-y-3">
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-cyan-400 text-slate-950 font-bold text-xs uppercase tracking-wider shadow">
               <BookOpen className="size-3.5" />
               <span>{pick('প্রকাশনা ও ডিজিটাল সংরক্ষণাগার', 'Publications and Digital Archive')}</span>
@@ -196,7 +200,7 @@ export default function PublicationsAndArchivePage() {
                 className={`inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs sm:text-sm font-bold cursor-pointer transition ${
                   activeTab === 'publications'
                     ? 'border-cyan-300 bg-cyan-500 text-slate-950 shadow-lg'
-                    : 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                    : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
                 <BookOpen className="size-4" />
@@ -209,7 +213,7 @@ export default function PublicationsAndArchivePage() {
                 className={`inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs sm:text-sm font-bold cursor-pointer transition ${
                   activeTab === 'news_archive'
                     ? 'border-cyan-300 bg-cyan-500 text-slate-950 shadow-lg'
-                    : 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                    : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
                 <Newspaper className="size-4" />
@@ -221,41 +225,46 @@ export default function PublicationsAndArchivePage() {
           {/* ==================== ট্যাব ১: ম্যাগাজিন, বুলেটিন ও PDF প্রকাশনা ==================== */}
           {activeTab === 'publications' && (
             <div className="space-y-6 animate-in fade-in">
-              <section className="glass-card p-4 sm:p-5 space-y-4 text-white">
+              <section className="glass-card p-4 sm:p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row gap-3 items-center">
                   <div className="relative flex-1 w-full">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-white/50" />
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--theme-text-muted)]" />
                     <input
                       type="text"
                       placeholder={pick('সাময়িকী, বুলেটিন, সংখ্যা অথবা সম্পাদকের নাম দিয়ে খুঁজুন', 'Search by periodical, bulletin, issue, or editor')}
                       value={pubSearch}
                       onChange={(e) => setPubSearch(e.target.value)}
-                      className="w-full rounded-2xl border border-white/20 bg-white/10 pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-white/40 focus:outline-none focus:border-cyan-400 transition"
+                      className="w-full rounded-2xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] pl-10 pr-4 py-2.5 text-xs sm:text-sm text-[var(--theme-input-text,var(--theme-text-title))] placeholder:text-[var(--theme-input-placeholder)] focus:outline-none focus:border-[var(--theme-brand)] transition"
                     />
                   </div>
 
                   <button
                     type="button"
-                    onClick={loadAll}
+                    onClick={() => void loadAll(false)}
                     disabled={loading}
-                    className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold transition shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] hover:border-[var(--theme-brand)] px-4 py-2.5 text-xs font-bold text-[var(--theme-text-title)] transition shrink-0 cursor-pointer"
                   >
                     <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
                     <span>{pick('তথ্য হালনাগাদ করুন', 'Refresh')}</span>
                   </button>
                 </div>
 
-                {/* ফিল্টার চিপস (ডানে-বামে কেটে যাওয়া রোধে flex-wrap) */}
+                {/* ফিল্টার চিপস */}
                 <div className="flex flex-wrap gap-2 pb-1">
                   {pubTypes.map((pt) => (
                     <button
                       key={pt}
                       type="button"
                       onClick={() => setPubTypeFilter(pt)}
+                      style={
+                        pubTypeFilter === pt
+                          ? { color: 'var(--theme-brand-contrast, #ffffff)' }
+                          : undefined
+                      }
                       className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold cursor-pointer transition ${
                         pubTypeFilter === pt
-                          ? 'border-amber-300 bg-amber-400 text-slate-950 shadow'
-                          : 'border-white/20 bg-white/10 text-white/85 hover:bg-white/20'
+                          ? 'border-[var(--theme-brand)] bg-[var(--theme-brand)] shadow'
+                          : 'border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] text-[var(--theme-text-body)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)]'
                       }`}
                     >
                       {pt === 'সব' ? pick('সব ধরন', 'All types') : pt}
@@ -265,7 +274,7 @@ export default function PublicationsAndArchivePage() {
               </section>
 
               {loading ? (
-                <div className="glass-card p-12 text-center text-sm text-slate-300">
+                <div className="glass-card p-12 text-center text-sm text-[var(--theme-text-muted)]">
                   {pick('প্রকাশনা লোড হচ্ছে…', 'Loading publications…')}
                 </div>
               ) : filteredPubs.length > 0 ? (
@@ -279,10 +288,10 @@ export default function PublicationsAndArchivePage() {
                     return (
                       <article
                         key={pub.id}
-                        className="glass-card overflow-hidden flex flex-col justify-between text-white"
+                        className="glass-card overflow-hidden flex flex-col justify-between"
                       >
                         <div>
-                          <div className="relative w-full overflow-hidden border-b border-white/15 bg-gradient-to-br from-indigo-900 via-slate-900 to-blue-950">
+                          <div className="hero-daylight-dark-surface relative w-full overflow-hidden border-b border-[var(--theme-card-border)] bg-gradient-to-br from-indigo-900 via-slate-900 to-blue-950">
                             {pub.cover_url ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
@@ -307,12 +316,12 @@ export default function PublicationsAndArchivePage() {
                               </div>
                             )}
 
-                            <span className="absolute top-3 left-3 rounded-full bg-black/70 backdrop-blur px-3 py-0.5 text-[11px] font-bold text-cyan-300 border border-white/20">
+                            <span className="absolute top-3 left-3 rounded-full bg-black/75 backdrop-blur px-3 py-0.5 text-[11px] font-bold text-cyan-300 border border-white/20">
                               {pub.pub_type}
                             </span>
 
                             {pub.pages_count && (
-                              <span className="absolute top-3 right-3 rounded-full bg-black/70 backdrop-blur px-2.5 py-0.5 text-[10px] font-semibold text-white border border-white/20">
+                              <span className="absolute top-3 right-3 rounded-full bg-black/75 backdrop-blur px-2.5 py-0.5 text-[10px] font-semibold text-white border border-white/20">
                                 {pub.pages_count}
                               </span>
                             )}
@@ -320,30 +329,30 @@ export default function PublicationsAndArchivePage() {
 
                           <div className="p-5 space-y-2.5">
                             {pub.issue_label && (
-                              <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                              <p className="text-xs font-bold text-amber-600 dark:text-amber-300 flex items-center gap-1.5">
                                 <Sparkles className="size-3.5 shrink-0" />
                                 <span>{pub.issue_label}</span>
                               </p>
                             )}
 
-                            <h2 className="font-serif text-lg font-bold text-white leading-snug">
+                            <h2 className="font-serif text-lg font-bold text-[var(--theme-text-title)] leading-snug">
                               {pub.title}
                             </h2>
 
                             {pub.description && (
-                              <p className="text-xs text-slate-200 leading-relaxed line-clamp-3">
+                              <p className="text-xs text-[var(--theme-text-body)] leading-relaxed line-clamp-3">
                                 {pub.description}
                               </p>
                             )}
 
-                            <div className="pt-2 space-y-1 text-[11px] text-slate-300 border-t border-white/10">
+                            <div className="pt-2 space-y-1 text-[11px] text-[var(--theme-text-muted)] border-t border-[var(--theme-card-border)]">
                               <p className="flex items-center gap-1.5">
-                                <CalendarDays className="size-3 text-cyan-400 shrink-0" />
+                                <CalendarDays className="size-3 text-[var(--theme-brand)] shrink-0" />
                                 <span>{pick('প্রকাশের তারিখ:', 'Publication date:')} {pub.published_date}</span>
                               </p>
                               {pub.editor_name && (
                                 <p className="flex items-center gap-1.5">
-                                  <User className="size-3 text-cyan-400 shrink-0" />
+                                  <User className="size-3 text-[var(--theme-brand)] shrink-0" />
                                   <span>{pub.editor_name}</span>
                                 </p>
                               )}
@@ -358,9 +367,9 @@ export default function PublicationsAndArchivePage() {
                                 href={safePdf}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 text-white py-2.5 px-2 text-xs font-bold transition border border-white/20"
+                                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--theme-surface-2)] hover:border-[var(--theme-brand)] text-[var(--theme-text-title)] py-2.5 px-2 text-xs font-bold transition border border-[var(--theme-card-border)]"
                               >
-                                <BookOpen className="size-4 shrink-0" />
+                                <BookOpen className="size-4 shrink-0 text-[var(--theme-brand)]" />
                                 <span><Tx bn="অনলাইনে পড়ুন" en="Read online" /></span>
                                 <ExternalLink className="size-3.5 shrink-0" />
                               </a>
@@ -368,7 +377,8 @@ export default function PublicationsAndArchivePage() {
                                 href={separateDownloadUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white py-2.5 px-2 text-xs font-bold shadow-md transition active:scale-95 border border-white/20"
+                                style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+                                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] py-2.5 px-2 text-xs font-bold shadow-md transition active:scale-95"
                               >
                                 <Download className="size-4 shrink-0" />
                                 <span><Tx bn="PDF ডাউনলোড" en="Download PDF" /></span>
@@ -380,7 +390,8 @@ export default function PublicationsAndArchivePage() {
                               href={safePdf}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white py-2.5 text-xs font-bold shadow-md transition active:scale-95 border border-white/20"
+                              style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+                              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] py-2.5 text-xs font-bold shadow-md transition active:scale-95"
                             >
                               {safeDownload ? (
                                 <Download className="size-4" />
@@ -395,15 +406,16 @@ export default function PublicationsAndArchivePage() {
                               href={safeDownload}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white py-2.5 text-xs font-bold shadow-md transition active:scale-95 border border-white/20"
+                              style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+                              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] py-2.5 text-xs font-bold shadow-md transition active:scale-95"
                             >
                               <Download className="size-4" />
                               <span><Tx bn="PDF ডাউনলোড" en="Download PDF" /></span>
                               <ExternalLink className="size-3.5" />
                             </a>
                           ) : (
-                            <span className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 border border-white/15 text-slate-300 py-2.5 text-xs font-semibold">
-                              <FileText className="size-3.5 text-cyan-300" />
+                            <span className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--theme-surface-2)] border border-[var(--theme-card-border)] text-[var(--theme-text-muted)] py-2.5 text-xs font-semibold">
+                              <FileText className="size-3.5 text-[var(--theme-brand)]" />
                               <span><Tx bn="PDF লিংক শীঘ্রই যুক্ত হবে" en="PDF link coming soon" /></span>
                             </span>
                           )}
@@ -413,9 +425,27 @@ export default function PublicationsAndArchivePage() {
                   })}
                 </div>
               ) : (
-                <div className="glass-card p-12 text-center text-slate-300 space-y-2">
-                  <BookOpen className="size-10 text-white/40 mx-auto" />
-                  <p className="text-base font-bold text-white">{pick('কোনো প্রকাশনা পাওয়া যায়নি।', 'No publications were found.')}</p>
+                <div className="glass-card p-10 text-center space-y-3">
+                  <BookOpen className="size-10 text-[var(--theme-brand)] mx-auto opacity-80" />
+                  <p className="text-base font-bold text-[var(--theme-text-title)]">
+                    {pick('এখনো কোনো সাময়িকী বা পিডিএফ প্রকাশনা যুক্ত হয়নি।', 'No periodicals or PDF publications have been added yet.')}
+                  </p>
+                  {posts.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => switchTab('news_archive')}
+                      style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+                      className="inline-flex items-center gap-2 rounded-full bg-[var(--theme-brand)] hover:bg-[var(--theme-brand-dark)] px-5 py-2 text-xs font-bold shadow transition cursor-pointer"
+                    >
+                      <Newspaper className="size-3.5" />
+                      <span>
+                        {pick(
+                          `সংবাদ সংরক্ষণাগার দেখুন (${count(posts.length)})`,
+                          `Browse News Archive (${count(posts.length)})`
+                        )}
+                      </span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -424,23 +454,23 @@ export default function PublicationsAndArchivePage() {
           {/* ==================== ট্যাব ২: সম্পূর্ণ সংবাদ আর্কাইভ ==================== */}
           {activeTab === 'news_archive' && (
             <div className="space-y-6 animate-in fade-in">
-              <section className="glass-card p-4 sm:p-5 space-y-3 text-white">
+              <section className="glass-card p-4 sm:p-5 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div className="relative sm:col-span-1">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-white/50" />
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--theme-text-muted)]" />
                     <input
                       type="text"
                       placeholder={pick('সংবাদের শিরোনাম বা লেখকের নাম দিয়ে খুঁজুন', 'Search by news headline or author')}
                       value={newsSearch}
                       onChange={(e) => setNewsSearch(e.target.value)}
-                      className="w-full rounded-xl border border-white/20 bg-white/10 pl-10 pr-3 py-2 text-xs text-white placeholder-white/40 focus:outline-none focus:border-cyan-400"
+                      className="w-full rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] pl-10 pr-3 py-2 text-xs text-[var(--theme-input-text,var(--theme-text-title))] placeholder:text-[var(--theme-input-placeholder)] focus:outline-none focus:border-[var(--theme-brand)]"
                     />
                   </div>
 
                   <select
                     value={newsCatFilter}
                     onChange={(e) => setNewsCatFilter(e.target.value)}
-                    className="w-full rounded-xl border border-white/20 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+                    className="w-full rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-2 text-xs text-[var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
                   >
                     {newsCategories.map((c) => (
                       <option key={c} value={c}>
@@ -452,7 +482,7 @@ export default function PublicationsAndArchivePage() {
                   <select
                     value={newsMonthFilter}
                     onChange={(e) => setNewsMonthFilter(e.target.value)}
-                    className="w-full rounded-xl border border-white/20 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+                    className="w-full rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-2 text-xs text-[var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
                   >
                     {newsMonths.map((m) => (
                       <option key={m} value={m}>
@@ -462,8 +492,8 @@ export default function PublicationsAndArchivePage() {
                   </select>
                 </div>
 
-                <p className="text-xs text-cyan-200 font-semibold flex items-center gap-1.5">
-                  <Layers className="size-3.5 text-cyan-400" />
+                <p className="text-xs text-[var(--theme-brand)] font-semibold flex items-center gap-1.5">
+                  <Layers className="size-3.5 shrink-0" />
                   <span>{pick('প্রকাশিত প্রতিবেদনের সংখ্যা:', 'Published reports:')} {count(filteredPosts.length)}</span>
                 </p>
               </section>
@@ -474,7 +504,7 @@ export default function PublicationsAndArchivePage() {
                     <Link
                       key={post.id}
                       href={`/post/${post.id}`}
-                      className="glass-card p-4 flex items-center gap-4 text-white hover:border-cyan-400 transition group"
+                      className="glass-card p-4 flex items-center gap-4 hover:border-[var(--theme-brand)] transition group"
                     >
                       {post.image_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -482,43 +512,43 @@ export default function PublicationsAndArchivePage() {
                           src={post.image_url}
                           alt=""
                           loading="lazy"
-                          className="size-16 sm:size-20 rounded-xl object-cover border border-white/20 shrink-0 bg-black/40"
+                          className="size-16 sm:size-20 rounded-xl object-cover border border-[var(--theme-card-border)] shrink-0 bg-[var(--theme-media-bg)]"
                         />
                       ) : (
-                        <div className="size-16 sm:size-20 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0 text-cyan-300">
+                        <div className="size-16 sm:size-20 rounded-xl bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] flex items-center justify-center shrink-0 text-[var(--theme-brand)]">
                           <Newspaper className="size-6" />
                         </div>
                       )}
 
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          <span className="rounded-full bg-white/15 border border-white/20 px-2.5 py-0.5 font-bold text-cyan-200">
+                          <span className="rounded-full bg-[var(--theme-brand-soft)] border border-[var(--theme-card-border)] px-2.5 py-0.5 font-bold text-[var(--theme-brand)]">
                             {post.category || pick('ক্যাম্পাস সংবাদ', 'Campus News')}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-slate-300">
-                            <CalendarDays className="size-3 text-cyan-400" />
+                          <span className="inline-flex items-center gap-1 text-[var(--theme-text-muted)]">
+                            <CalendarDays className="size-3 text-[var(--theme-brand)]" />
                             <span>{formatDate(post.created_at, lang)}</span>
                           </span>
                         </div>
 
-                        <h3 className="font-serif text-sm sm:text-base font-bold text-white group-hover:text-cyan-300 transition-colors line-clamp-2">
+                        <h3 className="font-serif text-sm sm:text-base font-bold text-[var(--theme-text-title)] group-hover:text-[var(--theme-brand)] transition-colors line-clamp-2">
                           {post.title}
                         </h3>
 
                         {post.author && (
-                          <p className="text-[11px] text-slate-300 flex items-center gap-1">
-                            <User className="size-3 text-cyan-400" />
+                          <p className="text-[11px] text-[var(--theme-text-muted)] flex items-center gap-1">
+                            <User className="size-3 text-[var(--theme-brand)]" />
                             <span>{post.author}</span>
                           </p>
                         )}
                       </div>
 
-                      <ArrowRight className="size-4 text-cyan-300 shrink-0 group-hover:translate-x-1 transition-transform" />
+                      <ArrowRight className="size-4 text-[var(--theme-brand)] shrink-0 group-hover:translate-x-1 transition-transform" />
                     </Link>
                   ))}
                 </div>
               ) : (
-                <div className="glass-card p-12 text-center text-slate-300 text-sm">
+                <div className="glass-card p-12 text-center text-[var(--theme-text-muted)] text-sm">
                   {pick('এই ফিল্টারে কোনো সংবাদ পাওয়া যায়নি।', 'No news reports match these filters.')}
                 </div>
               )}
@@ -529,54 +559,66 @@ export default function PublicationsAndArchivePage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
             <Link
               href="/gallery"
-              className="glass-card p-4 rounded-2xl flex items-center justify-between hover:border-cyan-400 transition group text-white"
+              className="glass-card p-4 rounded-2xl flex items-center justify-between hover:border-[var(--theme-brand)] transition group"
             >
               <div className="flex items-center gap-3">
-                <span className="p-2 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
+                <span className="p-2 rounded-xl bg-[var(--theme-brand-soft)] text-[var(--theme-brand)] border border-[var(--theme-card-border)]">
                   <Camera className="size-4" />
                 </span>
                 <div>
-                  <p className="font-bold text-xs sm:text-sm">{pick('ছবি ও ভিডিও গ্যালারি', 'Photo and Video Gallery')}</p>
-                  <p className="text-[10px] text-slate-300">{pick('ছবি ও ভিডিওর সংরক্ষণাগার', 'Archive of photographs and videos')}</p>
+                  <p className="font-bold text-xs sm:text-sm text-[var(--theme-text-title)]">
+                    {pick('ছবি ও ভিডিও গ্যালারি', 'Photo and Video Gallery')}
+                  </p>
+                  <p className="text-[10px] text-[var(--theme-text-muted)]">
+                    {pick('ছবি ও ভিডিওর সংরক্ষণাগার', 'Archive of photographs and videos')}
+                  </p>
                 </div>
               </div>
-              <ArrowRight className="size-4 text-cyan-300 group-hover:translate-x-1 transition-transform" />
+              <ArrowRight className="size-4 text-[var(--theme-brand)] group-hover:translate-x-1 transition-transform" />
             </Link>
 
             <Link
               href="/timeline"
-              className="glass-card p-4 rounded-2xl flex items-center justify-between hover:border-cyan-400 transition group text-white"
+              className="glass-card p-4 rounded-2xl flex items-center justify-between hover:border-[var(--theme-brand)] transition group"
             >
               <div className="flex items-center gap-3">
-                <span className="p-2 rounded-xl bg-purple-500/20 text-purple-300 border border-purple-400/30">
+                <span className="p-2 rounded-xl bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">
                   <Clock className="size-4" />
                 </span>
                 <div>
-                  <p className="font-bold text-xs sm:text-sm">{pick('ক্যাম্পাসের ঘটনাপঞ্জি', 'Campus Timeline')}</p>
-                  <p className="text-[10px] text-slate-300">{pick('ঘটনাবলির ধারাবাহিক বিবরণ', 'A chronological record of events')}</p>
+                  <p className="font-bold text-xs sm:text-sm text-[var(--theme-text-title)]">
+                    {pick('ক্যাম্পাসের ঘটনাপঞ্জি', 'Campus Timeline')}
+                  </p>
+                  <p className="text-[10px] text-[var(--theme-text-muted)]">
+                    {pick('ঘটনাবলির ধারাবাহিক বিবরণ', 'A chronological record of events')}
+                  </p>
                 </div>
               </div>
-              <ArrowRight className="size-4 text-purple-300 group-hover:translate-x-1 transition-transform" />
+              <ArrowRight className="size-4 text-[var(--theme-brand)] group-hover:translate-x-1 transition-transform" />
             </Link>
 
             <Link
               href="/fact-check"
-              className="glass-card p-4 rounded-2xl flex items-center justify-between hover:border-cyan-400 transition group text-white"
+              className="glass-card p-4 rounded-2xl flex items-center justify-between hover:border-[var(--theme-brand)] transition group"
             >
               <div className="flex items-center gap-3">
-                <span className="p-2 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-400/30">
+                <span className="p-2 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
                   <ShieldCheck className="size-4" />
                 </span>
                 <div>
-                  <p className="font-bold text-xs sm:text-sm">{pick('তথ্য-যাচাই ডেস্ক', 'Fact-check Desk')}</p>
-                  <p className="text-[10px] text-slate-300">{pick('গুজব ও তথ্য যাচাই', 'Verification of claims and information')}</p>
+                  <p className="font-bold text-xs sm:text-sm text-[var(--theme-text-title)]">
+                    {pick('তথ্য-যাচাই ডেস্ক', 'Fact-check Desk')}
+                  </p>
+                  <p className="text-[10px] text-[var(--theme-text-muted)]">
+                    {pick('গুজব ও তথ্য যাচাই', 'Verification of claims and information')}
+                  </p>
                 </div>
               </div>
-              <ArrowRight className="size-4 text-rose-300 group-hover:translate-x-1 transition-transform" />
+              <ArrowRight className="size-4 text-[var(--theme-brand)] group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>
 
-          <div className="pt-4 border-t border-white/15">
+          <div className="pt-4 border-t border-[var(--theme-card-border)]">
             <BackNavigation fallbackHref="/" />
           </div>
         </div>
