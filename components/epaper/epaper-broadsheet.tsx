@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Clock, Newspaper, Quote, User } from 'lucide-react'
 import {
-  FREQUENCY_LABELS,
   formatEpaperMastheadDates,
   getEpaperCornerInfo,
   getTemplateMeta,
@@ -66,18 +65,13 @@ function renderMasthead(
   activeTemplate: EpaperTemplateId,
   edition: EpaperEdition,
   orgNameBn: string,
-  orgNameEn: string,
   orgLogoUrl: string,
   dates: ReturnType<typeof formatEpaperMastheadDates>,
   isMobileReader: boolean,
   onJumpToPage?: (pageIdx: number) => void
 ) {
   const tpl = getTemplateMeta(activeTemplate)
-  const isDailyStar = activeTemplate === 'daily-star'
   const isAmarDesh = activeTemplate === 'amar-desh'
-  const isJugantor = activeTemplate === 'jugantor'
-  const isKalerKantho = activeTemplate === 'kaler-kantho'
-  const isProthomAlo = activeTemplate === 'prothom-alo'
 
   const skyboxEntries = edition.pages
     .filter((pg) => pg.pageNumber > 1 && pg.items.length > 0)
@@ -100,107 +94,89 @@ function renderMasthead(
         </div>
       )}
 
-      {(isJugantor || isProthomAlo) && (
+      {/* মূল মাস্টহেড অংশ */}
+      <div className="flex items-stretch justify-between gap-3 py-1">
+        {/* বাম কানের বক্স: পরিচ্ছন্ন তথ্য, কোনো অপ্রয়োজনীয় পুনরাবৃত্তি নেই */}
         <div
-          className={`px-2.5 py-0.5 mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold border-b border-slate-400 ${
-            isProthomAlo ? 'bg-[#F4F1EA] text-[#1A1A1A]' : 'bg-slate-900 text-white'
-          }`}
-        >
-          <span>{isProthomAlo ? 'সংস্করণ: ক্যাম্পাস ও জাতীয়' : 'সত্যের সন্ধানে নির্ভীক · mbsturu.me'}</span>
-          <span>{dates.fullLineBn}</span>
-          <span>
-            {FREQUENCY_LABELS[edition.frequency]} · {toBnDigits(edition.pages.length)} পৃষ্ঠা
-          </span>
-        </div>
-      )}
-
-      <div className="flex items-stretch justify-between gap-2.5 py-0.5">
-        <div
-          className={`w-48 shrink-0 border border-slate-400 bg-white/80 text-[10px] leading-snug text-[#1A1A1A] flex-col justify-between ${
+          className={`w-48 shrink-0 border border-slate-500 bg-white/80 text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
           }`}
         >
           <div
             style={{ backgroundColor: tpl.accentHex }}
-            className="hero-daylight-dark-surface text-white px-2 py-0.5 font-black text-[9.5px] uppercase tracking-wide flex items-center justify-between"
+            className="hero-daylight-dark-surface text-white px-2 py-0.5 font-bold text-[9.5px] tracking-wide"
           >
-            <span>{isDailyStar ? 'CAMPUS EDITION' : `${FREQUENCY_LABELS[edition.frequency]} সংস্করণ`}</span>
-            <span>mbsturu.me</span>
+            {edition.editionLabel || 'ক্যাম্পাস ও জাতীয় সংস্করণ'}
           </div>
-          <div className="px-2 py-1">
-            <p className="font-black text-[11px]">{edition.editionLabel}</p>
-            <p className="text-[9.5px] font-semibold text-slate-600">
-              {edition.volumeLabel || 'বর্ষ ১ • সংখ্যা ১'}
-            </p>
+          <div className="px-2.5 py-1">
+            <p className="font-bold text-slate-800">{edition.volumeLabel || 'বর্ষ ১ • সংখ্যা ১'}</p>
+            <p className="text-[10px] text-slate-600 mt-0.5">সন্তোষ, টাঙ্গাইল-১৯০২</p>
           </div>
-          <p className="text-[9.5px] font-bold text-slate-700 bg-slate-100/80 border-t border-slate-300 px-2 py-0.5">
-            সন্তোষ · টাঙ্গাইল-১৯০২
-          </p>
+          <div className="text-[9.5px] font-semibold text-slate-600 bg-slate-100 border-t border-slate-300 px-2 py-0.5">
+            অনলাইন সংস্করণ
+          </div>
         </div>
 
-        <div className="flex-1 text-center flex flex-col items-center justify-center px-1">
-          <div className="inline-flex items-center gap-2 text-[10px] font-black text-slate-700 mb-0.5">
-            {isKalerKantho ? (
-              <span className="border-b-2 border-[#b91c1c] px-2 pb-0.5 text-[#b91c1c] tracking-wide">
-                আংশিক নয় পুরো সত্য
-              </span>
-            ) : (
-              <span>{edition.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা'}</span>
-            )}
-          </div>
+        {/* কেন্দ্রের প্রধান শিরোনাম ও স্লোগান: কোনো ওভারল্যাপ বা কাটাছেঁড়া নেই */}
+        <div className="flex-1 text-center flex flex-col items-center justify-center px-2">
+          {/* স্লোগান */}
+          <p className="text-[11px] font-semibold text-slate-700 tracking-wide mb-1">
+            {edition.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা'}
+          </p>
 
-          <div className="inline-flex items-center justify-center gap-2.5">
+          {/* লোগো ও বড় শিরোনাম */}
+          <div className="inline-flex items-center justify-center gap-2.5 my-0.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={orgLogoUrl || '/logo.png'}
               alt=""
-              className={`${isMobileReader ? 'size-9 sm:size-12' : 'size-13'} object-contain shrink-0`}
+              className={`${isMobileReader ? 'size-9 sm:size-11' : 'size-12'} object-contain shrink-0`}
             />
-            <h2
+            <h1
               style={{
                 fontFamily: SERIF_STACK,
-                color:
-                  isDailyStar || isKalerKantho || isJugantor || isProthomAlo
-                    ? '#1A1A1A'
-                    : tpl.accentHex,
+                color: '#1A1A1A',
               }}
               className={`font-black tracking-tight leading-none ${
-                isMobileReader ? 'text-2xl sm:text-4xl' : 'text-[54px]'
+                isMobileReader ? 'text-2xl sm:text-4xl' : 'text-[50px]'
               }`}
             >
-              {isDailyStar ? orgNameEn : orgNameBn}
-            </h2>
+              {orgNameBn}
+            </h1>
           </div>
 
-          <p className="text-[10.5px] font-bold text-slate-800 mt-1 border-t border-slate-400 pt-0.5 px-3">
+          {/* একমাত্র ও একক ডেটলাইন (পুরো হেডারে আর কোথাও তারিখের পুনরাবৃত্তি নেই) */}
+          <div className="w-full border-t border-slate-400 mt-1.5 pt-1 text-[11px] font-bold text-slate-800">
             {dates.fullLineBn}
-          </p>
+          </div>
         </div>
 
+        {/* ডান কানের বক্স: পৃষ্ঠা ও মূল্য তথ্য */}
         <div
-          className={`w-48 shrink-0 border border-slate-400 bg-white/80 text-right text-[10px] leading-snug text-[#1A1A1A] flex-col justify-between ${
+          className={`w-48 shrink-0 border border-slate-500 bg-white/80 text-right text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
           }`}
         >
           <div
             style={{ backgroundColor: tpl.secondaryHex }}
-            className="hero-daylight-dark-surface text-white px-2 py-0.5 font-black text-[9.5px] flex items-center justify-between"
+            className="hero-daylight-dark-surface text-white px-2 py-0.5 font-bold text-[9.5px] flex items-center justify-between"
           >
-            <span>ডিজিটাল প্রিন্ট</span>
-            <span>আজ {toBnDigits(edition.pages.length)} পৃষ্ঠা</span>
+            <span>আজকের পত্রিকা</span>
+            <span>{toBnDigits(edition.pages.length)} পৃষ্ঠা</span>
           </div>
-          <div className="px-2 py-1">
-            <p className="font-black text-[11.5px]" style={{ color: tpl.accentHex }}>
-              {dates.weekdayBn}
+          <div className="px-2.5 py-1">
+            <p className="font-bold" style={{ color: tpl.accentHex }}>
+              মূল্য: ৫ টাকা
             </p>
-            <p className="font-bold text-slate-800">{dates.gregorianBn}</p>
+            <p className="text-[10px] text-slate-600 mt-0.5">টাঙ্গাইল জেলা সংস্করণ</p>
           </div>
-          <p className="text-[9.5px] font-bold text-slate-700 bg-slate-100/80 border-t border-slate-300 px-2 py-0.5">
-            {dates.bengaliBn}
-          </p>
+          <div className="text-[9.5px] font-semibold text-slate-600 bg-slate-100 border-t border-slate-300 px-2 py-0.5 text-center">
+            mbsturu.me
+          </div>
         </div>
       </div>
 
+      {/* স্কাইবক্স (Skybox) স্ট্রিপ */}
       {skyboxEntries.length > 0 && (
         <div
           className={`mt-2 pt-1.5 border-t border-slate-400 grid gap-2 ${
@@ -258,15 +234,11 @@ function renderInnerHeader(
   activeTemplate: EpaperTemplateId,
   page: EpaperPage,
   orgNameBn: string,
-  orgNameEn: string,
   orgLogoUrl: string,
   dates: ReturnType<typeof formatEpaperMastheadDates>
 ) {
   const tpl = getTemplateMeta(activeTemplate)
-  const isDailyStar = activeTemplate === 'daily-star'
   const isMagazine = activeTemplate === 'magazine-color' || page.layout === 'feature'
-  const isJugantor = activeTemplate === 'jugantor'
-  const isProthomAlo = activeTemplate === 'prothom-alo'
 
   if (isMagazine) {
     return (
@@ -281,76 +253,51 @@ function renderInnerHeader(
             {page.sectionTitle}
           </span>
           <span className="text-[10.5px] font-semibold opacity-95">
-            {dates.weekdayBn} • {dates.gregorianBn} • {dates.bengaliBn}
+            {dates.weekdayBn}, {dates.gregorianBn} • {dates.bengaliBn}
           </span>
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={orgLogoUrl || '/logo.png'}
-              alt=""
-              className="size-5 object-contain bg-white rounded-xs p-0.5 shrink-0"
-            />
-            <span>
-              {orgNameBn} • পাতা {toBnDigits(page.pageNumber)}
-            </span>
+          <span className="text-xs font-bold">
+            {orgNameBn} • পাতা {toBnDigits(page.pageNumber)}
           </span>
         </div>
       </header>
     )
   }
 
-  if (isDailyStar) {
-    return (
-      <header className="mb-2.5 border-t-2 border-b-[3px] border-slate-900 py-1 flex items-center justify-between text-xs font-bold text-[#1A1A1A]">
-        <span style={{ fontFamily: SERIF_STACK }} className="uppercase tracking-widest text-lg font-black">
-          {page.sectionTitle}
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-normal text-slate-700">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={orgLogoUrl || '/logo.png'} alt="" className="size-5 object-contain shrink-0" />
-          <span>
-            {orgNameEn} | {dates.gregorianBn}
-          </span>
-        </span>
-        <span className="bg-slate-900 text-white px-2.5 py-0.5 font-black">
-          PAGE {toBnDigits(page.pageNumber)}
-        </span>
-      </header>
-    )
-  }
-
+  // ভেতরের পাতার পরিচ্ছন্ন পেশাদার হেডার: মাত্র একবার নাম ও লোগো, কোনো ডুপ্লিকেট নেই
   return (
-    <header className="mb-2.5">
-      <div className="flex items-center justify-between text-[10px] font-semibold text-slate-700 border-b border-slate-400 pb-0.5 mb-1">
-        <span>
-          {dates.weekdayBn} · {dates.gregorianBn} · {dates.bengaliBn}
-        </span>
-        <span>{orgNameBn} · mbsturu.me</span>
-      </div>
-      <div className="flex items-center justify-between border-b-2 border-slate-900 pb-1">
+    <header className="mb-2.5 border-b-2 border-slate-900 pb-1.5">
+      <div className="flex items-center justify-between text-xs font-bold text-[#1A1A1A]">
+        {/* বামে: পাতা নম্বর ও বিভাগের শিরোনাম */}
         <div className="flex items-center gap-2">
           <span
-            style={{ backgroundColor: isJugantor ? tpl.secondaryHex : tpl.accentHex }}
+            style={{ backgroundColor: tpl.accentHex }}
             className="hero-daylight-dark-surface px-2.5 py-0.5 text-white font-black text-sm leading-none"
           >
             {toBnDigits(page.pageNumber)}
           </span>
-          <h3
+          <h2
             style={{
               fontFamily: SERIF_STACK,
-              color: isJugantor || isProthomAlo ? '#1A1A1A' : tpl.accentHex,
+              color: '#1A1A1A',
             }}
-            className="text-[23px] font-black leading-none"
+            className="text-[20px] font-black leading-none"
           >
             {page.sectionTitle}
-          </h3>
+          </h2>
         </div>
+
+        {/* মাঝে: তারিখ */}
+        <span className="text-[11px] font-semibold text-slate-700 hidden sm:inline-block">
+          {dates.weekdayBn}, {dates.gregorianBn} • {dates.bengaliBn}
+        </span>
+
+        {/* ডানে: লোগো ও পত্রিকার নাম (মাত্র একবার) */}
         <div className="inline-flex items-center gap-1.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={orgLogoUrl || '/logo.png'}
             alt=""
-            className="size-6 object-contain shrink-0"
+            className="size-5 object-contain shrink-0"
           />
           <span style={{ fontFamily: SERIF_STACK }} className="text-sm font-black text-[#1A1A1A]">
             {orgNameBn}
@@ -361,7 +308,6 @@ function renderInnerHeader(
   )
 }
 
-/** ১ম পাতা ও ২য় পাতার ওপরের ওভারফ্লো কার্ড: শুধুমাত্র শিরোনাম + সম্পূর্ণ ছবি + পৃষ্ঠা ও কলাম নম্বর */
 function VisualShowcaseCard({
   item,
   activeTemplate,
@@ -747,10 +693,8 @@ function BroadsheetPaperInner({
   edition,
   page,
   orgNameBn,
-  orgNameEn,
   orgLogoUrl,
   isMobileReader,
-  isForPrint,
   onSelectArticle,
   onSelectHotspot,
   onJumpToPage,
@@ -758,10 +702,8 @@ function BroadsheetPaperInner({
   edition: EpaperEdition
   page: EpaperPage
   orgNameBn: string
-  orgNameEn: string
   orgLogoUrl: string
   isMobileReader: boolean
-  isForPrint?: boolean
   onSelectArticle?: (item: EpaperArticleItem) => void
   onSelectHotspot?: (hotspot: EpaperHotspot, page: EpaperPage) => void
   onJumpToPage?: (pageIdx: number) => void
@@ -850,13 +792,12 @@ function BroadsheetPaperInner({
             activeTemplate,
             edition,
             orgNameBn,
-            orgNameEn,
             orgLogoUrl,
             dates,
             isMobileReader,
             onJumpToPage
           )
-        : renderInnerHeader(activeTemplate, page, orgNameBn, orgNameEn, orgLogoUrl, dates)}
+        : renderInnerHeader(activeTemplate, page, orgNameBn, orgLogoUrl, dates)}
 
       {overflowHeadlines.length > 0 && (
         <section className="mb-3 pb-2.5 border-b-2 border-slate-900">
@@ -1050,6 +991,7 @@ function BroadsheetPaperInner({
               </ul>
             </div>
 
+            {/* পরিচিতি ও কার্যালয় বক্স (কোনো ডুপ্লিকেট নাম ছাড়া) */}
             <div className="border border-slate-500 bg-amber-50/55 p-1.5 text-[10px] flex flex-col justify-between text-[#1A1A1A]">
               <div>
                 <p
@@ -1057,15 +999,14 @@ function BroadsheetPaperInner({
                   style={{ color: tpl.secondaryHex }}
                 >
                   <Clock className="size-3" />
-                  <span>{orgNameBn}</span>
+                  <span>মাভাবিপ্রবি রিপোর্টার্স ইউনিটি</span>
                 </p>
                 <p className="mt-0.5 font-normal leading-snug text-slate-700">
-                  মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়ের ক্যাম্পাস সাংবাদিকদের
-                  প্রতিদিনের ডিজিটাল ও প্রিন্ট সংস্করণ।
+                  মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়ের সাংবাদিকদের ডিজিটাল ও মুদ্রিত সংস্করণ।
                 </p>
               </div>
               <p className="mt-1 pt-1 border-t border-amber-300 font-bold text-[9.5px] text-slate-700">
-                কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, মাভাবিপ্রবি · mbsturu.me
+                কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, সন্তোষ, টাঙ্গাইল
               </p>
             </div>
           </div>
@@ -1091,8 +1032,7 @@ function BroadsheetPaperInner({
                 সম্পাদকীয় বিভাগ
               </p>
               <p className="font-normal text-[#1A1A1A] leading-snug">
-                {orgNameBn}-এর মতামত ও বিশ্লেষণ পাতায় প্রকাশিত সকল নিবন্ধ লেখকের নিজস্ব
-                চিন্তাধারা। ক্যাম্পাস ও জাতীয় বিভিন্ন বিষয়ে মতামত পাঠাতে ইমেইল করুন।
+                মতামত ও বিশ্লেষণ পাতায় প্রকাশিত সকল নিবন্ধ লেখকের নিজস্ব চিন্তাধারা। ক্যাম্পাস ও জাতীয় বিষয়ে মতামত পাঠাতে ইমেইল করুন।
               </p>
               <p className="font-bold text-[9.5px] text-slate-700 pt-1 border-t border-amber-300">
                 ইমেইল: mbstureportersunity@gmail.com
@@ -1364,15 +1304,14 @@ function BroadsheetPaperInner({
                     style={{ color: tpl.secondaryHex }}
                   >
                     <Clock className="size-3" />
-                    <span>{orgNameBn}</span>
+                    <span>মাভাবিপ্রবি রিপোর্টার্স ইউনিটি</span>
                   </p>
                   <p className="mt-0.5 font-normal leading-snug text-slate-700">
-                    মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়ের ক্যাম্পাস সাংবাদিকদের
-                    প্রতিদিনের ডিজিটাল ও প্রিন্ট সংস্করণ।
+                    মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়ের সাংবাদিকদের ডিজিটাল ও মুদ্রিত সংস্করণ।
                   </p>
                 </div>
                 <p className="mt-1 pt-1 border-t border-amber-300 font-bold text-[9.5px] text-slate-700">
-                  কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, মাভাবিপ্রবি · mbsturu.me
+                  কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, সন্তোষ, টাঙ্গাইল
                 </p>
               </div>
             </div>
@@ -1380,14 +1319,13 @@ function BroadsheetPaperInner({
         </div>
       )}
 
-      <footer className="mt-2.5 pt-1 border-t-2 border-slate-900 flex flex-wrap items-center justify-between gap-2 text-[9.5px] font-bold text-slate-800">
+      {/* পরিচ্ছন্ন ছাপা পত্রিকার ফুটার (কোনো 'টাচ করুন' বা ইংরেজি ব্র্যাকেট ছাড়া) */}
+      <footer className="mt-2.5 pt-1.5 border-t-2 border-slate-900 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-slate-800">
         <span>
-          প্রকাশক: {orgNameBn} ({orgNameEn}) • {FREQUENCY_LABELS[edition.frequency]} সংস্করণ
+          {orgNameBn} কর্তৃক প্রকাশিত · কার্যালয়: কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, সন্তোষ, টাঙ্গাইল
         </span>
         <span>
-          {isForPrint
-            ? `পৃষ্ঠা ${toBnDigits(page.pageNumber)} / ${toBnDigits(edition.pages.length)} · ওয়েব: mbsturu.me`
-            : `পৃষ্ঠা ${toBnDigits(page.pageNumber)} / ${toBnDigits(edition.pages.length)} · বিস্তারিত বা ক্লিপিং দেখতে সংবাদে টাচ করুন`}
+          পৃষ্ঠা {toBnDigits(page.pageNumber)} / {toBnDigits(edition.pages.length)} · mbsturu.me
         </span>
       </footer>
     </div>
@@ -1398,7 +1336,6 @@ export function EpaperBroadsheet({
   edition,
   page,
   orgNameBn = 'মাভাবিপ্রবি রিপোর্টার্স ইউনিটি',
-  orgNameEn = "MBSTU Reporters' Unity",
   orgLogoUrl = '/logo.png',
   compact = false,
   forPrint = false,
@@ -1411,7 +1348,6 @@ export function EpaperBroadsheet({
   edition: EpaperEdition
   page: EpaperPage
   orgNameBn?: string
-  orgNameEn?: string
   orgLogoUrl?: string
   compact?: boolean
   forPrint?: boolean
@@ -1480,10 +1416,8 @@ export function EpaperBroadsheet({
           edition={edition}
           page={page}
           orgNameBn={orgNameBn}
-          orgNameEn={orgNameEn}
           orgLogoUrl={orgLogoUrl}
           isMobileReader={false}
-          isForPrint
         />
       </div>
     )
@@ -1495,7 +1429,6 @@ export function EpaperBroadsheet({
         edition={edition}
         page={page}
         orgNameBn={orgNameBn}
-        orgNameEn={orgNameEn}
         orgLogoUrl={orgLogoUrl}
         isMobileReader
         onSelectArticle={onSelectArticle}
@@ -1537,7 +1470,6 @@ export function EpaperBroadsheet({
             edition={edition}
             page={page}
             orgNameBn={orgNameBn}
-            orgNameEn={orgNameEn}
             orgLogoUrl={orgLogoUrl}
             isMobileReader={false}
             onSelectArticle={compact ? undefined : onSelectArticle}
@@ -1554,13 +1486,11 @@ export function EpaperPageThumbnail({
   edition,
   page,
   orgNameBn = 'মাভাবিপ্রবি রিপোর্টার্স ইউনিটি',
-  orgNameEn = "MBSTU Reporters' Unity",
   orgLogoUrl = '/logo.png',
 }: {
   edition: EpaperEdition
   page: EpaperPage
   orgNameBn?: string
-  orgNameEn?: string
   orgLogoUrl?: string
 }) {
   return (
@@ -1569,7 +1499,6 @@ export function EpaperPageThumbnail({
         edition={edition}
         page={page}
         orgNameBn={orgNameBn}
-        orgNameEn={orgNameEn}
         orgLogoUrl={orgLogoUrl}
         compact
       />
