@@ -12,6 +12,7 @@ import {
 export type EpaperFrequency = 'daily' | 'weekly' | 'monthly'
 
 export type EpaperTemplateId =
+  | 'prothom-alo'
   | 'kaler-kantho'
   | 'amar-desh'
   | 'jugantor'
@@ -56,6 +57,7 @@ export interface EpaperArticleItem {
   excerpt: string
   highlights?: string[] | null
   jumpNote?: string | null
+  jumpTargetPage?: number | null
   imageUrl?: string | null
   imageCaption?: string | null
   span?: 'lead' | 'second-lead' | 'wide' | 'normal' | 'box' | 'anchor'
@@ -117,6 +119,16 @@ export interface EpaperTemplateMeta {
 }
 
 export const EPAPER_TEMPLATES: EpaperTemplateMeta[] = [
+  {
+    id: 'prothom-alo',
+    nameBn: 'প্রথম আলো স্টাইল',
+    subtitleBn: 'অফ-হোয়াইট নিউজপ্রিন্ট (#FAF9F6), স্কাইবক্স ও Noto Serif Bengali',
+    accentHex: '#d91e2b',
+    secondaryHex: '#0f766e',
+    headerBgHex: '#FAF9F6',
+    paperTintHex: '#FAF9F6',
+    badgeText: 'প্রথম আলো ক্লাসিক',
+  },
   {
     id: 'kaler-kantho',
     nameBn: 'কালের কণ্ঠ ক্লাসিক',
@@ -298,6 +310,7 @@ function postToArticleItem(
     highlightColor?: EpaperHighlightColor
     includeHighlights?: boolean
     jumpNote?: string | null
+    jumpTargetPage?: number | null
     kicker?: string | null
     customBody?: string | null
     omitImage?: boolean
@@ -325,10 +338,10 @@ function postToArticleItem(
     kicker: options.kicker ?? (isShortKicker ? headingClean : post.category || null),
     author: post.author || 'মাভাবিপ্রবি প্রতিনিধি',
     category: post.category || 'ক্যাম্পাস সংবাদ',
-    // কোনো লেখা কাটা হবে না — ১০০% সম্পূর্ণ মূল সংবাদ
     excerpt: cleanFull,
     highlights: options.includeHighlights ? extractBulletHighlights(rawBody, 3) : null,
     jumpNote: options.jumpNote ?? null,
+    jumpTargetPage: options.jumpTargetPage ?? null,
     imageUrl: options.omitImage ? null : post.image_url || null,
     imageCaption: null,
     span: options.span || 'normal',
@@ -371,7 +384,6 @@ export function autoGenerateEpaperEdition(
 
   const getLen = (p: Post) => stripHtmlToCleanText(p.body || p.summary || p.heading || '').length
 
-  /** প্রতিটি পাতায় সম্পূর্ণ সংবাদ দিয়ে ~৬৮০০–৮২০০ অক্ষর বাজেট পূরণ করা */
   const takeByCharBudget = (
     predicate: (p: Post) => boolean,
     charBudget: number,
@@ -388,7 +400,6 @@ export function autoGenerateEpaperEdition(
       chars += getLen(p) + (p.image_url ? 220 : 0)
     }
 
-    // ১. প্রথমে ম্যাচিং ক্যাটাগরি থেকে
     for (const p of pool) {
       if (usedIds.has(p.id)) continue
       if (predicate(p)) {
@@ -399,7 +410,6 @@ export function autoGenerateEpaperEdition(
       }
     }
 
-    // ২. বাজেট বাকি থাকলে পুলের অন্য অব্যবহৃত সংবাদ থেকে নেওয়া
     for (const p of pool) {
       if (usedIds.has(p.id)) continue
       pushPost(p)
@@ -408,7 +418,6 @@ export function autoGenerateEpaperEdition(
       }
     }
 
-    // ৩. পুলের সব সংবাদ শেষ হয়ে গেলে শেষ পাতাগুলো খালি না রাখতে ঘুরিয়ে নেওয়া
     if (chosen.length < minCount && pool.length > 0) {
       for (const p of pool) {
         if (chosen.some((c) => c.id === p.id)) continue
@@ -422,7 +431,7 @@ export function autoGenerateEpaperEdition(
     return chosen
   }
 
-  // পাতা ১: প্রথম পাতা — লিড (অতিরিক্ত বড় হলে ২য় পাতায় বাকি সম্পূর্ণ অংশ যাবে) + সেকেন্ড লিড + সাইডবক্স + নিচের ৪-কলাম ফ্লো
+  // পাতা ১: প্রথম পাতা
   const frontPosts = takeByCharBudget(() => true, 7800, 7, 11)
   let leadContinuation: { post: Post; restText: string } | null = null
 
@@ -454,7 +463,8 @@ export function autoGenerateEpaperEdition(
             colSpan: 5,
             customBody: leadFirstPart,
             includeHighlights: true,
-            jumpNote: leadContinuation ? '▶ পৃষ্ঠা ২ ক. ১' : null,
+            jumpNote: leadContinuation ? 'বাকি অংশ ২ পৃষ্ঠায় →' : null,
+            jumpTargetPage: leadContinuation ? 2 : null,
           })
         }
         if (idx === 1) {
@@ -533,7 +543,6 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // পাতা ২: ক্যাম্পাস ও শিক্ষাঙ্গন (১ম পাতার লিডের বাকি সম্পূর্ণ অংশসহ)
   const continuationItem: EpaperArticleItem | null = leadContinuation
     ? {
         id: `cont-${leadContinuation.post.id}-${Date.now()}`,
@@ -547,7 +556,8 @@ export function autoGenerateEpaperEdition(
         span: 'box',
         colSpan: 3,
         highlightColor: 'amber',
-        jumpNote: '◀ প্রথম পৃষ্ঠা থেকে সংযুক্ত',
+        jumpNote: '← প্রথম পৃষ্ঠায় ফিরুন',
+        jumpTargetPage: 1,
       }
     : null
 
@@ -561,12 +571,10 @@ export function autoGenerateEpaperEdition(
     continuationItem
   )
 
-  // পাতা ৩: জাতীয় ও রাজনীতি
   addThemedPage('জাতীয় ও রাজনীতি', 'news', (p) =>
     /জাতীয়|রাজনীতি|সারাদেশ|আইন|আদালত|পরিবহন|নির্বাচন/i.test(p.category || '')
   )
 
-  // পাতা ৪ ও ৫
   if (requestedPages <= 6) {
     addThemedPage('সম্পাদকীয় ও অর্থনীতি', 'editorial', (p) =>
       /সম্পাদক|মতামত|বিশ্লেষণ|অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|কলাম|সাক্ষাৎকার/i.test(
@@ -649,7 +657,6 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // শেষ পৃষ্ঠা
   const frontIds = new Set(frontPosts.map((fp) => fp.id))
   const backPosts = takeByCharBudget(() => true, 7600, 6, 10, frontIds)
 
@@ -739,7 +746,7 @@ async function writeAppConfigValue(token: string, key: string, valueObj: unknown
 
 export async function getEpaperDefaultSettings(): Promise<EpaperDefaultSettings> {
   return await readAppConfigValue<EpaperDefaultSettings>(KEY_EPAPER_DEFAULTS, {
-    defaultTemplateId: 'kaler-kantho',
+    defaultTemplateId: 'prothom-alo',
     defaultMaxPages: 6,
   })
 }
