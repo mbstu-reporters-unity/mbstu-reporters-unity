@@ -118,6 +118,7 @@ export default function EpaperPage() {
 
   async function selectArchiveEntry(entryId: string) {
     setLoading(true)
+    setEdition(null) // পুরোনো পাতা যেন এক মুহূর্তের জন্যও আটকে না থাকে
     const ed = await getEpaperEdition(entryId)
     if (ed) {
       setEdition(ed)
@@ -133,20 +134,23 @@ export default function EpaperPage() {
   async function handleDateOrFreqChange(nextDate: string, nextFreq: EpaperFrequency) {
     setSelectedDate(nextDate)
     setFrequency(nextFreq)
+    setLoading(true)
+    setEdition(null) // লোডিং চলাকালীন মেমোরি পরিষ্কার
+
     const match =
       indexList.find((e) => e.date === nextDate && e.frequency === nextFreq) ||
       indexList.find((e) => e.date === nextDate)
+
     if (match) {
       await selectArchiveEntry(match.id)
       return
     }
 
-    setLoading(true)
     const posts = await getVisiblePosts(60)
     const autoEd = autoGenerateEpaperEdition(posts, {
       date: nextDate,
       frequency: nextFreq,
-      templateId: edition?.templateId || 'amar-desh',
+      templateId: 'amar-desh',
     })
     setEdition(autoEd)
     setIsAutoFallback(true)
@@ -252,7 +256,7 @@ export default function EpaperPage() {
             </div>
 
             {/* < ১ ২ ৩ ৪ ... > পেজ নম্বর বার */}
-            {pages.length > 0 && (
+            {!loading && pages.length > 0 && (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-center gap-1 overflow-x-auto py-0.5 scrollbar-none">
                   <button
@@ -367,8 +371,11 @@ export default function EpaperPage() {
 
           {/* ২. মূল ই-পেপার ভিউয়ার বা সব পাতা গ্রিড */}
           {loading ? (
-            <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-14 text-center text-sm font-bold text-[color:var(--theme-text-muted)]">
-              ই-পেপার লোড হচ্ছে…
+            <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-14 text-center space-y-3">
+              <div className="size-8 border-3 border-[var(--theme-brand)] border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-sm font-bold text-[color:var(--theme-text-muted)]">
+                ই-পেপার প্রস্তুত হচ্ছে…
+              </p>
             </div>
           ) : !edition || pages.length === 0 ? (
             <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-14 text-center space-y-2">
@@ -378,7 +385,7 @@ export default function EpaperPage() {
               </p>
             </div>
           ) : allPagesMode ? (
-            /* সব পাতা গ্রিড ভিউ (মিনিয়েচার ছাপা পত্রিকা স্টাইল) */
+            /* সব পাতা গ্রিড ভিউ */
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
               {pages.map((pg, idx) => {
                 const isCurrent = idx === safePageIdx
@@ -421,7 +428,7 @@ export default function EpaperPage() {
           ) : (
             activePage && (
               <div className="relative group">
-                {/* পাতার ওপর প্রি-বার (মোবাইল ও ডেস্কটপ) */}
+                {/* পাতার ওপর প্রি-বার */}
                 <div className="print:hidden flex items-center justify-between py-1 px-1 text-[11px] font-bold text-slate-600 border-b border-slate-200 mb-2">
                   <span>
                     পাতা {toBnDigits(activePage.pageNumber)}: {activePage.sectionTitle}
@@ -431,7 +438,7 @@ export default function EpaperPage() {
                   </span>
                 </div>
 
-                {/* বড় স্ক্রিনের জন্য পাতার দুই পাশের লাল তীর (ফ্রেমের ঠিক ভেতরে অবস্থান) */}
+                {/* বড় স্ক্রিনে ফ্রেমের ভেতরে পেজ-ফ্লিপ তীর */}
                 {safePageIdx > 0 && (
                   <button
                     type="button"
@@ -475,8 +482,8 @@ export default function EpaperPage() {
             )
           )}
 
-          {/* ৩. নিচের হরাইজন্টাল পাতা থাম্বনেইল স্ট্রিপ (পাতা ১, পাতা ২...) */}
-          {edition && pages.length > 0 && !allPagesMode && (
+          {/* ৩. নিচের থাম্বনেইল স্ট্রিপ (শুধুমাত্র যখন পাতা লোড করা থাকবে) */}
+          {!loading && edition && pages.length > 0 && !allPagesMode && (
             <section
               aria-label="সব পাতার থাম্বনেইল"
               className="print:hidden pt-3 border-t border-[var(--theme-card-border)] space-y-2"
