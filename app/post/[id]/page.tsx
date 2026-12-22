@@ -169,18 +169,19 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
 
   const isOfficial = Boolean(post.official_post_id) || post.category === 'দাপ্তরিক পোস্ট'
 
-  const [comments, rows, relatedPosts, adBanners, officialPost, siteSettings, officialPresets] =
+  const [comments, rows, rawLayout, relatedPosts, adBanners, officialPost, siteSettings, officialPresets] =
     await Promise.all([
-      getApprovedComments(id),
-      getImagesMeta('post', id),
-      getRelatedPosts(id, post.category),
-      getAdBanners(),
-      isOfficial ? getOfficialPostByPostId(id, post.official_post_id) : Promise.resolve(null),
-      isOfficial ? getSiteSettings() : Promise.resolve(undefined),
-      isOfficial ? getOfficialPresets() : Promise.resolve(undefined),
+      getApprovedComments(id).catch(() => []),
+      getImagesMeta('post', id).catch(() => []),
+      getLayout('post', id).catch(() => 'grid'),
+      getRelatedPosts(id, post.category).catch(() => []),
+      getAdBanners().catch(() => []),
+      isOfficial ? getOfficialPostByPostId(id, post.official_post_id).catch(() => null) : Promise.resolve(null),
+      isOfficial ? getSiteSettings().catch(() => undefined) : Promise.resolve(undefined),
+      isOfficial ? getOfficialPresets().catch(() => undefined) : Promise.resolve(undefined),
     ])
 
-  const layout = rows.length > 0 ? await getLayout('post', id) : 'grid'
+  const layout = rows.length > 0 ? rawLayout : 'grid'
   const items =
     rows.length > 0
       ? rows.map((item) => ({
