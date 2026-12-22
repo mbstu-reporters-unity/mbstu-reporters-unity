@@ -12,6 +12,8 @@ import {
   Grid2X2,
   Image as ImageIcon,
   LayoutTemplate,
+  Maximize2,
+  Minimize2,
   Newspaper,
   Printer,
   RotateCcw,
@@ -109,7 +111,7 @@ function CroppedHotspotImage({
 export default function EpaperPage() {
   const settings = useSiteSettings()
   const [indexList, setIndexList] = useState<EpaperIndexEntry[]>([])
-  const [defaultTemplateId, setDefaultTemplateId] = useState<EpaperEdition['templateId']>('kaler-kantho')
+  const [defaultTemplateId, setDefaultTemplateId] = useState<EpaperEdition['templateId']>('prothom-alo')
   const [defaultMaxPages, setDefaultMaxPages] = useState<number>(6)
 
   const [selectedDate, setSelectedDate] = useState<string>(getTodayDhakaIso)
@@ -119,14 +121,22 @@ export default function EpaperPage() {
   const [allPagesMode, setAllPagesMode] = useState<boolean>(false)
   const [readMode, setReadMode] = useState<'broadsheet' | 'reader'>('broadsheet')
   const [zoomLevel, setZoomLevel] = useState<number>(1)
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false)
   const [loading, setLoading] = useState<boolean>(true)
   const [isAutoFallback, setIsAutoFallback] = useState<boolean>(false)
 
+  // ডাইনামিক আর্টিকেল রিডার মোডাল ও ফন্ট রিসাইজ + একক ক্লিপ প্রিন্ট
   const [zoomArticle, setZoomArticle] = useState<EpaperArticleItem | null>(null)
   const [zoomFullBody, setZoomFullBody] = useState<string | null>(null)
   const [zoomLoading, setZoomLoading] = useState<boolean>(false)
   const [articleModalTab, setArticleModalTab] = useState<'text' | 'clipping'>('text')
+  const [articleFontSize, setArticleFontSize] = useState<number>(15)
+  const [printClippingItem, setPrintClippingItem] = useState<{
+    item: EpaperArticleItem
+    fullText: string
+  } | null>(null)
 
+  // অপশন ২: ইমেজ হটস্পট রিডার মোডাল
   const [activeHotspot, setActiveHotspot] = useState<{
     hotspot: EpaperHotspot
     page: EpaperPage
@@ -149,7 +159,7 @@ export default function EpaperPage() {
       const [idx, defs] = await Promise.all([getEpaperIndex(false), getEpaperDefaultSettings()])
       if (!alive) return
       setIndexList(idx)
-      setDefaultTemplateId(defs.defaultTemplateId || 'kaler-kantho')
+      setDefaultTemplateId(defs.defaultTemplateId || 'prothom-alo')
       setDefaultMaxPages(defs.defaultMaxPages || 6)
 
       let loaded: EpaperEdition | null = null
@@ -181,7 +191,7 @@ export default function EpaperPage() {
       const autoEd = autoGenerateEpaperEdition(posts, {
         date: today,
         frequency: fq,
-        templateId: defs.defaultTemplateId || 'kaler-kantho',
+        templateId: defs.defaultTemplateId || 'prothom-alo',
         maxPages: defs.defaultMaxPages || 6,
       })
       setEdition(autoEd)
@@ -196,6 +206,15 @@ export default function EpaperPage() {
     return () => {
       alive = false
     }
+  }, [])
+
+  // একক আর্টিকেল প্রিন্ট শেষে স্টেট রিসেট করা
+  useEffect(() => {
+    const onAfterPrint = () => {
+      setPrintClippingItem(null)
+    }
+    window.addEventListener('afterprint', onAfterPrint)
+    return () => window.removeEventListener('afterprint', onAfterPrint)
   }, [])
 
   async function selectArchiveEntry(entryId: string) {
@@ -243,6 +262,28 @@ export default function EpaperPage() {
     setLoading(false)
   }
 
+  function jumpToPage(targetIdx: number) {
+    const total = edition?.pages.length || 0
+    if (total === 0) return
+    const safe = Math.max(0, Math.min(total - 1, targetIdx))
+    setAllPagesMode(false)
+    setPageIdx(safe)
+    setZoomLevel(1)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function toggleFullscreen() {
+    const next = !isFullscreen
+    setIsFullscreen(next)
+    try {
+      if (next && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen()
+      } else if (!next && document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen()
+      }
+    } catch {}
+  }
+
   async function openArticleReader(item: EpaperArticleItem) {
     setZoomArticle(item)
     setArticleModalTab('text')
@@ -257,6 +298,17 @@ export default function EpaperPage() {
       } catch {}
       setZoomLoading(false)
     }
+  }
+
+  function handlePrintSingleArticle() {
+    if (!zoomArticle) return
+    setPrintClippingItem({
+      item: zoomArticle,
+      fullText: zoomFullBody || zoomArticle.excerpt,
+    })
+    setTimeout(() => {
+      window.print()
+    }, 80)
   }
 
   async function openHotspotReader(hotspot: EpaperHotspot, pg: EpaperPage) {
@@ -346,8 +398,9 @@ export default function EpaperPage() {
 
   return (
     <>
-      {/* ১টি পত্রিকার পাতা = ১টি সম্পূর্ণ PDF পাতা করার জন্য প্রিন্ট স্টাইল */}
+      {/* Noto Serif Bengali ফন্ট ও প্রিন্ট স্টাইল */}
       <style jsx global>{`
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;600;700;800;900&display=swap');
         @media print {
           @page {
             size: A4 portrait;
@@ -372,55 +425,113 @@ export default function EpaperPage() {
         }
       `}</style>
 
-      <div className="print:hidden">
-        <TopBar />
-        <SiteHeader />
-      </div>
-
-      {/* প্রিন্ট / PDF-এর জন্য ডেডিকেটেড পূর্ণ-পত্রিকা আউটপুট (স্ক্রিনে লুকানো, প্রিন্টে সব পাতা) */}
-      {edition && pages.length > 0 && (
-        <div className="hidden print:block bg-white">
-          {pages.map((pg) => (
-            <div key={`print-${pg.id}`} className="epaper-print-page w-full">
-              <EpaperBroadsheet
-                edition={edition}
-                page={pg}
-                orgNameBn={orgNameBn}
-                orgNameEn={orgNameEn}
-                orgLogoUrl={orgLogoUrl}
-                forPrint
-              />
-            </div>
-          ))}
+      {!isFullscreen && (
+        <div className="print:hidden">
+          <TopBar />
+          <SiteHeader />
         </div>
       )}
 
-      <main className="print:hidden min-h-screen py-3 sm:py-6 pb-20 bg-[var(--theme-bg-solid,#ffffff)]">
-        <div className="mx-auto max-w-6xl px-3 sm:px-5 space-y-4">
-          <BackNavigation items={[{ label: 'ই-পেপার' }]} />
-
-          {/* ১. ই-পেপার হেডার ও কন্ট্রোল বার */}
-          <section className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3.5 sm:p-5 shadow-xs space-y-3.5 text-center">
-            <div className="flex flex-col items-center space-y-1">
-              <div className="inline-flex items-center gap-2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={orgLogoUrl} alt="" className="size-8 sm:size-10 object-contain" />
-                <h1 className="font-serif text-xl sm:text-3xl font-black text-[color:var(--theme-text-title)]">
-                  {orgNameBn} ই-পেপার
-                </h1>
-              </div>
-              <p className="text-[11px] sm:text-xs font-bold text-[#c8102e]">
-                {edition?.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা'}
-              </p>
+      {/* প্রিন্ট / PDF-এর জন্য আউটপুট: একক ক্লিপ প্রিন্ট অথবা পূর্ণ ই-পেপার */}
+      {printClippingItem ? (
+        <div className="hidden print:block bg-white p-6 text-[#1A1A1A]">
+          <div className="border-2 border-slate-900 bg-[#FAF9F6] p-6 space-y-3">
+            <div className="flex items-center justify-between border-b-2 border-slate-900 pb-2 text-xs font-bold">
+              <span
+                style={{ fontFamily: "'Noto Serif Bengali', 'SolaimanLipi', serif" }}
+                className="text-xl font-black text-[#d91e2b]"
+              >
+                {orgNameBn}
+              </span>
+              <span>{selectedDate} · ই-পেপার ক্লিপিং</span>
             </div>
+            {printClippingItem.item.category && (
+              <p className="text-xs font-black text-[#d91e2b]">
+                ■ {printClippingItem.item.category}
+              </p>
+            )}
+            <h1
+              style={{ fontFamily: "'Noto Serif Bengali', 'SolaimanLipi', serif" }}
+              className="text-2xl font-black leading-snug"
+            >
+              {printClippingItem.item.title}
+            </h1>
+            {printClippingItem.item.author && (
+              <p className="text-xs font-bold text-slate-700">
+                প্রতিবেদক: {printClippingItem.item.author}
+              </p>
+            )}
+            {printClippingItem.item.imageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={printClippingItem.item.imageUrl}
+                alt={printClippingItem.item.title}
+                className="max-w-md w-full h-auto max-h-80 object-contain border border-slate-400"
+              />
+            )}
+            <p className="font-normal text-sm leading-[1.7] whitespace-pre-line text-justify columns-2 gap-6">
+              {printClippingItem.fullText}
+            </p>
+          </div>
+        </div>
+      ) : (
+        edition &&
+        pages.length > 0 && (
+          <div className="hidden print:block bg-white">
+            {pages.map((pg) => (
+              <div key={`print-${pg.id}`} className="epaper-print-page w-full">
+                <EpaperBroadsheet
+                  edition={edition}
+                  page={pg}
+                  orgNameBn={orgNameBn}
+                  orgNameEn={orgNameEn}
+                  orgLogoUrl={orgLogoUrl}
+                  forPrint
+                />
+              </div>
+            ))}
+          </div>
+        )
+      )}
 
+      <main
+        className={`print:hidden ${
+          isFullscreen
+            ? 'fixed inset-0 z-[140] overflow-y-auto bg-[#FAF9F6] py-3 px-2 sm:px-5'
+            : 'min-h-screen py-3 sm:py-6 pb-20 bg-[var(--theme-bg-solid,#ffffff)]'
+        }`}
+      >
+        <div className={`${isFullscreen ? 'mx-auto max-w-7xl' : 'mx-auto max-w-6xl px-3 sm:px-5'} space-y-4`}>
+          {!isFullscreen && <BackNavigation items={[{ label: 'ই-পেপার' }]} />}
+
+          {/* ১. হেডার ও ইন্টারঅ্যাক্টিভ কন্ট্রোল বার */}
+          <section className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3 sm:p-4 shadow-xs space-y-3 text-center">
+            {!isFullscreen && (
+              <div className="flex flex-col items-center space-y-1">
+                <div className="inline-flex items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={orgLogoUrl} alt="" className="size-8 sm:size-10 object-contain" />
+                  <h1
+                    style={{ fontFamily: "'Noto Serif Bengali', 'SolaimanLipi', serif" }}
+                    className="text-xl sm:text-3xl font-black text-[color:var(--theme-text-title)]"
+                  >
+                    {orgNameBn} ই-পেপার
+                  </h1>
+                </div>
+                <p className="text-[11px] sm:text-xs font-bold text-[#c8102e]">
+                  {edition?.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা'}
+                </p>
+              </div>
+            )}
+
+            {/* তারিখ, ধরন, সংরক্ষিত সংস্করণ ও সরাসরি পাতা পরিবর্তনের ড্রপডাউন */}
             <div className="flex flex-wrap items-center justify-center gap-2">
               <input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => void handleDateOrFreqChange(e.target.value, frequency)}
                 aria-label="তারিখ নির্বাচন করুন"
-                className="rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-1.5 text-xs sm:text-sm font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
+                className="rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-2.5 py-1.5 text-xs sm:text-sm font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
               />
 
               <select
@@ -429,12 +540,27 @@ export default function EpaperPage() {
                   void handleDateOrFreqChange(selectedDate, e.target.value as EpaperFrequency)
                 }
                 aria-label="ই-পেপারের ধরন"
-                className="rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-1.5 text-xs sm:text-sm font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
+                className="rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-2.5 py-1.5 text-xs sm:text-sm font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
               >
                 <option value="daily">দৈনিক ই-পেপার</option>
                 <option value="weekly">সাপ্তাহিক ই-পেপার</option>
                 <option value="monthly">মাসিক ই-পেপার</option>
               </select>
+
+              {pages.length > 0 && (
+                <select
+                  value={safePageIdx}
+                  onChange={(e) => jumpToPage(Number(e.target.value))}
+                  aria-label="পাতা পরিবর্তন করুন"
+                  className="rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-2.5 py-1.5 text-xs sm:text-sm font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
+                >
+                  {pages.map((pg, idx) => (
+                    <option key={pg.id} value={idx}>
+                      পৃষ্ঠা {toBnDigits(pg.pageNumber)}: {pg.sectionTitle}
+                    </option>
+                  ))}
+                </select>
+              )}
 
               {availableForFreq.length > 0 && (
                 <select
@@ -443,7 +569,7 @@ export default function EpaperPage() {
                     if (e.target.value) void selectArchiveEntry(e.target.value)
                   }}
                   aria-label="সংরক্ষিত সংখ্যা"
-                  className="rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-1.5 text-xs sm:text-sm font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
+                  className="rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-2.5 py-1.5 text-xs sm:text-sm font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
                 >
                   {availableForFreq.map((entry) => (
                     <option key={entry.id} value={entry.id}>
@@ -465,16 +591,12 @@ export default function EpaperPage() {
             </div>
 
             {!loading && pages.length > 0 && (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-center gap-1 overflow-x-auto py-0.5 scrollbar-none">
                   <button
                     type="button"
                     disabled={safePageIdx <= 0}
-                    onClick={() => {
-                      setAllPagesMode(false)
-                      setPageIdx((i) => Math.max(0, i - 1))
-                      setZoomLevel(1)
-                    }}
+                    onClick={() => jumpToPage(safePageIdx - 1)}
                     aria-label="আগের পাতা"
                     className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] text-[color:var(--theme-text-title)] disabled:opacity-35 cursor-pointer"
                   >
@@ -487,11 +609,7 @@ export default function EpaperPage() {
                       <button
                         key={pg.id}
                         type="button"
-                        onClick={() => {
-                          setAllPagesMode(false)
-                          setPageIdx(idx)
-                          setZoomLevel(1)
-                        }}
+                        onClick={() => jumpToPage(idx)}
                         style={active ? { color: '#ffffff' } : undefined}
                         className={`flex size-8 shrink-0 items-center justify-center rounded-lg border text-xs font-black transition cursor-pointer ${
                           active
@@ -507,11 +625,7 @@ export default function EpaperPage() {
                   <button
                     type="button"
                     disabled={safePageIdx >= pages.length - 1}
-                    onClick={() => {
-                      setAllPagesMode(false)
-                      setPageIdx((i) => Math.min(pages.length - 1, i + 1))
-                      setZoomLevel(1)
-                    }}
+                    onClick={() => jumpToPage(safePageIdx + 1)}
                     aria-label="পরের পাতা"
                     className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] text-[color:var(--theme-text-title)] disabled:opacity-35 cursor-pointer"
                   >
@@ -520,7 +634,7 @@ export default function EpaperPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-                  <span className="rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)]">
+                  <span className="rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2.5 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)]">
                     {toBnDigits(safePageIdx + 1)} / {toBnDigits(pages.length)} পাতা
                   </span>
 
@@ -528,14 +642,14 @@ export default function EpaperPage() {
                     type="button"
                     onClick={() => setAllPagesMode((v) => !v)}
                     style={allPagesMode ? { color: '#ffffff' } : undefined}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                       allPagesMode
                         ? 'border-[#065f46] bg-[#065f46]'
                         : 'border-[#065f46] bg-transparent text-[#065f46] [html:not([data-theme=\'daylight-light\']):not([data-theme=\'pure-frost\'])_&]:text-emerald-300 hover:bg-emerald-50'
                     }`}
                   >
                     <Grid2X2 className="size-3.5" />
-                    <span>{allPagesMode ? 'একক পাতা দেখুন' : 'সব পাতা'}</span>
+                    <span>{allPagesMode ? 'একক পাতা' : 'সব পাতা'}</span>
                   </button>
 
                   {!allPagesMode && activePage?.pageMode !== 'image' && (
@@ -545,7 +659,7 @@ export default function EpaperPage() {
                         setZoomLevel(1)
                         setReadMode((m) => (m === 'broadsheet' ? 'reader' : 'broadsheet'))
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer transition"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2.5 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer transition"
                     >
                       {readMode === 'broadsheet' ? (
                         <>
@@ -599,17 +713,38 @@ export default function EpaperPage() {
 
                   <button
                     type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer"
+                    onClick={() => void toggleFullscreen()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2.5 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer"
+                  >
+                    {isFullscreen ? (
+                      <>
+                        <Minimize2 className="size-3.5 text-[#c8102e]" />
+                        <span>স্বাভাবিক ভিউ</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="size-3.5 text-[color:var(--theme-brand)]" />
+                        <span>ফুল-স্ক্রিন</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrintClippingItem(null)
+                      setTimeout(() => window.print(), 50)
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-2.5 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer"
                   >
                     <Printer className="size-3.5 text-[color:var(--theme-brand)]" />
                     <span>পূর্ণ ই-পেপার PDF</span>
                   </button>
                 </div>
 
-                {isAutoFallback && (
+                {isAutoFallback && !isFullscreen && (
                   <p className="text-[11px] font-semibold text-slate-500 pt-0.5">
-                    ● লাইভ সংস্করণ ({selectedDate}) — জুম করতে ওপরের + বাটন চাপুন বা পড়তে সংবাদে ক্লিক করুন
+                    ● লাইভ সংস্করণ ({selectedDate}) — জুম করতে + চাপুন বা যেকোনো সংবাদে টাচ করুন
                   </p>
                 )}
               </div>
@@ -639,12 +774,7 @@ export default function EpaperPage() {
                   <button
                     key={pg.id}
                     type="button"
-                    onClick={() => {
-                      setPageIdx(idx)
-                      setAllPagesMode(false)
-                      setZoomLevel(1)
-                      window.scrollTo({ top: 0, behavior: 'smooth' })
-                    }}
+                    onClick={() => jumpToPage(idx)}
                     className={`group overflow-hidden border-2 text-left transition cursor-pointer bg-white ${
                       isCurrent
                         ? 'border-[#c8102e] shadow-lg'
@@ -683,7 +813,7 @@ export default function EpaperPage() {
                     {activePage.pageMode === 'image'
                       ? 'মুদ্রিত সংস্করণ ভিউ (সংবাদের ওপর ক্লিক করুন)'
                       : readMode === 'broadsheet'
-                        ? 'জাতীয় দৈনিক ব্রডশিট ভিউ'
+                        ? 'প্রিন্ট ব্রডশিট ভিউ'
                         : 'মোবাইল সহজ পাঠ'}
                   </span>
                 </div>
@@ -691,14 +821,10 @@ export default function EpaperPage() {
                 {safePageIdx > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setPageIdx((i) => Math.max(0, i - 1))
-                      setZoomLevel(1)
-                      window.scrollTo({ top: 0, behavior: 'smooth' })
-                    }}
+                    onClick={() => jumpToPage(safePageIdx - 1)}
                     aria-label="আগের পাতা"
                     style={{ color: '#ffffff' }}
-                    className="hidden sm:flex absolute -left-5 top-1/2 -translate-y-1/2 z-20 size-10 items-center justify-center bg-[#c8102e]/90 hover:bg-[#c8102e] shadow-lg transition cursor-pointer rounded-r"
+                    className="hidden sm:flex absolute -left-5 top-1/2 -translate-y-1/2 z-20 size-10 items-center justify-center bg-[#c8102e]/90 hover:bg-[#c8102e] shadow-lg transition cursor-pointer"
                   >
                     <ChevronLeft className="size-5" />
                   </button>
@@ -707,14 +833,10 @@ export default function EpaperPage() {
                 {safePageIdx < pages.length - 1 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setPageIdx((i) => Math.min(pages.length - 1, i + 1))
-                      setZoomLevel(1)
-                      window.scrollTo({ top: 0, behavior: 'smooth' })
-                    }}
+                    onClick={() => jumpToPage(safePageIdx + 1)}
                     aria-label="পরের পাতা"
                     style={{ color: '#ffffff' }}
-                    className="hidden sm:flex absolute -right-5 top-1/2 -translate-y-1/2 z-20 size-10 items-center justify-center bg-[#c8102e]/90 hover:bg-[#c8102e] shadow-lg transition cursor-pointer rounded-l"
+                    className="hidden sm:flex absolute -right-5 top-1/2 -translate-y-1/2 z-20 size-10 items-center justify-center bg-[#c8102e]/90 hover:bg-[#c8102e] shadow-lg transition cursor-pointer"
                   >
                     <ChevronRight className="size-5" />
                   </button>
@@ -730,6 +852,7 @@ export default function EpaperPage() {
                   zoomLevel={zoomLevel}
                   onSelectArticle={(item) => void openArticleReader(item)}
                   onSelectHotspot={(hs, pg) => void openHotspotReader(hs, pg)}
+                  onJumpToPage={(idx) => jumpToPage(idx)}
                 />
               </div>
             )
@@ -761,11 +884,7 @@ export default function EpaperPage() {
                     <button
                       key={pg.id}
                       type="button"
-                      onClick={() => {
-                        setPageIdx(idx)
-                        setZoomLevel(1)
-                        window.scrollTo({ top: 0, behavior: 'smooth' })
-                      }}
+                      onClick={() => jumpToPage(idx)}
                       className={`shrink-0 w-32 sm:w-36 overflow-hidden border-2 text-left transition cursor-pointer bg-white ${
                         isCurrent
                           ? 'border-[#c8102e] shadow-md'
@@ -798,7 +917,7 @@ export default function EpaperPage() {
         </div>
       </main>
 
-      {/* ৪. ডাইনামিক আর্টিকেল রিডার ও ক্লিপিং মোডাল */}
+      {/* ৪. ডাইনামিক আর্টিকেল রিডার মোডাল (অ- / অ+ ফন্ট রিসাইজ ও একক ক্লিপ প্রিন্ট বাটনসহ) */}
       {zoomArticle && (
         <div
           className="print:hidden fixed inset-0 z-[150] flex items-center justify-center bg-black/70 p-3 sm:p-5 backdrop-blur-xs"
@@ -811,7 +930,7 @@ export default function EpaperPage() {
             aria-hidden="true"
           />
           <article className="relative z-10 flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[color:var(--theme-text-body)] shadow-2xl">
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 sm:px-4 py-2.5">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -835,32 +954,72 @@ export default function EpaperPage() {
                   }`}
                 >
                   <Newspaper className="size-3.5" />
-                  <span>পত্রিকা ক্লিপিং ভিউ</span>
+                  <span>পত্রিকা ক্লিপিং</span>
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setZoomArticle(null)}
-                aria-label="বন্ধ করুন"
-                className="flex size-8 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[color:var(--theme-text-title)] cursor-pointer"
-              >
-                <X className="size-4" />
-              </button>
+
+              <div className="flex items-center gap-1.5">
+                {/* ফন্ট ছোট-বড় করার বাটন (অ- / অ+) */}
+                <div className="inline-flex items-center rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] overflow-hidden text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setArticleFontSize((s) => Math.max(12, s - 2))}
+                    className="px-2 py-1 hover:bg-black/5 cursor-pointer text-[color:var(--theme-text-title)]"
+                    title="অক্ষর ছোট করুন"
+                  >
+                    অ-
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArticleFontSize((s) => Math.min(24, s + 2))}
+                    className="px-2 py-1 border-l border-[var(--theme-card-border)] hover:bg-black/5 cursor-pointer text-[color:var(--theme-text-title)]"
+                    title="অক্ষর বড় করুন"
+                  >
+                    অ+
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handlePrintSingleArticle}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#0f766e] hover:bg-[#115e59] text-white px-2.5 py-1 text-xs font-bold cursor-pointer"
+                >
+                  <Printer className="size-3.5" />
+                  <span>ক্লিপ প্রিন্ট</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setZoomArticle(null)}
+                  aria-label="বন্ধ করুন"
+                  className="flex size-8 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[color:var(--theme-text-title)] cursor-pointer"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
               {articleModalTab === 'clipping' ? (
-                <div className="border-2 border-slate-800 bg-[#fffdf8] text-slate-900 p-4 sm:p-5 space-y-2.5 shadow-inner">
+                <div className="border-2 border-slate-900 bg-[#FAF9F6] text-[#1A1A1A] p-4 sm:p-5 space-y-2.5 shadow-inner">
                   <div className="flex items-center justify-between border-b-2 border-slate-900 pb-1.5 text-[11px] font-bold">
-                    <span className="font-serif font-black text-base text-[#b91c1c]">{orgNameBn}</span>
+                    <span
+                      style={{ fontFamily: "'Noto Serif Bengali', 'SolaimanLipi', serif" }}
+                      className="font-black text-base text-[#d91e2b]"
+                    >
+                      {orgNameBn}
+                    </span>
                     <span>{selectedDate} · ই-পেপার ক্লিপিং</span>
                   </div>
                   {zoomArticle.category && (
-                    <span className="text-[10px] font-black text-[#b91c1c] uppercase">
+                    <span className="text-[10px] font-black text-[#d91e2b] uppercase">
                       ■ {zoomArticle.category}
                     </span>
                   )}
-                  <h2 className="font-serif text-xl sm:text-2xl font-black text-slate-900 leading-snug">
+                  <h2
+                    style={{ fontFamily: "'Noto Serif Bengali', 'SolaimanLipi', serif" }}
+                    className="text-xl sm:text-2xl font-black text-[#1A1A1A] leading-snug"
+                  >
                     {zoomArticle.title}
                   </h2>
                   {zoomArticle.author && (
@@ -871,10 +1030,13 @@ export default function EpaperPage() {
                     <img
                       src={zoomArticle.imageUrl}
                       alt={zoomArticle.title}
-                      className="w-full max-h-64 object-cover border border-slate-300"
+                      className="w-full h-auto max-h-80 object-contain border border-slate-400"
                     />
                   )}
-                  <p className="font-normal text-[13px] leading-[1.6] text-slate-900 whitespace-pre-line text-justify sm:columns-2 gap-4">
+                  <p
+                    style={{ fontSize: `${Math.max(12, articleFontSize - 1)}px` }}
+                    className="font-normal leading-[1.65] text-[#1A1A1A] whitespace-pre-line text-justify sm:columns-2 gap-4"
+                  >
                     {zoomFullBody || zoomArticle.excerpt}
                   </p>
                 </div>
@@ -883,7 +1045,10 @@ export default function EpaperPage() {
                   <span className="text-xs font-bold text-[color:var(--theme-brand)]">
                     {zoomArticle.category || 'সংবাদ'}
                   </span>
-                  <h2 className="font-serif text-xl sm:text-2xl font-black text-[color:var(--theme-text-title)] leading-snug">
+                  <h2
+                    style={{ fontFamily: "'Noto Serif Bengali', 'SolaimanLipi', serif" }}
+                    className="text-xl sm:text-2xl font-black text-[color:var(--theme-text-title)] leading-snug"
+                  >
                     {zoomArticle.title}
                   </h2>
                   {zoomArticle.subtitle && (
@@ -901,10 +1066,13 @@ export default function EpaperPage() {
                     <img
                       src={zoomArticle.imageUrl}
                       alt={zoomArticle.title}
-                      className="w-full max-h-72 object-cover border border-[var(--theme-card-border)]"
+                      className="w-full h-auto max-h-96 object-contain border border-[var(--theme-card-border)]"
                     />
                   )}
-                  <p className="font-normal text-sm leading-[1.85] text-[color:var(--theme-text-body)] whitespace-pre-line text-justify">
+                  <p
+                    style={{ fontSize: `${articleFontSize}px` }}
+                    className="font-normal leading-[1.85] text-[color:var(--theme-text-body)] whitespace-pre-line text-justify"
+                  >
                     {zoomFullBody || zoomArticle.excerpt}
                   </p>
                   {zoomLoading && (
@@ -941,7 +1109,7 @@ export default function EpaperPage() {
         </div>
       )}
 
-      {/* ৫. কালবেলা-স্টাইল হটস্পট রিডার মোডাল */}
+      {/* ৫. অপশন ২: হটস্পট রিডার মোডাল */}
       {activeHotspot && activeHotspot.page.pageImageUrl && (
         <div
           className="print:hidden fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-2.5 sm:p-5 backdrop-blur-xs"
@@ -1016,9 +1184,14 @@ export default function EpaperPage() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 bg-white text-slate-900">
+            <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 bg-[#FAF9F6] text-[#1A1A1A]">
               <div className="flex items-center justify-between border-b-2 border-slate-900 pb-1.5 text-xs font-bold">
-                <span className="font-serif font-black text-lg text-[#c8102e]">{orgNameBn}</span>
+                <span
+                  style={{ fontFamily: "'Noto Serif Bengali', 'SolaimanLipi', serif" }}
+                  className="font-black text-lg text-[#c8102e]"
+                >
+                  {orgNameBn}
+                </span>
                 <span className="text-slate-600">
                   {selectedDate} · পাতা {toBnDigits(activeHotspot.page.pageNumber)}
                 </span>
@@ -1046,7 +1219,10 @@ export default function EpaperPage() {
                       {activeHotspot.hotspot.category}
                     </span>
                   )}
-                  <h2 className="font-serif text-xl sm:text-2xl font-black leading-snug text-slate-900">
+                  <h2
+                    style={{ fontFamily: "'Noto Serif Bengali', 'SolaimanLipi', serif" }}
+                    className="text-xl sm:text-2xl font-black leading-snug text-[#1A1A1A]"
+                  >
                     {activeHotspot.hotspot.title}
                   </h2>
                   {activeHotspot.hotspot.author && (
@@ -1054,7 +1230,7 @@ export default function EpaperPage() {
                       প্রতিবেদক: {activeHotspot.hotspot.author}
                     </p>
                   )}
-                  <p className="font-normal text-sm leading-[1.85] text-slate-800 whitespace-pre-line text-justify">
+                  <p className="font-normal text-sm leading-[1.85] text-[#1A1A1A] whitespace-pre-line text-justify">
                     {hotspotFullBody ||
                       activeHotspot.hotspot.body ||
                       'এই সংবাদের বিস্তারিত টেক্সট এখনো যুক্ত করা হয়নি। ইমেজ ভিউ থেকে পড়ুন।'}
@@ -1093,10 +1269,12 @@ export default function EpaperPage() {
         </div>
       )}
 
-      <div className="print:hidden">
-        <SiteFooter />
-        <BackToTop />
-      </div>
+      {!isFullscreen && (
+        <div className="print:hidden">
+          <SiteFooter />
+          <BackToTop />
+        </div>
+      )}
     </>
   )
 }
