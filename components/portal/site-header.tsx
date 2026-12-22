@@ -728,13 +728,14 @@ export function SiteHeader() {
     ]
 
     const newsChildren: MenuItem[] = [
+      { id: 'news-epaper', label: pick('ই-পেপার (ডিজিটাল পত্রিকা)', 'E-Paper'), icon: Newspaper, iconClass: 'bg-rose-600 text-white', href: '/epaper' },
       ...(isVisible('news-campus') ? [{ id: 'news-campus', label: getLabel('news-campus', 'ক্যাম্পাস সংবাদ', 'Campus News'), icon: Newspaper, iconClass: 'bg-amber-500/80 text-white', href: '/news' }] : []),
       ...(isVisible('official-posts') ? [{ id: 'news-official-posts', label: getLabel('official-posts', 'দাপ্তরিক পোস্ট / Official post', 'Official Post'), icon: FileCheck2, iconClass: 'bg-cyan-700 text-white', href: '/official-posts' }] : []),
       ...(isVisible('news-notices') ? [{ id: 'news-notices', label: getLabel('news-notices', 'ডিজিটাল নোটিশ', 'Digital Notices'), icon: Bell, iconClass: 'bg-emerald-600 text-white', href: '/notices' }] : []),
       ...(isVisible('news-gallery') ? [{ id: 'news-gallery', label: getLabel('news-gallery', 'ফটো ও ভিডিও গ্যালারি', 'Photo & Video Gallery'), icon: Camera, iconClass: 'bg-cyan-600 text-white', href: '/gallery' }] : []),
       ...(isVisible('news-timeline') ? [{ id: 'news-timeline', label: getLabel('news-timeline', 'ক্যাম্পাস টাইমলাইন', 'Campus Timeline'), icon: Clock, iconClass: 'bg-purple-600 text-white', href: '/timeline' }] : []),
       ...(isVisible('news-factcheck') ? [{ id: 'news-factcheck', label: getLabel('news-factcheck', 'ফ্যাক্ট-চেক ডেস্ক', 'Fact-Check Desk'), icon: ShieldAlert, iconClass: 'bg-rose-600 text-white', href: '/fact-check' }] : []),
-      ...(isVisible('news-publications') ? [{ id: 'news-publications', label: getLabel('news-publications', 'প্রকাশনা ও ই-পেপার', 'Publications & E-Paper'), icon: BookOpen, iconClass: 'bg-indigo-600 text-white', href: '/publications' }] : []),
+      ...(isVisible('news-publications') ? [{ id: 'news-publications', label: getLabel('news-publications', 'প্রকাশনা ও সংরক্ষণাগার', 'Publications & Archive'), icon: BookOpen, iconClass: 'bg-indigo-600 text-white', href: '/publications' }] : []),
       ...(isVisible('news-reels') ? [{ id: 'news-reels', label: getLabel('news-reels', 'রিলস ও ভিডিও হাব', 'Reels & Video Hub'), badge: 'LIVE', icon: Film, iconClass: 'bg-rose-600 text-white', href: '/reels' }] : []),
       ...(isVisible('news-stories') ? [{ id: 'news-stories', label: getLabel('news-stories', 'ক্যাম্পাস স্টোরিজ', 'Campus Stories'), icon: Sparkles, iconClass: 'bg-fuchsia-600 text-white', href: '/stories' }] : []),
       ...(isVisible('news-polls') ? [{ id: 'news-polls', label: getLabel('news-polls', 'ক্যাম্পাস জরিপ', 'Campus Polls'), icon: Vote, iconClass: 'bg-cyan-600 text-white', href: '/polls' }] : []),
@@ -784,10 +785,18 @@ export function SiteHeader() {
     return [
       ...(isVisible('home') ? [{ id: 'home', label: getLabel('home', 'হোম', 'Home'), icon: Home, iconClass: 'bg-blue-600 text-white', href: '/' }] : []),
       {
+        id: 'epaper-main',
+        label: pick('ই-পেপার', 'E-Paper'),
+        sublabel: pick('দৈনিক, সাপ্তাহিক ও মাসিক সংস্করণ', 'Daily, Weekly & Monthly Editions'),
+        badge: 'NEW',
+        icon: Newspaper,
+        iconClass: 'bg-rose-600 text-white',
+        href: '/epaper',
+      },
+      {
         id: 'digital-calendar',
         label: pick('ডিজিটাল ক্যালেন্ডার ও সময়সূচি', 'Digital Calendar & Schedule'),
         sublabel: pick('ক্যালেন্ডার, নামাজ, রমজান, হিজরি, দিবস, কিবলা', 'MBSTU Calendar, Namaz, Ramadan, Hijri'),
-        badge: 'NEW',
         icon: CalendarDays,
         iconClass: 'bg-emerald-600 text-white',
         children: calendarChildren,
@@ -818,7 +827,7 @@ export function SiteHeader() {
         href: categoryChildren.length > 0 ? undefined : '/categories',
       },
       ...(isVisible('official-posts') ? [{ id: 'official-posts', label: getLabel('official-posts', 'দাপ্তরিক পোস্ট / Official post', 'Official Post'), icon: FileCheck2, iconClass: 'bg-cyan-700 text-white', href: '/official-posts' }] : []),
-      { id: 'epaper-publications', label: pick('ই-পেপার ও প্রকাশনা', 'E-Paper & Publications'), icon: BookOpen, iconClass: 'bg-emerald-600 text-white', href: '/publications' },
+      { id: 'epaper-publications', label: pick('প্রকাশনা ও সংরক্ষণাগার', 'Publications & Archive'), icon: BookOpen, iconClass: 'bg-emerald-600 text-white', href: '/publications' },
       { id: 'global-search', label: pick('সংবাদ অনুসন্ধান', 'Search News'), icon: Search, iconClass: 'bg-cyan-600 text-white', href: '/search' },
       {
         id: 'saved-bookmarks',
@@ -1087,14 +1096,20 @@ export function SiteHeader() {
       },
       {
         id: 'group-papers',
-        label: pick('ই-পেপার ও পত্রিকা', 'E-Paper & Press'),
+        label: pick('পত্রিকা ও প্রকাশনা', 'Press & Archive'),
         accentClass: 'text-[var(--theme-brand)]',
         items: [
+          {
+            id: 'papers-epaper-live',
+            label: pick('ই-পেপার', 'E-Paper'),
+            href: '/epaper',
+            active: pathname === '/epaper',
+          },
           ...(isVisible('news-publications')
             ? [
                 {
-                  id: 'papers-epaper',
-                  label: getLabel('news-publications', 'ই-পেপার ও প্রকাশনা', 'E-Paper & Publications'),
+                  id: 'papers-publications',
+                  label: getLabel('news-publications', 'প্রকাশনা ও সংরক্ষণাগার', 'Publications & Archive'),
                   href: '/publications',
                   active: pathname === '/publications',
                 },
@@ -1232,6 +1247,15 @@ export function SiteHeader() {
                 className="home-category-nav-link shrink-0 px-3 py-2.5 text-[14px] sm:text-sm font-black text-[#c8102e] whitespace-nowrap"
               >
                 {pick('সর্বশেষ', 'Latest')}
+              </Link>
+
+              <Link
+                href="/epaper"
+                onClick={() => setOpenGroupId(null)}
+                aria-current={pathname === '/epaper' ? 'page' : undefined}
+                className="home-category-nav-link shrink-0 px-3 py-2.5 text-[14px] sm:text-sm font-black text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
+              >
+                {pick('ই-পেপার', 'E-Paper')}
               </Link>
 
               {navGroups.map((group) => {
