@@ -202,7 +202,6 @@ export function stripHtmlToCleanText(raw?: string | null): string {
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
-    // ছাপা পত্রিকার কলামে কাঁচা ওয়েব লিংক না দেখাতে URL পরিষ্কার করা
     .replace(/https?:\/\/\S+/gi, '')
     .replace(/\bwww\.\S+/gi, '')
     .replace(/[ \t]+/g, ' ')
@@ -210,17 +209,21 @@ export function stripHtmlToCleanText(raw?: string | null): string {
     .trim()
 }
 
-export function truncateNewspaperText(text: string, maxChars = 720): string {
+export function truncateNewspaperText(text: string, maxChars = 1600): string {
   const clean = stripHtmlToCleanText(text)
   if (clean.length <= maxChars) return clean
   const cut = clean.slice(0, maxChars)
+  const lastSentence = Math.max(cut.lastIndexOf('।'), cut.lastIndexOf('.'))
+  if (lastSentence > maxChars * 0.65) {
+    return cut.slice(0, lastSentence + 1)
+  }
   const lastSpace = cut.lastIndexOf(' ')
   return `${lastSpace > maxChars * 0.6 ? cut.slice(0, lastSpace) : cut}…`
 }
 
 function extractBulletHighlights(rawText: string, maxBullets = 3): string[] {
   const clean = stripHtmlToCleanText(rawText)
-  if (clean.length < 260) return []
+  if (clean.length < 320) return []
   const sentences = clean
     .split(/[।\n!?]+/)
     .map((s) => s.trim())
@@ -293,31 +296,34 @@ function postToArticleItem(
   } = {}
 ): EpaperArticleItem {
   const rawBody = post.body || post.summary || post.heading || ''
-  const maxChars = options.maxChars ?? 640
+  const maxChars = options.maxChars ?? 1400
   const truncated = truncateNewspaperText(rawBody, maxChars)
 
-  const shortHeadingKicker =
-    post.heading &&
-    post.heading !== post.title &&
-    post.heading.trim().length >= 4 &&
-    post.heading.trim().length <= 34
-      ? post.heading.trim()
+  const headingClean = post.heading ? stripHtmlToCleanText(post.heading) : ''
+  const isShortKicker =
+    headingClean.length >= 4 && headingClean.length <= 36 && headingClean !== post.title.trim()
+
+  // উপশিরোনাম (heading) ছবির নিচে ক্যাপশন হিসেবে আর কখনো বসবে না
+  const showSubtitle =
+    headingClean.length > 36 &&
+    headingClean.length <= 130 &&
+    headingClean !== post.title.trim()
+      ? headingClean
       : null
 
   return {
     id: `art-${post.id}-${Math.random().toString(36).slice(2, 6)}`,
     postId: post.id,
     title: post.title,
-    subtitle:
-      post.heading && post.heading !== post.title && !shortHeadingKicker ? post.heading : null,
-    kicker: options.kicker ?? shortHeadingKicker ?? (post.category || null),
+    subtitle: showSubtitle,
+    kicker: options.kicker ?? (isShortKicker ? headingClean : post.category || null),
     author: post.author || 'মাভাবিপ্রবি প্রতিনিধি',
     category: post.category || 'ক্যাম্পাস সংবাদ',
     excerpt: truncated,
     highlights: options.includeHighlights ? extractBulletHighlights(rawBody, 3) : null,
     jumpNote: options.jumpNote ?? null,
     imageUrl: options.omitImage ? null : post.image_url || null,
-    imageCaption: options.omitImage ? null : post.heading || null,
+    imageCaption: null,
     span: options.span || 'normal',
     colSpan: options.colSpan,
     highlightColor: options.highlightColor || 'none',
@@ -349,7 +355,7 @@ export function autoGenerateEpaperEdition(
     return !isNaN(t) && t <= targetMs && t >= minMs
   })
 
-  const pool = inWindow.length >= 24 ? inWindow : visible.slice(0, 120)
+  const pool = inWindow.length >= 24 ? inWindow : visible.slice(0, 140)
   const requestedPages = Math.max(2, Math.min(16, options.maxPages || 6))
 
   const pages: EpaperPage[] = []
@@ -389,14 +395,14 @@ export function autoGenerateEpaperEdition(
     return combined
   }
 
-  // পাতা ১: প্রথম পাতা
-  const frontPosts = takeBalanced(() => true, 10)
+  // পাতা ১: প্রথম পাতা — ১১টি সম্পূর্ণ সংবাদ (লিড + সেকেন্ড লিড + সাইডবক্স + ৮টি নিচের কলামে)
+  const frontPosts = takeBalanced(() => true, 11)
   let leadContinuationPost: Post | null = null
 
   if (frontPosts.length > 0) {
     usedTitles.add('প্রথম পাতা')
     const leadRawClean = stripHtmlToCleanText(frontPosts[0].body || frontPosts[0].summary || '')
-    const hasLeadContinuation = leadRawClean.length > 1050
+    const hasLeadContinuation = leadRawClean.length > 1800
     if (hasLeadContinuation) leadContinuationPost = frontPosts[0]
 
     pages.push({
@@ -410,7 +416,7 @@ export function autoGenerateEpaperEdition(
           return postToArticleItem(p, {
             span: 'lead',
             colSpan: 5,
-            maxChars: 1150,
+            maxChars: hasLeadContinuation ? 1750 : 2500,
             includeHighlights: true,
             jumpNote: hasLeadContinuation ? '▶ পৃষ্ঠা ২ ক. ১' : null,
           })
@@ -419,7 +425,7 @@ export function autoGenerateEpaperEdition(
           return postToArticleItem(p, {
             span: 'second-lead',
             colSpan: 3,
-            maxChars: 580,
+            maxChars: 1200,
             includeHighlights: true,
           })
         }
@@ -428,32 +434,26 @@ export function autoGenerateEpaperEdition(
             span: 'box',
             colSpan: 3,
             highlightColor: 'sky',
-            maxChars: 420,
-          })
-        }
-        if (idx >= 3 && idx <= 6) {
-          return postToArticleItem(p, {
-            span: 'normal',
-            colSpan: 2,
-            maxChars: 640,
+            maxChars: 900,
           })
         }
         if (idx === 7 || idx === 8) {
           return postToArticleItem(p, {
             span: 'wide',
             colSpan: 3,
-            maxChars: 740,
+            maxChars: 1500,
           })
         }
         return postToArticleItem(p, {
           span: 'normal',
           colSpan: 2,
-          maxChars: 640,
+          maxChars: 1350,
         })
       }),
     })
   }
 
+  // ইনার পাতা (প্রতি পাতায় ১০-১১টি সম্পূর্ণ সংবাদ)
   const addThemedPage = (
     title: string,
     layout: EpaperPageLayout,
@@ -462,7 +462,7 @@ export function autoGenerateEpaperEdition(
   ) => {
     if (pages.length >= requestedPages - 1) return
     const frontIds = new Set(frontPosts.map((fp) => fp.id))
-    const chunk = takeBalanced(predicate, 8, frontIds)
+    const chunk = takeBalanced(predicate, 10, frontIds)
     if (chunk.length === 0) return
 
     usedTitles.add(title)
@@ -474,7 +474,7 @@ export function autoGenerateEpaperEdition(
           postToArticleItem(p, {
             span: 'lead',
             colSpan: 5,
-            maxChars: 1100,
+            maxChars: 2400,
             includeHighlights: true,
           })
         )
@@ -487,7 +487,7 @@ export function autoGenerateEpaperEdition(
             span: extraSideBox ? 'normal' : 'box',
             colSpan: extraSideBox ? 2 : 3,
             highlightColor: extraSideBox ? 'none' : layout === 'editorial' ? 'amber' : 'sky',
-            maxChars: extraSideBox ? 600 : 440,
+            maxChars: extraSideBox ? 1200 : 1000,
           })
         )
       } else if (idx === 2 || idx === 3) {
@@ -495,7 +495,7 @@ export function autoGenerateEpaperEdition(
           postToArticleItem(p, {
             span: 'wide',
             colSpan: 4,
-            maxChars: 720,
+            maxChars: 1500,
           })
         )
       } else {
@@ -503,7 +503,7 @@ export function autoGenerateEpaperEdition(
           postToArticleItem(p, {
             span: 'normal',
             colSpan: 2,
-            maxChars: 620,
+            maxChars: 1350,
           })
         )
       }
@@ -531,7 +531,7 @@ export function autoGenerateEpaperEdition(
         category: leadContinuationPost.category || 'ক্যাম্পাস',
         excerpt: stripHtmlToCleanText(
           leadContinuationPost.body || leadContinuationPost.summary || ''
-        ).slice(950, 1650),
+        ).slice(1650, 3200),
         span: 'box',
         colSpan: 3,
         highlightColor: 'amber',
@@ -554,7 +554,7 @@ export function autoGenerateEpaperEdition(
     /জাতীয়|রাজনীতি|সারাদেশ|আইন|আদালত|পরিবহন|নির্বাচন/i.test(p.category || '')
   )
 
-  // পাতা ৪ ও ৫: ৬-পাতার সংস্করণে ৪=সম্পাদকীয় ও অর্থনীতি, ৫=খেলা, সংস্কৃতি ও ফিচার; বড় সংস্করণে আলাদা পাতা
+  // পাতা ৪ ও ৫
   if (requestedPages <= 6) {
     addThemedPage('সম্পাদকীয় ও অর্থনীতি', 'editorial', (p) =>
       /সম্পাদক|মতামত|বিশ্লেষণ|অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|কলাম|সাক্ষাৎকার/i.test(
@@ -604,7 +604,7 @@ export function autoGenerateEpaperEdition(
   ]
   let cIdx = 0
   while (pages.length < requestedPages - 1) {
-    const chunk = takeBalanced(() => true, 7)
+    const chunk = takeBalanced(() => true, 10)
     if (chunk.length === 0) break
 
     let sectionTitle = ''
@@ -631,7 +631,7 @@ export function autoGenerateEpaperEdition(
           span: idx === 0 ? 'lead' : idx === 1 ? 'box' : idx <= 3 ? 'wide' : 'normal',
           colSpan: idx === 0 ? 5 : idx === 1 ? 3 : idx <= 3 ? 4 : 2,
           highlightColor: idx === 1 ? 'rose' : 'none',
-          maxChars: idx === 0 ? 1050 : 600,
+          maxChars: idx === 0 ? 2200 : 1350,
           includeHighlights: idx === 0,
         })
       ),
@@ -640,7 +640,7 @@ export function autoGenerateEpaperEdition(
 
   // শেষ পৃষ্ঠা
   const frontIds = new Set(frontPosts.map((fp) => fp.id))
-  const backPosts = takeBalanced(() => true, 8, frontIds)
+  const backPosts = takeBalanced(() => true, 10, frontIds)
 
   if (pages.length < requestedPages || pages.length === 1) {
     pages.push({
@@ -654,7 +654,7 @@ export function autoGenerateEpaperEdition(
           span: idx === 0 ? 'lead' : idx === 1 ? 'box' : idx <= 3 ? 'wide' : 'normal',
           colSpan: idx === 0 ? 5 : idx === 1 ? 3 : idx <= 3 ? 4 : 2,
           highlightColor: idx === 1 ? 'emerald' : 'none',
-          maxChars: idx === 0 ? 1080 : 600,
+          maxChars: idx === 0 ? 2300 : 1350,
           includeHighlights: idx === 0,
         })
       ),
