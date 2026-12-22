@@ -27,7 +27,7 @@ export type EpaperPageLayout =
   | 'sports'
   | 'back'
 
-export type EpaperHighlightColor = 'none' | 'sky' | 'amber' | 'rose' | 'emerald'
+export type EpaperHighlightColor = 'none' | 'sky' | 'amber' | 'rose' | 'emerald' | 'slate'
 
 export type EpaperPageMode = 'dynamic' | 'image'
 
@@ -62,6 +62,8 @@ export interface EpaperArticleItem {
   jumpTargetPage?: number | null
   imageUrl?: string | null
   imageCaption?: string | null
+  photoCredit?: string | null
+  hasDropCap?: boolean
   span?: 'lead' | 'second-lead' | 'wide' | 'normal' | 'box' | 'anchor'
   colSpan?: 1 | 2 | 3 | 4 | 5 | 6 | 8
   highlightColor?: EpaperHighlightColor
@@ -124,8 +126,8 @@ export interface EpaperTemplateMeta {
 export const EPAPER_TEMPLATES: EpaperTemplateMeta[] = [
   {
     id: 'prothom-alo',
-    nameBn: 'প্রথম আলো স্টাইল',
-    subtitleBn: 'অফ-হোয়াইট নিউজপ্রিন্ট (#FAF9F6), স্কাইবক্স ও Noto Serif Bengali',
+    nameBn: 'প্রথম আলো আধুনিক',
+    subtitleBn: 'নিউজপ্রিন্ট শেডিং (#FAF9F6), স্কাইবক্স ও Noto Serif Bengali',
     accentHex: '#d91e2b',
     secondaryHex: '#0f766e',
     headerBgHex: '#FAF9F6',
@@ -246,11 +248,11 @@ function splitAtSentenceBoundary(text: string, approxChars: number): [string, st
 
 function extractBulletHighlights(rawText: string, maxBullets = 3): string[] {
   const clean = stripHtmlToCleanText(rawText)
-  if (clean.length < 320) return []
+  if (clean.length < 280) return []
   const sentences = clean
     .split(/[।\n!?]+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 25 && s.length <= 92)
+    .filter((s) => s.length >= 25 && s.length <= 95)
 
   if (sentences.length < 2) return []
   return sentences.slice(0, maxBullets)
@@ -317,6 +319,7 @@ function postToArticleItem(
     kicker?: string | null
     customBody?: string | null
     isHeadlineOnly?: boolean
+    hasDropCap?: boolean
     omitImage?: boolean
   } = {}
 ): EpaperArticleItem {
@@ -335,17 +338,39 @@ function postToArticleItem(
       ? headingClean
       : null
 
+  // সাংবাদিক বাইলাইনে পেশাদার বুলেট পয়েন্ট (যেমন: ■ নিজস্ব প্রতিবেদক)
+  let formattedAuthor = post.author?.trim() || 'নিজস্ব প্রতিবেদক'
+  if (!formattedAuthor.startsWith('■')) {
+    formattedAuthor = `■ ${formattedAuthor}`
+  }
+
+  // সংবাদের ধরন অনুযায়ী স্বয়ংক্রিয় কালার শেডিং ও ফটো ক্রেডিট
+  let dynamicHighlightColor: EpaperHighlightColor = options.highlightColor || 'none'
+  const cat = (post.category || '').toLowerCase()
+  if (dynamicHighlightColor === 'none' && !options.isHeadlineOnly) {
+    if (/মতামত|সম্পাদকীয়|কলাম|বিশ্লেষণ/.test(cat)) {
+      dynamicHighlightColor = 'amber'
+    } else if (/চাকরি|বিজ্ঞপ্তি|স্কলারশিপ/.test(cat)) {
+      dynamicHighlightColor = 'sky'
+    } else if (/বিশেষ|অনুসন্ধান|জরুরি/.test(cat)) {
+      dynamicHighlightColor = 'rose'
+    }
+  }
+
+  const assignedPhotoCredit = post.image_url ? 'ছবি: মাভাবিপ্রবি রিপোর্টার্স ইউনিটি' : null
+
   return {
     id: `art-${post.id}-${Math.random().toString(36).slice(2, 6)}`,
     postId: post.id,
     title: post.title,
     subtitle: showSubtitle,
     kicker: options.kicker ?? (isShortKicker ? headingClean : post.category || null),
-    author: post.author || 'মাভাবিপ্রবি প্রতিনিধি',
+    author: formattedAuthor,
     category: post.category || 'ক্যাম্পাস সংবাদ',
     excerpt: options.isHeadlineOnly ? '' : cleanFull,
     fullExcerpt: cleanFull,
     isHeadlineOnly: Boolean(options.isHeadlineOnly),
+    hasDropCap: options.hasDropCap ?? (options.span === 'lead' && !options.isHeadlineOnly),
     highlights:
       !options.isHeadlineOnly && options.includeHighlights
         ? extractBulletHighlights(rawBody, 3)
@@ -354,9 +379,10 @@ function postToArticleItem(
     jumpTargetPage: options.jumpTargetPage ?? null,
     imageUrl: options.omitImage ? null : post.image_url || null,
     imageCaption: null,
+    photoCredit: assignedPhotoCredit,
     span: options.span || 'normal',
     colSpan: options.colSpan,
-    highlightColor: options.highlightColor || 'none',
+    highlightColor: dynamicHighlightColor,
   }
 }
 
@@ -494,12 +520,12 @@ export function autoGenerateEpaperEdition(
           colSpan: idx === 0 ? 5 : idx === 1 ? 3 : 2,
           highlightColor: idx === 1 ? (layout === 'editorial' ? 'amber' : 'sky') : 'none',
           includeHighlights: idx === 0,
+          hasDropCap: idx === 0,
         })
       ),
     })
   }
 
-  // পাতা ২: ক্যাম্পাস ও বিস্তারিত সংবাদ
   addDetailPage(
     'ক্যাম্পাস ও বিস্তারিত সংবাদ',
     'news',
@@ -612,7 +638,6 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // শেষ পৃষ্ঠা
   const backPosts = takeByStrictBudget(() => true, 6000, 7000, 3, 8)
   const backPageNum = detailPages.length + 2
   pageBuckets.push(backPosts)
@@ -637,11 +662,11 @@ export function autoGenerateEpaperEdition(
         colSpan: idx === 0 ? 5 : idx === 1 ? 3 : 2,
         highlightColor: idx === 1 ? 'emerald' : 'none',
         includeHighlights: idx === 0,
+        hasDropCap: idx === 0,
       })
     ),
   })
 
-  // পাতা ১-এ ক্যাটাগরি বৈচিত্র্যের জন্য রাউন্ড-রবিন
   const interleaved: Post[] = []
   const seenShowcase = new Set<string>()
   const maxBucketLen = Math.max(0, ...pageBuckets.map((b) => b.length))
@@ -680,7 +705,6 @@ export function autoGenerateEpaperEdition(
       colSpan,
       highlightColor,
       isHeadlineOnly: true,
-      // 'ক.' এর বদলে পরিষ্কার বাংলা 'কলাম'
       jumpNote: `পৃষ্ঠা ${toBnDigits(loc.page)}, কলাম ${toBnDigits(loc.col)} →`,
       jumpTargetPage: loc.page,
     })
