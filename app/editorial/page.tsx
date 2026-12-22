@@ -65,8 +65,8 @@ export default async function EditorialPage({
   const tabCls = (on: boolean) =>
     `shrink-0 inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-bold transition-all ${
       on
-        ? 'border-cyan-300/60 bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md'
-        : 'border-white/20 bg-white/10 text-white/80 hover:bg-white/20'
+        ? 'border-[var(--theme-brand)] bg-[var(--theme-brand)] text-[var(--theme-brand-contrast,white)] shadow-md'
+        : 'border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] text-[var(--theme-text-body)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)]'
     }`
 
   return (
@@ -78,7 +78,7 @@ export default async function EditorialPage({
           <div className="px-4 md:px-0 space-y-4">
             <BackNavigation items={[{ label: 'সম্পাদকীয়, ফিচার ও মতামত' }]} />
 
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-blue-950 text-white p-6 sm:p-10 shadow-2xl border border-white/20">
+            <div className="hero-daylight-dark-surface relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-blue-950 text-white p-6 sm:p-10 shadow-2xl border border-white/20">
               {banner.eyebrow && (
                 <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-cyan-400 text-slate-950 font-bold text-xs uppercase tracking-wider mb-2 shadow">
                   <Feather className="size-3.5" />
@@ -89,7 +89,7 @@ export default async function EditorialPage({
                 {banner.title || 'সম্পাদকীয়, ফিচার ও মুক্তমত'}
               </h1>
               {banner.subtitle && (
-                <p className="text-white/80 text-xs sm:text-sm font-medium mt-1.5 max-w-2xl leading-relaxed">
+                <p className="text-white/85 text-xs sm:text-sm font-medium mt-1.5 max-w-2xl leading-relaxed">
                   {banner.subtitle}
                 </p>
               )}
@@ -112,7 +112,6 @@ export default async function EditorialPage({
             </div>
 
             <SectionHeading
-              inverted
               eyebrow="Columns, Features & Opinions"
               title={
                 activeTab === 'teachers'
@@ -129,25 +128,27 @@ export default async function EditorialPage({
             <NewsGrid posts={displayedPosts} />
           ) : (
             <div className="px-4 md:px-0">
-              <div className="glass-card p-12 text-center text-white space-y-2">
-                <div className="size-12 rounded-full bg-white/10 text-cyan-300 flex items-center justify-center mx-auto border border-white/20">
+              <div className="glass-card p-12 text-center space-y-2">
+                <div className="size-12 rounded-full bg-[var(--theme-brand-soft)] text-[var(--theme-brand)] flex items-center justify-center mx-auto border border-[var(--theme-card-border)]">
                   <Feather className="size-6" />
                 </div>
-                <p className="text-base font-bold text-white">এই বিভাগে এখনো কোনো কলাম বা ফিচার প্রকাশিত হয়নি।</p>
-                <p className="text-xs text-slate-300">
+                <p className="text-base font-bold text-[var(--theme-text-title)]">
+                  এই বিভাগে এখনো কোনো কলাম বা ফিচার প্রকাশিত হয়নি।
+                </p>
+                <p className="text-xs text-[var(--theme-text-muted)]">
                   শিক্ষকগণ বা রিপোর্টাররা “সম্পাদকীয় ও মতামত”, “ফিচার”, “বিশ্লেষণ” বা “মতামত” ক্যাটাগরিতে প্রকাশ করলেই এখানে দৃশ্যমান হবে।
                 </p>
               </div>
             </div>
           )}
 
-          <section className="px-4 md:px-0 pt-5 border-t border-white/15">
-            <div className="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-white">
+          <section className="px-4 md:px-0 pt-5 border-t border-[var(--theme-card-border)]">
+            <div className="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <h2 className="font-bold text-sm">
+                <h2 className="font-bold text-sm text-[var(--theme-text-title)]">
                   <Tx bn="সম্পাদনা, সংশোধনী ও স্পন্সরড কনটেন্ট" en="Editing, Corrections & Sponsored Content" />
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                <p className="mt-1 text-xs leading-relaxed text-[var(--theme-text-body)]">
                   <Tx
                     bn="ভুল সংশোধন, কপিরাইট ও বিজ্ঞাপন/স্পন্সরশিপ বিষয়ে আমাদের প্রকাশ্য নীতি দেখুন।"
                     en="Read our public policies on corrections, copyright, advertising and sponsorship."
@@ -156,14 +157,14 @@ export default async function EditorialPage({
               </div>
               <Link
                 href="/policies#corrections"
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-400/10 px-4 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-400/20"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-brand-soft)] px-4 py-2 text-xs font-bold text-[var(--theme-brand)] hover:border-[var(--theme-brand)]"
               >
                 <Tx bn="নীতিমালা দেখুন" en="View policies" /> <ArrowRight className="size-3.5" />
               </Link>
             </div>
           </section>
 
-          <div className="px-4 md:px-0 pt-6 border-t border-white/15">
+          <div className="px-4 md:px-0 pt-6 border-t border-[var(--theme-card-border)]">
             <BackNavigation fallbackHref="/" />
           </div>
         </div>
