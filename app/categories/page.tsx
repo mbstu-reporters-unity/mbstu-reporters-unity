@@ -46,14 +46,14 @@ export const metadata: Metadata = {
 }
 
 const BADGE_COLORS = [
-  'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30',
-  'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
-  'bg-blue-500/15 text-blue-600 dark:text-blue-300 border-blue-500/30',
-  'bg-purple-500/15 text-purple-600 dark:text-purple-300 border-purple-500/30',
-  'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30',
-  'bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border-cyan-500/30',
-  'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border-indigo-500/30',
-  'bg-teal-500/15 text-teal-600 dark:text-teal-300 border-teal-500/30',
+  'bg-amber-500/15 text-amber-700 [html:not([data-theme=\'daylight-light\']):not([data-theme=\'pure-frost\'])_&]:text-amber-300 border-amber-500/30',
+  'bg-emerald-500/15 text-emerald-700 [html:not([data-theme=\'daylight-light\']):not([data-theme=\'pure-frost\'])_&]:text-emerald-300 border-emerald-500/30',
+  'bg-blue-500/15 text-blue-700 [html:not([data-theme=\'daylight-light\']):not([data-theme=\'pure-frost\'])_&]:text-blue-300 border-blue-500/30',
+  'bg-purple-500/15 text-purple-700 [html:not([data-theme=\'daylight-light\']):not([data-theme=\'pure-frost\'])_&]:text-purple-300 border-purple-500/30',
+  'bg-rose-500/15 text-rose-700 [html:not([data-theme=\'daylight-light\']):not([data-theme=\'pure-frost\'])_&]:text-rose-300 border-rose-500/30',
+  'bg-cyan-500/15 text-cyan-700 [html:not([data-theme=\'daylight-light\']):not([data-theme=\'pure-frost\'])_&]:text-cyan-300 border-cyan-500/30',
+  'bg-indigo-500/15 text-indigo-700 [html:not([data-theme=\'daylight-light\']):not([data-theme=\'pure-frost\'])_&]:text-indigo-300 border-indigo-500/30',
+  'bg-teal-500/15 text-teal-700 [html:not([data-theme=\'daylight-light\']):not([data-theme=\'pure-frost\'])_&]:text-teal-300 border-teal-500/30',
 ]
 
 function pickCategoryIcon(name: string) {
@@ -106,29 +106,30 @@ export default async function CategoriesPage() {
           <BackNavigation items={[{ label: <Tx bn="সকল ক্যাটাগরি" en="All Categories" /> }]} />
 
           <div className="flex items-center justify-between gap-3 border-b border-[var(--theme-card-border)] pb-3">
-            <h1 className="font-serif text-xl sm:text-3xl font-bold text-[var(--theme-text-title)] flex items-center gap-2">
+            <h1 className="font-serif text-xl sm:text-3xl font-bold text-[color:var(--theme-text-title)] flex items-center gap-2">
               <LayoutGrid className="size-6 text-[var(--theme-brand)]" aria-hidden="true" />
               <span><Tx bn="ক্যাটাগরি" en="Categories" /></span>
             </h1>
             <Link
               href="/search"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-text-title)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] transition"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3.5 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)] hover:text-[var(--theme-brand)] transition"
             >
               <Search className="size-3.5" aria-hidden="true" />
               <span><Tx bn="খুঁজুন" en="Search" /></span>
             </Link>
           </div>
 
-          {/* ১. সংবাদের বিভাগসমূহ (আলোকিত দর্পণ স্টাইল ২-কলাম পিল গ্রিড) */}
+          {/* ১. সংবাদের বিভাগসমূহ (২-কলাম পিল গ্রিড) */}
           <section className="space-y-3" aria-labelledby="news-cats-heading">
             <h2 id="news-cats-heading" className="text-xs font-bold uppercase tracking-wider text-[var(--theme-brand)]">
               <Tx bn="সংবাদের বিভাগসমূহ" en="News Categories" />
             </h2>
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3">
-              {/* সর্বশেষ (হাইলাইটেড লাল/ব্র্যান্ড কার্ড) */}
+              {/* সর্বশেষ (হাইলাইটেড ব্র্যান্ড কার্ড) */}
               <Link
                 href="/news"
-                className="flex items-center gap-2.5 rounded-2xl border border-[var(--theme-brand)] bg-[var(--theme-brand)] p-3 text-[var(--theme-brand-contrast,white)] shadow-sm transition active:scale-[0.98]"
+                style={{ color: 'var(--theme-brand-contrast, #ffffff)' }}
+                className="hero-daylight-dark-surface flex items-center gap-2.5 rounded-2xl border border-[var(--theme-brand)] bg-[var(--theme-brand)] p-3 shadow-sm transition active:scale-[0.98]"
               >
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/20">
                   <Newspaper className="size-4.5" aria-hidden="true" />
@@ -145,7 +146,8 @@ export default async function CategoriesPage() {
                   <Link
                     key={cat}
                     href={`/category/${encodeURIComponent(cat)}`}
-                    className="flex items-center gap-2.5 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3 text-[var(--theme-text-title)] shadow-2xs transition hover:border-[var(--theme-brand)] active:scale-[0.98]"
+                    style={{ color: 'var(--theme-text-title)' }}
+                    className="flex items-center gap-2.5 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3 shadow-2xs transition hover:border-[var(--theme-brand)] active:scale-[0.98]"
                   >
                     <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl border ${badgeCls}`}>
                       <Icon className="size-4.5" aria-hidden="true" />
@@ -172,7 +174,8 @@ export default async function CategoriesPage() {
                   <Link
                     key={sec.href}
                     href={sec.href}
-                    className="flex items-center gap-2.5 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3 text-[var(--theme-text-title)] shadow-2xs transition hover:border-[var(--theme-brand)] active:scale-[0.98]"
+                    style={{ color: 'var(--theme-text-title)' }}
+                    className="flex items-center gap-2.5 rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3 shadow-2xs transition hover:border-[var(--theme-brand)] active:scale-[0.98]"
                   >
                     <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl border ${badgeCls}`}>
                       <Icon className="size-4.5" aria-hidden="true" />
