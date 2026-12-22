@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Clock, Newspaper, Quote, User } from 'lucide-react'
+import { Clock, Newspaper, Quote, User } from 'lucide-react'
 import {
   FREQUENCY_LABELS,
   formatEpaperMastheadDates,
@@ -72,14 +72,21 @@ function colSpanClass(cols: number, isMobileReader: boolean): string {
   }
 }
 
+/** প্রতি সারির কলামগুলোকে লেখার দৈর্ঘ্য অনুযায়ী ঠিক ৮ কলামে ব্যালেন্স করা (যাতে কোনো কলামের নিচে ফাঁকা না থাকে) */
 function packItemsInto8ColRows(
   items: EpaperArticleItem[]
 ): Array<Array<{ item: EpaperArticleItem; cols: number }>> {
+  const sorted = [...items].sort((a, b) => {
+    const scoreA = a.excerpt.length + (a.imageUrl ? 220 : 0)
+    const scoreB = b.excerpt.length + (b.imageUrl ? 220 : 0)
+    return scoreB - scoreA
+  })
+
   const rows: Array<Array<{ item: EpaperArticleItem; cols: number }>> = []
   let currentRow: Array<{ item: EpaperArticleItem; cols: number }> = []
   let currentSum = 0
 
-  for (const item of items) {
+  for (const item of sorted) {
     const desired =
       item.colSpan && [2, 3, 4, 5, 6, 8].includes(item.colSpan)
         ? item.colSpan
@@ -361,112 +368,98 @@ function ArticleCell({
   const tpl = getTemplateMeta(activeTemplate)
   const isLead = forceLeadLook || item.span === 'lead'
   const isSecondLead = !forceLeadLook && item.span === 'second-lead'
-  const isWide = !forceLeadLook && (item.span === 'wide' || item.span === 'anchor' || (assignedCols ?? 0) >= 3)
+  const isWide =
+    !forceLeadLook && (item.span === 'wide' || item.span === 'anchor' || (assignedCols ?? 0) >= 3)
   const isBox = !forceLeadLook && item.span === 'box'
 
   const headlineColor = getHeadlineColor(activeTemplate, isLead ? 'lead' : item.span, isBox)
 
-  // ১. লিড নিউজ (সম্পূর্ণ ছবি প্রদর্শনের জন্য h-auto object-contain)
+  // ১. লিড নিউজ (ছবি ডানে float-right ও বর্ডার ছবির গা ঘেঁষে — কোনো বাড়তি ফাঁকা জায়গা ও লিংক নেই)
   if (isLead && !isMobileReader) {
     const hasRightMedia = Boolean(item.imageUrl || (item.highlights && item.highlights.length > 0))
     return (
       <article
         onClick={() => onSelectArticle?.(item)}
-        className={`flex flex-col justify-between ${
-          onSelectArticle ? 'cursor-pointer hover:bg-amber-50/40 transition' : ''
-        }`}
+        className={onSelectArticle ? 'cursor-pointer hover:bg-amber-50/40 transition' : ''}
       >
-        <div>
-          {(item.kicker || item.category) && (
-            <span
-              style={{ color: tpl.accentHex }}
-              className="inline-block text-[10px] font-black tracking-wide mb-0.5 border-b border-slate-300 pb-0.5"
-            >
-              {item.kicker || item.category}
-            </span>
-          )}
-
-          <h3
-            style={{ color: headlineColor }}
-            className="font-serif font-black text-[34px] leading-[1.12] mb-2"
+        {(item.kicker || item.category) && (
+          <span
+            style={{ color: tpl.accentHex }}
+            className="inline-block text-[10px] font-black tracking-wide mb-0.5 border-b border-slate-300 pb-0.5"
           >
-            {item.title}
-          </h3>
+            {item.kicker || item.category}
+          </span>
+        )}
 
-          <div className="font-normal text-justify text-[11.5px] leading-[1.38] text-slate-900">
-            {hasRightMedia && (
-              <div className="float-right w-[57%] ml-3 mb-1.5 space-y-1.5">
-                {item.imageUrl && (
-                  <figure className="border border-slate-400 bg-slate-50">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      className="w-full h-auto max-h-[215px] object-contain block mx-auto"
-                    />
-                    {item.imageCaption && (
-                      <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-100 border-t border-slate-300 leading-tight">
-                        {item.imageCaption}
-                      </figcaption>
-                    )}
-                  </figure>
-                )}
+        <h3
+          style={{ color: headlineColor }}
+          className="font-serif font-black text-[34px] leading-[1.12] mb-2"
+        >
+          {item.title}
+        </h3>
 
-                {item.highlights && item.highlights.length > 0 && (
-                  <ul
-                    className={`border p-2 space-y-0.5 text-[10.5px] font-bold leading-snug text-left ${
-                      activeTemplate === 'jugantor'
-                        ? 'bg-[#e0f2fe]/85 border-[#38bdf8] text-slate-900'
-                        : 'bg-[#fef2f2]/90 border-rose-300 text-slate-900'
-                    }`}
-                  >
-                    {item.highlights.map((pt, i) => (
-                      <li key={i} className="flex items-start gap-1.5">
-                        <span
-                          style={{ color: tpl.accentHex }}
-                          className="shrink-0 leading-none mt-0.5"
-                        >
-                          ■
-                        </span>
-                        <span>{pt}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
+        <div className="font-normal text-justify text-[11.5px] leading-[1.38] text-slate-900">
+          {hasRightMedia && (
+            <div className="float-right w-[56%] ml-3 mb-1.5 space-y-1.5">
+              {item.imageUrl && (
+                <figure className="border border-slate-400 w-fit max-w-full ml-auto overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.imageUrl}
+                    alt={item.title}
+                    className="block max-w-full h-auto max-h-[215px] object-contain"
+                  />
+                  {item.imageCaption && (
+                    <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-100 border-t border-slate-300 leading-tight">
+                      {item.imageCaption}
+                    </figcaption>
+                  )}
+                </figure>
+              )}
 
-            {item.subtitle && (
-              <p className="text-[11.5px] font-bold text-slate-800 mb-1 leading-snug">
-                {item.subtitle}
-              </p>
-            )}
-            {item.author && (
-              <p className="text-[10px] font-bold text-slate-700 mb-1 inline-flex items-center gap-1">
-                <User className="size-2.5" />
-                <span>{item.author} ▸</span>
-              </p>
-            )}
-            <div className="whitespace-pre-line">{item.excerpt}</div>
-          </div>
+              {item.highlights && item.highlights.length > 0 && (
+                <ul
+                  className={`border p-2 space-y-0.5 text-[10.5px] font-bold leading-snug text-left ${
+                    activeTemplate === 'jugantor'
+                      ? 'bg-[#e0f2fe]/85 border-[#38bdf8] text-slate-900'
+                      : 'bg-[#fef2f2]/90 border-rose-300 text-slate-900'
+                  }`}
+                >
+                  {item.highlights.map((pt, i) => (
+                    <li key={i} className="flex items-start gap-1.5">
+                      <span
+                        style={{ color: tpl.accentHex }}
+                        className="shrink-0 leading-none mt-0.5"
+                      >
+                        ■
+                      </span>
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {item.subtitle && (
+            <p className="text-[11.5px] font-bold text-slate-800 mb-1 leading-snug">
+              {item.subtitle}
+            </p>
+          )}
+          {item.author && (
+            <p className="text-[10px] font-bold text-slate-700 mb-1 inline-flex items-center gap-1">
+              <User className="size-2.5" />
+              <span>{item.author} ▸</span>
+            </p>
+          )}
+          <div className="whitespace-pre-line">{item.excerpt}</div>
         </div>
 
-        <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-bold clear-both pt-0.5">
-          {item.jumpNote ? (
-            <span style={{ color: tpl.accentHex }}>{item.jumpNote}</span>
-          ) : (
-            <span />
-          )}
-          {onSelectArticle && (
-            <span
-              style={{ color: tpl.secondaryHex }}
-              className="inline-flex items-center gap-0.5 hover:underline"
-            >
-              <span>পড়ুন</span>
-              <ArrowRight className="size-2.5" />
-            </span>
-          )}
-        </div>
+        {item.jumpNote && (
+          <p style={{ color: tpl.accentHex }} className="mt-1 text-[10px] font-black clear-both">
+            {item.jumpNote}
+          </p>
+        )}
       </article>
     )
   }
@@ -480,13 +473,13 @@ function ArticleCell({
           onSelectArticle ? 'cursor-pointer hover:bg-amber-50/40 transition' : ''
         }`}
       >
-        <div className="col-span-3">
-          <figure className="border border-slate-400 bg-slate-50">
+        <div className="col-span-3 flex items-start justify-center">
+          <figure className="border border-slate-400 w-fit max-w-full overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={item.imageUrl}
               alt={item.title}
-              className="w-full h-auto max-h-[165px] object-contain block mx-auto"
+              className="block max-w-full h-auto max-h-[170px] object-contain"
             />
             {item.imageCaption && (
               <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-100 border-t border-slate-300 leading-tight">
@@ -496,197 +489,173 @@ function ArticleCell({
           </figure>
         </div>
 
-        <div className="col-span-5 flex flex-col justify-between">
-          <div>
-            {(item.kicker || item.category) && (
-              <span
-                style={{ color: tpl.accentHex }}
-                className="inline-block text-[10px] font-black tracking-wide mb-0.5"
-              >
-                {item.kicker || item.category}
-              </span>
-            )}
-            <h3
-              style={{ color: headlineColor }}
-              className="font-serif font-black text-[20px] leading-[1.18] mb-1"
+        <div className="col-span-5">
+          {(item.kicker || item.category) && (
+            <span
+              style={{ color: tpl.accentHex }}
+              className="inline-block text-[10px] font-black tracking-wide mb-0.5"
             >
-              {item.title}
-            </h3>
-            {item.author && (
-              <p className="text-[10px] font-bold text-slate-700 mb-0.5 inline-flex items-center gap-1">
-                <User className="size-2.5" />
-                <span>{item.author} ▸</span>
-              </p>
-            )}
-            <div className="font-normal text-justify text-[11.5px] leading-[1.38] text-slate-900 columns-2 gap-3.5 whitespace-pre-line">
-              {item.excerpt}
-            </div>
+              {item.kicker || item.category}
+            </span>
+          )}
+          <h3
+            style={{ color: headlineColor }}
+            className="font-serif font-black text-[20px] leading-[1.18] mb-1"
+          >
+            {item.title}
+          </h3>
+          {item.author && (
+            <p className="text-[10px] font-bold text-slate-700 mb-0.5 inline-flex items-center gap-1">
+              <User className="size-2.5" />
+              <span>{item.author} ▸</span>
+            </p>
+          )}
+          <div className="font-normal text-justify text-[11.5px] leading-[1.38] text-slate-900 columns-2 gap-3.5 whitespace-pre-line">
+            {item.excerpt}
           </div>
-          <div className="mt-1 flex items-center justify-between gap-2 text-[10px] font-bold">
-            {item.jumpNote ? (
-              <span style={{ color: tpl.accentHex }}>{item.jumpNote}</span>
-            ) : (
-              <span />
-            )}
-            {onSelectArticle && (
-              <span
-                style={{ color: tpl.secondaryHex }}
-                className="inline-flex items-center gap-0.5 hover:underline"
-              >
-                <span>পড়ুন</span>
-                <ArrowRight className="size-2.5" />
-              </span>
-            )}
-          </div>
+          {item.jumpNote && (
+            <p style={{ color: tpl.accentHex }} className="mt-1 text-[10px] font-black">
+              {item.jumpNote}
+            </p>
+          )}
         </div>
       </article>
     )
   }
 
-  // ৩. সাধারণ কলাম, সেকেন্ড লিড ও হাইলাইট বক্স (সব ছবি h-auto object-contain যাতে কিছুই না কাটে)
-  const useFloatedThumb =
+  // ৩. ওয়াইড কলাম (৩ বা ৪ কলাম), সাধারণ কলাম (২ কলাম), সেকেন্ড লিড ও হাইলাইট বক্স
+  // ২-কলামে বামে ছোট ফ্লোট ছবি, ৩-৪ কলামে ডানে মাঝারি ফ্লোট ছবি — কোনো ধূসর সাইডবার বা 'পড়ুন' লিংক ছাড়াই
+  const useSmallFloat =
     !isMobileReader && !isSecondLead && !isWide && !isBox && (assignedCols ?? 2) <= 2
+  const useWideFloat = !isMobileReader && isWide && !isBox && !isSecondLead
 
   return (
     <article
       onClick={() => onSelectArticle?.(item)}
-      className={`flex flex-col justify-between ${
+      className={`${
         isBox
           ? `border p-2.5 ${highlightBoxClasses(item.highlightColor, activeTemplate)}`
           : 'bg-transparent'
       } ${onSelectArticle ? 'cursor-pointer hover:bg-amber-50/40 transition' : ''}`}
     >
-      <div>
-        {(item.kicker || item.category) && (
-          <span
-            style={{ color: isBox ? 'inherit' : tpl.secondaryHex }}
-            className="inline-block text-[9.5px] font-black tracking-wide mb-0.5 opacity-95"
-          >
-            {isBox ? `■ ${item.kicker || item.category}` : item.kicker || item.category}
-          </span>
-        )}
-
-        <h3
-          style={{ color: headlineColor }}
-          className={`font-serif font-black leading-[1.16] mb-1 ${
-            isLead
-              ? 'text-[24px] sm:text-[30px]'
-              : isSecondLead
-                ? isMobileReader
-                  ? 'text-[19px] sm:text-[22px]'
-                  : 'text-[21px]'
-                : isWide
-                  ? 'text-[17.5px]'
-                  : isBox
-                    ? 'text-[15.5px]'
-                    : 'text-[15px]'
-          }`}
+      {(item.kicker || item.category) && (
+        <span
+          style={{ color: isBox ? 'inherit' : tpl.secondaryHex }}
+          className="inline-block text-[9.5px] font-black tracking-wide mb-0.5 opacity-95"
         >
-          {item.title}
-        </h3>
+          {isBox ? `■ ${item.kicker || item.category}` : item.kicker || item.category}
+        </span>
+      )}
 
-        {item.subtitle && (
-          <p className="text-[11px] font-bold text-slate-700 mb-1 leading-snug">
-            {item.subtitle}
-          </p>
-        )}
+      <h3
+        style={{ color: headlineColor }}
+        className={`font-serif font-black leading-[1.16] mb-1 ${
+          isLead
+            ? 'text-[24px] sm:text-[30px]'
+            : isSecondLead
+              ? isMobileReader
+                ? 'text-[19px] sm:text-[22px]'
+                : 'text-[21px]'
+              : isWide
+                ? 'text-[17.5px]'
+                : isBox
+                  ? 'text-[15.5px]'
+                  : 'text-[15px]'
+        }`}
+      >
+        {item.title}
+      </h3>
 
-        {isEditorial && !isBox && item.highlights && item.highlights.length > 0 && (
-          <div className="my-1.5 border-l-2 border-slate-800 pl-2 italic text-[11px] font-semibold text-slate-700 flex items-start gap-1">
-            <Quote className="size-3 shrink-0 mt-0.5 opacity-60" />
-            <span>{item.highlights[0]}</span>
-          </div>
-        )}
+      {item.subtitle && (
+        <p className="text-[11px] font-bold text-slate-700 mb-1 leading-snug">{item.subtitle}</p>
+      )}
 
-        {item.imageUrl && !useFloatedThumb && (
-          <figure className="mb-1.5 border border-slate-400 bg-slate-50">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={item.imageUrl}
-              alt={item.title}
-              className={`w-full h-auto object-contain block mx-auto ${
-                isLead
-                  ? 'max-h-[220px]'
-                  : isSecondLead
-                    ? 'max-h-[155px]'
-                    : isWide
-                      ? 'max-h-[140px]'
-                      : 'max-h-[125px]'
-              }`}
-            />
-            {item.imageCaption && !isBox && (
-              <figcaption className="px-1.5 py-0.5 text-[9px] font-normal text-slate-700 bg-slate-100 border-t border-slate-300 leading-tight line-clamp-1">
-                {item.imageCaption}
-              </figcaption>
-            )}
-          </figure>
-        )}
-
-        {!isEditorial && item.highlights && item.highlights.length > 0 && (
-          <ul
-            className={`my-1.5 border p-1.5 space-y-0.5 text-[10px] font-bold leading-snug ${
-              activeTemplate === 'jugantor'
-                ? 'bg-sky-50/85 border-sky-300 text-slate-900'
-                : 'bg-[#f1f5f9] border-slate-400 text-slate-900'
-            }`}
-          >
-            {item.highlights.map((pt, i) => (
-              <li key={i} className="flex items-start gap-1">
-                <span style={{ color: tpl.accentHex }} className="shrink-0 leading-none mt-0.5">
-                  ■
-                </span>
-                <span>{pt}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {item.author && (
-          <p className="text-[10px] font-bold text-slate-700 mb-0.5 inline-flex items-center gap-1">
-            <User className="size-2.5" />
-            <span>{item.author} ▸</span>
-          </p>
-        )}
-
-        <div
-          className={`font-normal whitespace-pre-line text-slate-900 ${
-            isMobileReader
-              ? 'text-[13.5px] leading-[1.68] text-left'
-              : `text-[11px] leading-[1.36] text-justify ${
-                  isWide ? 'columns-2 gap-3' : ''
-                }`
-          }`}
-        >
-          {useFloatedThumb && item.imageUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={item.imageUrl}
-              alt={item.title}
-              className="float-left w-[94px] h-auto max-h-[115px] object-contain bg-slate-50 border border-slate-400 mr-2 mb-1"
-            />
-          )}
-          {item.excerpt}
+      {isEditorial && !isBox && item.highlights && item.highlights.length > 0 && (
+        <div className="my-1.5 border-l-2 border-slate-800 pl-2 italic text-[11px] font-semibold text-slate-700 flex items-start gap-1">
+          <Quote className="size-3 shrink-0 mt-0.5 opacity-60" />
+          <span>{item.highlights[0]}</span>
         </div>
+      )}
+
+      {item.imageUrl && !useSmallFloat && !useWideFloat && (
+        <figure className="mb-1.5 border border-slate-400 w-fit max-w-full mx-auto overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={item.imageUrl}
+            alt={item.title}
+            className={`block max-w-full h-auto object-contain ${
+              isLead
+                ? 'max-h-[220px]'
+                : isSecondLead
+                  ? 'max-h-[155px]'
+                  : 'max-h-[130px]'
+            }`}
+          />
+          {item.imageCaption && !isBox && (
+            <figcaption className="px-1.5 py-0.5 text-[9px] font-normal text-slate-700 bg-slate-100 border-t border-slate-300 leading-tight line-clamp-1">
+              {item.imageCaption}
+            </figcaption>
+          )}
+        </figure>
+      )}
+
+      {!isEditorial && item.highlights && item.highlights.length > 0 && (
+        <ul
+          className={`my-1.5 border p-1.5 space-y-0.5 text-[10px] font-bold leading-snug ${
+            activeTemplate === 'jugantor'
+              ? 'bg-sky-50/85 border-sky-300 text-slate-900'
+              : 'bg-[#f1f5f9] border-slate-400 text-slate-900'
+          }`}
+        >
+          {item.highlights.map((pt, i) => (
+            <li key={i} className="flex items-start gap-1">
+              <span style={{ color: tpl.accentHex }} className="shrink-0 leading-none mt-0.5">
+                ■
+              </span>
+              <span>{pt}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {item.author && (
+        <p className="text-[10px] font-bold text-slate-700 mb-0.5 inline-flex items-center gap-1">
+          <User className="size-2.5" />
+          <span>{item.author} ▸</span>
+        </p>
+      )}
+
+      <div
+        className={`font-normal whitespace-pre-line text-slate-900 ${
+          isMobileReader
+            ? 'text-[13.5px] leading-[1.68] text-left'
+            : 'text-[11px] leading-[1.36] text-justify'
+        }`}
+      >
+        {useSmallFloat && item.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={item.imageUrl}
+            alt={item.title}
+            className="float-left w-[94px] h-auto max-h-[115px] object-contain border border-slate-400 mr-2 mb-1"
+          />
+        )}
+        {useWideFloat && item.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={item.imageUrl}
+            alt={item.title}
+            className="float-right w-[44%] h-auto max-h-[155px] object-contain border border-slate-400 ml-2.5 mb-1"
+          />
+        )}
+        {item.excerpt}
       </div>
 
-      <div className="mt-1 flex items-center justify-between gap-2 text-[10px] font-bold clear-both">
-        {item.jumpNote ? (
-          <span style={{ color: tpl.accentHex }} className="inline-flex items-center gap-0.5">
-            {item.jumpNote}
-          </span>
-        ) : (
-          <span />
-        )}
-        {onSelectArticle && (
-          <span
-            style={{ color: tpl.secondaryHex }}
-            className="inline-flex items-center gap-0.5 hover:underline"
-          >
-            <span>পড়ুন</span>
-            <ArrowRight className="size-2.5" />
-          </span>
-        )}
-      </div>
+      {item.jumpNote && (
+        <p style={{ color: tpl.accentHex }} className="mt-1 text-[10px] font-black clear-both">
+          {item.jumpNote}
+        </p>
+      )}
     </article>
   )
 }
@@ -1067,8 +1036,8 @@ function BroadsheetPaperInner({
           প্রকাশক: {orgNameBn} ({orgNameEn}) • {FREQUENCY_LABELS[edition.frequency]} সংস্করণ
         </span>
         <span>
-          পৃষ্ঠা {toBnDigits(page.pageNumber)} / {toBnDigits(edition.pages.length)} · বিস্তারিত পড়তে
-          যেকোনো সংবাদে ক্লিক করুন
+          পৃষ্ঠা {toBnDigits(page.pageNumber)} / {toBnDigits(edition.pages.length)} · জুম বা ক্লিপিং
+          দেখতে সংবাদে টাচ করুন
         </span>
       </footer>
     </div>
@@ -1151,7 +1120,7 @@ export function EpaperBroadsheet({
       <div
         style={{
           width: `${BROADSHEET_BASE_WIDTH}px`,
-          zoom: 0.61,
+          zoom: 0.56,
         }}
         className="mx-auto bg-white"
       >
