@@ -3,10 +3,12 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Grid2X2,
+  LayoutTemplate,
   Newspaper,
   Printer,
   X,
@@ -27,7 +29,7 @@ import {
   type EpaperFrequency,
   type EpaperIndexEntry,
 } from '@/lib/epaper'
-import { EpaperBroadsheet } from '@/components/epaper/epaper-broadsheet'
+import { EpaperBroadsheet, EpaperPageThumbnail } from '@/components/epaper/epaper-broadsheet'
 import { getPost, getVisiblePosts } from '@/lib/sb'
 import { toBnDigits } from '@/lib/calendar-engine'
 
@@ -47,6 +49,7 @@ export default function EpaperPage() {
   const [edition, setEdition] = useState<EpaperEdition | null>(null)
   const [pageIdx, setPageIdx] = useState<number>(0)
   const [allPagesMode, setAllPagesMode] = useState<boolean>(false)
+  const [readMode, setReadMode] = useState<'broadsheet' | 'reader'>('broadsheet')
   const [loading, setLoading] = useState<boolean>(true)
   const [isAutoFallback, setIsAutoFallback] = useState<boolean>(false)
 
@@ -90,7 +93,6 @@ export default function EpaperPage() {
         return
       }
 
-      // যদি এখনো কোনো ই-পেপার আর্কাইভ সেভ করা না থাকে, ওয়েবসাইটের সাম্প্রতিক নিউজ থেকে লাইভ সংস্করণ দেখাবে
       const posts = await getVisiblePosts(60)
       if (!alive) return
       const today = reqDate || getTodayDhakaIso()
@@ -139,7 +141,6 @@ export default function EpaperPage() {
       return
     }
 
-    // ওই তারিখে আর্কাইভ না থাকলে অটোমেটিক জেনারেট করে দেখাবে
     setLoading(true)
     const posts = await getVisiblePosts(60)
     const autoEd = autoGenerateEpaperEdition(posts, {
@@ -188,7 +189,7 @@ export default function EpaperPage() {
         <SiteHeader />
       </div>
 
-      <main className="min-h-screen py-4 sm:py-6 pb-20 bg-[var(--theme-bg-solid,#ffffff)]">
+      <main className="min-h-screen py-3 sm:py-6 pb-20 bg-[var(--theme-bg-solid,#ffffff)]">
         <div className="mx-auto max-w-5xl px-3 sm:px-5 space-y-4">
           <div className="print:hidden">
             <BackNavigation items={[{ label: 'ই-পেপার' }]} />
@@ -205,11 +206,11 @@ export default function EpaperPage() {
                 </h1>
               </div>
               <p className="text-[11px] sm:text-xs font-bold text-[#c8102e]">
-                সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা
+                {edition?.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা'}
               </p>
             </div>
 
-            {/* তারিখ পিকার + দৈনিক/সাপ্তাহিক/মাসিক + সংস্করণ */}
+            {/* তারিখ পিকার + দৈনিক/সাপ্তাহিক/মাসিক + সংরক্ষিত সংখ্যা */}
             <div className="flex flex-wrap items-center justify-center gap-2">
               <input
                 type="date"
@@ -303,9 +304,9 @@ export default function EpaperPage() {
                   </button>
                 </div>
 
-                {/* ১ / N পাতা + সব পাতা + প্রিন্ট */}
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <span className="rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3.5 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)]">
+                {/* কন্ট্রোল বোতাম সারি (সব পাতা, রিড মোড টগল, প্রিন্ট) */}
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+                  <span className="rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)]">
                     {toBnDigits(safePageIdx + 1)} / {toBnDigits(pages.length)} পাতা
                   </span>
 
@@ -313,7 +314,7 @@ export default function EpaperPage() {
                     type="button"
                     onClick={() => setAllPagesMode((v) => !v)}
                     style={allPagesMode ? { color: '#ffffff' } : undefined}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                       allPagesMode
                         ? 'border-[#065f46] bg-[#065f46]'
                         : 'border-[#065f46] bg-transparent text-[#065f46] [html:not([data-theme=\'daylight-light\']):not([data-theme=\'pure-frost\'])_&]:text-emerald-300 hover:bg-emerald-50'
@@ -323,10 +324,32 @@ export default function EpaperPage() {
                     <span>{allPagesMode ? 'একক পাতা দেখুন' : 'সব পাতা'}</span>
                   </button>
 
+                  {!allPagesMode && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReadMode((m) => (m === 'broadsheet' ? 'reader' : 'broadsheet'))
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer transition"
+                    >
+                      {readMode === 'broadsheet' ? (
+                        <>
+                          <BookOpen className="size-3.5 text-[color:var(--theme-brand)]" />
+                          <span>সহজ পাঠ</span>
+                        </>
+                      ) : (
+                        <>
+                          <LayoutTemplate className="size-3.5 text-[color:var(--theme-brand)]" />
+                          <span>পত্রিকা ভিউ</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3.5 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)] cursor-pointer"
                   >
                     <Printer className="size-3.5 text-[color:var(--theme-brand)]" />
                     <span>প্রিন্ট / PDF</span>
@@ -334,8 +357,8 @@ export default function EpaperPage() {
                 </div>
 
                 {isAutoFallback && (
-                  <p className="text-[11px] font-semibold text-amber-700 [html:not([data-theme=\'daylight-light\']):not([data-theme=\'pure-frost\'])_&]:text-amber-300">
-                    * {selectedDate} তারিখে সংরক্ষিত {FREQUENCY_LABELS[frequency]} ই-পেপার না থাকায় ওয়েবসাইটের সাম্প্রতিক সংবাদ থেকে তাৎক্ষণিক সংস্করণ দেখানো হচ্ছে।
+                  <p className="text-[11px] font-semibold text-slate-500 pt-0.5">
+                    ● লাইভ সংস্করণ ({selectedDate})
                   </p>
                 )}
               </div>
@@ -355,6 +378,7 @@ export default function EpaperPage() {
               </p>
             </div>
           ) : allPagesMode ? (
+            /* সব পাতা গ্রিড ভিউ (মিনিয়েচার ছাপা পত্রিকা স্টাইল) */
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
               {pages.map((pg, idx) => {
                 const isCurrent = idx === safePageIdx
@@ -373,14 +397,13 @@ export default function EpaperPage() {
                         : 'border-slate-300 hover:border-[#0b6e7d]'
                     }`}
                   >
-                    <div className="h-44 sm:h-56 overflow-hidden bg-white">
-                      <EpaperBroadsheet
+                    <div className="h-52 sm:h-64 overflow-hidden bg-white">
+                      <EpaperPageThumbnail
                         edition={edition}
                         page={pg}
                         orgNameBn={orgNameBn}
                         orgNameEn={orgNameEn}
                         orgLogoUrl={orgLogoUrl}
-                        compact
                       />
                     </div>
                     <div
@@ -397,8 +420,18 @@ export default function EpaperPage() {
             </div>
           ) : (
             activePage && (
-              <div className="relative">
-                {/* বাম ও ডান পাশের লাল পেজ-ফ্লিপ তীর (আমার দেশের মতো) */}
+              <div className="relative group">
+                {/* পাতার ওপর প্রি-বার (মোবাইল ও ডেস্কটপ) */}
+                <div className="print:hidden flex items-center justify-between py-1 px-1 text-[11px] font-bold text-slate-600 border-b border-slate-200 mb-2">
+                  <span>
+                    পাতা {toBnDigits(activePage.pageNumber)}: {activePage.sectionTitle}
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    {readMode === 'broadsheet' ? 'পত্রিকা ব্রডশিট ভিউ' : 'মোবাইল রিডার মোড'}
+                  </span>
+                </div>
+
+                {/* বড় স্ক্রিনের জন্য পাতার দুই পাশের লাল তীর (ফ্রেমের ঠিক ভেতরে অবস্থান) */}
                 {safePageIdx > 0 && (
                   <button
                     type="button"
@@ -408,9 +441,9 @@ export default function EpaperPage() {
                     }}
                     aria-label="আগের পাতা"
                     style={{ color: '#ffffff' }}
-                    className="print:hidden fixed sm:absolute left-1.5 sm:-left-3 top-1/2 -translate-y-1/2 z-20 flex size-9 sm:size-11 items-center justify-center bg-[#c8102e]/85 hover:bg-[#c8102e] shadow-lg transition cursor-pointer"
+                    className="print:hidden hidden sm:flex absolute -left-5 top-1/2 -translate-y-1/2 z-20 size-10 items-center justify-center bg-[#c8102e]/90 hover:bg-[#c8102e] shadow-lg transition cursor-pointer rounded-r"
                   >
-                    <ChevronLeft className="size-5 sm:size-6" />
+                    <ChevronLeft className="size-5" />
                   </button>
                 )}
 
@@ -423,9 +456,9 @@ export default function EpaperPage() {
                     }}
                     aria-label="পরের পাতা"
                     style={{ color: '#ffffff' }}
-                    className="print:hidden fixed sm:absolute right-1.5 sm:-right-3 top-1/2 -translate-y-1/2 z-20 flex size-9 sm:size-11 items-center justify-center bg-[#c8102e]/85 hover:bg-[#c8102e] shadow-lg transition cursor-pointer"
+                    className="print:hidden hidden sm:flex absolute -right-5 top-1/2 -translate-y-1/2 z-20 size-10 items-center justify-center bg-[#c8102e]/90 hover:bg-[#c8102e] shadow-lg transition cursor-pointer rounded-l"
                   >
-                    <ChevronRight className="size-5 sm:size-6" />
+                    <ChevronRight className="size-5" />
                   </button>
                 )}
 
@@ -435,18 +468,32 @@ export default function EpaperPage() {
                   orgNameBn={orgNameBn}
                   orgNameEn={orgNameEn}
                   orgLogoUrl={orgLogoUrl}
+                  readMode={readMode}
                   onSelectArticle={(item) => void openArticleReader(item)}
                 />
               </div>
             )
           )}
 
-          {/* ৩. নিচের হরাইজন্টাল পাতা থাম্বনেইল স্ট্রিপ (পাতা ১, পাতা ২, পাতা ৩...) */}
+          {/* ৩. নিচের হরাইজন্টাল পাতা থাম্বনেইল স্ট্রিপ (পাতা ১, পাতা ২...) */}
           {edition && pages.length > 0 && !allPagesMode && (
             <section
               aria-label="সব পাতার থাম্বনেইল"
-              className="print:hidden pt-2"
+              className="print:hidden pt-3 border-t border-[var(--theme-card-border)] space-y-2"
             >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[color:var(--theme-text-title)]">
+                  সব পাতা ({toBnDigits(pages.length)}) — সরাসরি যেতে ক্লিক করুন
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAllPagesMode(true)}
+                  className="text-xs font-bold text-[#c8102e] hover:underline"
+                >
+                  গ্রিডে দেখুন →
+                </button>
+              </div>
+
               <div className="flex items-stretch gap-3 overflow-x-auto pb-2 scrollbar-none">
                 {pages.map((pg, idx) => {
                   const isCurrent = idx === safePageIdx
@@ -464,19 +511,18 @@ export default function EpaperPage() {
                           : 'border-slate-300 hover:border-slate-500'
                       }`}
                     >
-                      <div className="h-36 overflow-hidden bg-white">
-                        <EpaperBroadsheet
+                      <div className="h-44 sm:h-48 overflow-hidden bg-white">
+                        <EpaperPageThumbnail
                           edition={edition}
                           page={pg}
                           orgNameBn={orgNameBn}
                           orgNameEn={orgNameEn}
                           orgLogoUrl={orgLogoUrl}
-                          compact
                         />
                       </div>
                       <div
                         style={{ color: '#ffffff' }}
-                        className={`py-1.5 text-center text-xs font-bold ${
+                        className={`py-1 text-center text-xs font-bold ${
                           isCurrent ? 'bg-[#c8102e]' : 'bg-slate-900'
                         }`}
                       >
