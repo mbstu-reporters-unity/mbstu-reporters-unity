@@ -50,91 +50,6 @@ function getHeadlineColor(
   return '#111827'
 }
 
-function colSpanClass(cols: number, isMobileReader: boolean): string {
-  if (isMobileReader) return 'col-span-1'
-  switch (cols) {
-    case 8:
-      return 'col-span-8'
-    case 7:
-      return 'col-span-7'
-    case 6:
-      return 'col-span-6'
-    case 5:
-      return 'col-span-5'
-    case 4:
-      return 'col-span-4'
-    case 3:
-      return 'col-span-3'
-    case 2:
-      return 'col-span-2'
-    default:
-      return 'col-span-2'
-  }
-}
-
-/** প্রতি সারির কলামগুলোকে লেখার দৈর্ঘ্য অনুযায়ী ঠিক ৮ কলামে ব্যালেন্স করা (যাতে কোনো কলামের নিচে ফাঁকা না থাকে) */
-function packItemsInto8ColRows(
-  items: EpaperArticleItem[]
-): Array<Array<{ item: EpaperArticleItem; cols: number }>> {
-  const sorted = [...items].sort((a, b) => {
-    const scoreA = a.excerpt.length + (a.imageUrl ? 220 : 0)
-    const scoreB = b.excerpt.length + (b.imageUrl ? 220 : 0)
-    return scoreB - scoreA
-  })
-
-  const rows: Array<Array<{ item: EpaperArticleItem; cols: number }>> = []
-  let currentRow: Array<{ item: EpaperArticleItem; cols: number }> = []
-  let currentSum = 0
-
-  for (const item of sorted) {
-    const desired =
-      item.colSpan && [2, 3, 4, 5, 6, 8].includes(item.colSpan)
-        ? item.colSpan
-        : item.span === 'wide' || item.span === 'anchor'
-          ? 4
-          : 2
-
-    if (currentSum + desired > 8 && currentRow.length > 0) {
-      const rem = 8 - currentSum
-      if (rem > 0) currentRow[currentRow.length - 1].cols += rem
-      rows.push(currentRow)
-      currentRow = []
-      currentSum = 0
-    }
-
-    const clamped = Math.min(8, desired)
-    currentRow.push({ item, cols: clamped })
-    currentSum += clamped
-
-    if (currentSum >= 8) {
-      rows.push(currentRow)
-      currentRow = []
-      currentSum = 0
-    }
-  }
-
-  if (currentRow.length > 0) {
-    const rem = 8 - currentSum
-    if (rem > 0) {
-      if (currentRow.length === 1) {
-        currentRow[0].cols = 8
-      } else if (currentRow.length === 2) {
-        currentRow[0].cols = 4
-        currentRow[1].cols = 4
-      } else if (currentRow.length === 3) {
-        currentRow[0].cols = 3
-        currentRow[1].cols = 3
-        currentRow[2].cols = 2
-      } else {
-        currentRow[currentRow.length - 1].cols += rem
-      }
-    }
-    rows.push(currentRow)
-  }
-
-  return rows
-}
-
 function renderMasthead(
   activeTemplate: EpaperTemplateId,
   edition: EpaperEdition,
@@ -353,28 +268,26 @@ function ArticleCell({
   activeTemplate,
   isEditorial,
   isMobileReader,
-  assignedCols,
   forceLeadLook,
+  inColumnFlow,
   onSelectArticle,
 }: {
   item: EpaperArticleItem
   activeTemplate: EpaperTemplateId
   isEditorial: boolean
   isMobileReader: boolean
-  assignedCols?: number
   forceLeadLook?: boolean
+  inColumnFlow?: boolean
   onSelectArticle?: (item: EpaperArticleItem) => void
 }) {
   const tpl = getTemplateMeta(activeTemplate)
   const isLead = forceLeadLook || item.span === 'lead'
   const isSecondLead = !forceLeadLook && item.span === 'second-lead'
-  const isWide =
-    !forceLeadLook && (item.span === 'wide' || item.span === 'anchor' || (assignedCols ?? 0) >= 3)
   const isBox = !forceLeadLook && item.span === 'box'
 
   const headlineColor = getHeadlineColor(activeTemplate, isLead ? 'lead' : item.span, isBox)
 
-  // ১. লিড নিউজ (ছবি ডানে float-right ও বর্ডার ছবির গা ঘেঁষে — কোনো বাড়তি ফাঁকা জায়গা ও লিংক নেই)
+  // ১. লিড নিউজ (সম্পূর্ণ লেখা ও ডানে float-right ছবি — ছবির নিচে কোনো উপশিরোনাম বা বাড়তি লিংক নেই)
   if (isLead && !isMobileReader) {
     const hasRightMedia = Boolean(item.imageUrl || (item.highlights && item.highlights.length > 0))
     return (
@@ -400,7 +313,7 @@ function ArticleCell({
 
         <div className="font-normal text-justify text-[11.5px] leading-[1.38] text-slate-900">
           {hasRightMedia && (
-            <div className="float-right w-[56%] ml-3 mb-1.5 space-y-1.5">
+            <div className="float-right w-[55%] ml-3 mb-1.5 space-y-1.5">
               {item.imageUrl && (
                 <figure className="border border-slate-400 w-fit max-w-full ml-auto overflow-hidden">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -409,11 +322,6 @@ function ArticleCell({
                     alt={item.title}
                     className="block max-w-full h-auto max-h-[215px] object-contain"
                   />
-                  {item.imageCaption && (
-                    <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-100 border-t border-slate-300 leading-tight">
-                      {item.imageCaption}
-                    </figcaption>
-                  )}
                 </figure>
               )}
 
@@ -464,143 +372,81 @@ function ArticleCell({
     )
   }
 
-  // ২. ৮-কলাম পূর্ণ প্রস্থের বটম অ্যাঙ্কর রিপোর্ট
-  if (!isMobileReader && (assignedCols ?? 0) >= 6 && item.imageUrl && !isBox) {
-    return (
-      <article
-        onClick={() => onSelectArticle?.(item)}
-        className={`grid grid-cols-8 gap-3 ${
-          onSelectArticle ? 'cursor-pointer hover:bg-amber-50/40 transition' : ''
-        }`}
-      >
-        <div className="col-span-3 flex items-start justify-center">
-          <figure className="border border-slate-400 w-fit max-w-full overflow-hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={item.imageUrl}
-              alt={item.title}
-              className="block max-w-full h-auto max-h-[170px] object-contain"
-            />
-            {item.imageCaption && (
-              <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-100 border-t border-slate-300 leading-tight">
-                {item.imageCaption}
-              </figcaption>
-            )}
-          </figure>
-        </div>
-
-        <div className="col-span-5">
-          {(item.kicker || item.category) && (
-            <span
-              style={{ color: tpl.accentHex }}
-              className="inline-block text-[10px] font-black tracking-wide mb-0.5"
-            >
-              {item.kicker || item.category}
-            </span>
-          )}
-          <h3
-            style={{ color: headlineColor }}
-            className="font-serif font-black text-[20px] leading-[1.18] mb-1"
-          >
-            {item.title}
-          </h3>
-          {item.author && (
-            <p className="text-[10px] font-bold text-slate-700 mb-0.5 inline-flex items-center gap-1">
-              <User className="size-2.5" />
-              <span>{item.author} ▸</span>
-            </p>
-          )}
-          <div className="font-normal text-justify text-[11.5px] leading-[1.38] text-slate-900 columns-2 gap-3.5 whitespace-pre-line">
-            {item.excerpt}
-          </div>
-          {item.jumpNote && (
-            <p style={{ color: tpl.accentHex }} className="mt-1 text-[10px] font-black">
-              {item.jumpNote}
-            </p>
-          )}
-        </div>
-      </article>
-    )
-  }
-
-  // ৩. ওয়াইড কলাম (৩ বা ৪ কলাম), সাধারণ কলাম (২ কলাম), সেকেন্ড লিড ও হাইলাইট বক্স
-  // ২-কলামে বামে ছোট ফ্লোট ছবি, ৩-৪ কলামে ডানে মাঝারি ফ্লোট ছবি — কোনো ধূসর সাইডবার বা 'পড়ুন' লিংক ছাড়াই
-  const useSmallFloat =
-    !isMobileReader && !isSecondLead && !isWide && !isBox && (assignedCols ?? 2) <= 2
-  const useWideFloat = !isMobileReader && isWide && !isBox && !isSecondLead
+  // ২. কলাম ফ্লো / সেকেন্ড লিড / বক্স / মোবাইল সহজ পাঠ (কোনো ক্যাপশন ও 'পড়ুন' লিংক ছাড়া সম্পূর্ণ লেখা)
+  const useFloatedThumb = !isMobileReader && !isSecondLead && !isBox && Boolean(inColumnFlow)
 
   return (
     <article
       onClick={() => onSelectArticle?.(item)}
+      style={isBox ? { breakInside: 'avoid' } : undefined}
       className={`${
         isBox
           ? `border p-2.5 ${highlightBoxClasses(item.highlightColor, activeTemplate)}`
           : 'bg-transparent'
       } ${onSelectArticle ? 'cursor-pointer hover:bg-amber-50/40 transition' : ''}`}
     >
-      {(item.kicker || item.category) && (
-        <span
-          style={{ color: isBox ? 'inherit' : tpl.secondaryHex }}
-          className="inline-block text-[9.5px] font-black tracking-wide mb-0.5 opacity-95"
-        >
-          {isBox ? `■ ${item.kicker || item.category}` : item.kicker || item.category}
-        </span>
-      )}
+      {/* শিরোনাম যেন কখনো কলামের একদম নিচে একা পড়ে না থাকে সেজন্য breakAfter: avoid */}
+      <div style={{ breakAfter: 'avoid', breakInside: 'avoid' }}>
+        {(item.kicker || item.category) && (
+          <span
+            style={{ color: isBox ? 'inherit' : tpl.secondaryHex }}
+            className="inline-block text-[9.5px] font-black tracking-wide mb-0.5 opacity-95"
+          >
+            {isBox ? `■ ${item.kicker || item.category}` : item.kicker || item.category}
+          </span>
+        )}
 
-      <h3
-        style={{ color: headlineColor }}
-        className={`font-serif font-black leading-[1.16] mb-1 ${
-          isLead
-            ? 'text-[24px] sm:text-[30px]'
-            : isSecondLead
-              ? isMobileReader
-                ? 'text-[19px] sm:text-[22px]'
-                : 'text-[21px]'
-              : isWide
-                ? 'text-[17.5px]'
+        <h3
+          style={{ color: headlineColor }}
+          className={`font-serif font-black leading-[1.16] mb-1 ${
+            isLead
+              ? 'text-[24px] sm:text-[30px]'
+              : isSecondLead
+                ? isMobileReader
+                  ? 'text-[19px] sm:text-[22px]'
+                  : 'text-[20px]'
                 : isBox
                   ? 'text-[15.5px]'
                   : 'text-[15px]'
-        }`}
-      >
-        {item.title}
-      </h3>
+          }`}
+        >
+          {item.title}
+        </h3>
 
-      {item.subtitle && (
-        <p className="text-[11px] font-bold text-slate-700 mb-1 leading-snug">{item.subtitle}</p>
-      )}
+        {item.subtitle && (
+          <p className="text-[11px] font-bold text-slate-700 mb-1 leading-snug">{item.subtitle}</p>
+        )}
+      </div>
 
       {isEditorial && !isBox && item.highlights && item.highlights.length > 0 && (
-        <div className="my-1.5 border-l-2 border-slate-800 pl-2 italic text-[11px] font-semibold text-slate-700 flex items-start gap-1">
+        <div
+          style={{ breakInside: 'avoid' }}
+          className="my-1.5 border-l-2 border-slate-800 pl-2 italic text-[11px] font-semibold text-slate-700 flex items-start gap-1"
+        >
           <Quote className="size-3 shrink-0 mt-0.5 opacity-60" />
           <span>{item.highlights[0]}</span>
         </div>
       )}
 
-      {item.imageUrl && !useSmallFloat && !useWideFloat && (
-        <figure className="mb-1.5 border border-slate-400 w-fit max-w-full mx-auto overflow-hidden">
+      {item.imageUrl && !useFloatedThumb && (
+        <figure
+          style={{ breakInside: 'avoid' }}
+          className="mb-1.5 border border-slate-400 w-fit max-w-full mx-auto overflow-hidden"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={item.imageUrl}
             alt={item.title}
             className={`block max-w-full h-auto object-contain ${
-              isLead
-                ? 'max-h-[220px]'
-                : isSecondLead
-                  ? 'max-h-[155px]'
-                  : 'max-h-[130px]'
+              isLead ? 'max-h-[220px]' : isSecondLead ? 'max-h-[155px]' : 'max-h-[135px]'
             }`}
           />
-          {item.imageCaption && !isBox && (
-            <figcaption className="px-1.5 py-0.5 text-[9px] font-normal text-slate-700 bg-slate-100 border-t border-slate-300 leading-tight line-clamp-1">
-              {item.imageCaption}
-            </figcaption>
-          )}
         </figure>
       )}
 
       {!isEditorial && item.highlights && item.highlights.length > 0 && (
         <ul
+          style={{ breakInside: 'avoid' }}
           className={`my-1.5 border p-1.5 space-y-0.5 text-[10px] font-bold leading-snug ${
             activeTemplate === 'jugantor'
               ? 'bg-sky-50/85 border-sky-300 text-slate-900'
@@ -632,20 +478,13 @@ function ArticleCell({
             : 'text-[11px] leading-[1.36] text-justify'
         }`}
       >
-        {useSmallFloat && item.imageUrl && (
+        {useFloatedThumb && item.imageUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={item.imageUrl}
             alt={item.title}
+            style={{ breakInside: 'avoid' }}
             className="float-left w-[94px] h-auto max-h-[115px] object-contain border border-slate-400 mr-2 mb-1"
-          />
-        )}
-        {useWideFloat && item.imageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={item.imageUrl}
-            alt={item.title}
-            className="float-right w-[44%] h-auto max-h-[155px] object-contain border border-slate-400 ml-2.5 mb-1"
           />
         )}
         {item.excerpt}
@@ -725,11 +564,26 @@ function BroadsheetPaperInner({
 
   const secondLeadItem = page.items.find((it) => it.span === 'second-lead') || null
   const boxItems = page.items.filter((it) => it.span === 'box')
-  const regularItems = page.items.filter(
+  const allRegularItems = page.items.filter(
     (it) => it.id !== effectiveLead?.id && it.id !== secondLeadItem?.id && it.span !== 'box'
   )
 
-  const packedRows = useMemo(() => packItemsInto8ColRows(regularItems), [regularItems])
+  // যদি লিড নিউজ ছোট হয় আর ডানের সাইডবার লম্বা হয়, তবে লিডের নিচেই ১টি ছোট খবর বসিয়ে দেওয়া যাতে ফাঁকা জায়গা না থাকে
+  const shouldTuckUnderLead =
+    !isMobileReader &&
+    !isEditorial &&
+    Boolean(effectiveLead) &&
+    (effectiveLead?.excerpt.length || 0) < 1100 &&
+    Boolean(secondLeadItem && boxItems.length > 0) &&
+    allRegularItems.length >= 6
+
+  const tuckedUnderLeadItem = shouldTuckUnderLead
+    ? allRegularItems[allRegularItems.length - 1]
+    : null
+  const flowItems = tuckedUnderLeadItem
+    ? allRegularItems.slice(0, allRegularItems.length - 1)
+    : allRegularItems
+
   const otherPagesIndex = edition.pages.filter((p) => p.pageNumber !== 1).slice(0, 7)
 
   return (
@@ -818,33 +672,51 @@ function BroadsheetPaperInner({
             )}
           </div>
 
-          {regularItems.length > 0 && (
-            <div className={`grid gap-2.5 ${isMobileReader ? 'grid-cols-1' : 'grid-cols-2'}`}>
-              {regularItems.map((item, idx) => (
-                <div
-                  key={item.id}
-                  className={
-                    isMobileReader
-                      ? 'border-b border-slate-400 pb-2.5 last:border-0'
-                      : `border-b border-slate-400 pb-2.5 ${
-                          idx % 2 === 0 ? 'border-r pr-2.5' : 'pl-1'
-                        }`
-                  }
-                >
-                  <ArticleCell
-                    item={item}
-                    activeTemplate={activeTemplate}
-                    isEditorial
-                    isMobileReader={isMobileReader}
-                    onSelectArticle={onSelectArticle}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
+          {flowItems.length > 0 &&
+            (isMobileReader ? (
+              <div className="space-y-3">
+                {flowItems.map((item) => (
+                  <div key={item.id} className="border-b border-slate-400 pb-3 last:border-0">
+                    <ArticleCell
+                      item={item}
+                      activeTemplate={activeTemplate}
+                      isEditorial
+                      isMobileReader
+                      onSelectArticle={onSelectArticle}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div
+                style={{
+                  columnCount: 2,
+                  columnGap: '24px',
+                  columnRule: '1px solid #94a3b8',
+                  columnFill: 'balance',
+                }}
+              >
+                {flowItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="border-b border-slate-400 pb-2.5 mb-2.5"
+                  >
+                    <ArticleCell
+                      item={item}
+                      activeTemplate={activeTemplate}
+                      isEditorial
+                      isMobileReader={false}
+                      inColumnFlow
+                      onSelectArticle={onSelectArticle}
+                    />
+                  </div>
+                ))}
+              </div>
+            ))}
         </div>
       ) : (
         <div className="space-y-2.5">
+          {/* ১. ওপরের লিড সেকশন */}
           {(effectiveLead || secondLeadItem || boxItems.length > 0) && (
             <div
               className={`grid gap-0 border-b border-slate-500 pb-2.5 ${
@@ -860,7 +732,7 @@ function BroadsheetPaperInner({
                           secondLeadItem || boxItems.length > 0
                             ? 'col-span-5 border-r border-slate-400 pr-2.5'
                             : 'col-span-8'
-                        }`
+                        } space-y-2.5`
                   }
                 >
                   <ArticleCell
@@ -871,6 +743,19 @@ function BroadsheetPaperInner({
                     forceLeadLook
                     onSelectArticle={onSelectArticle}
                   />
+
+                  {tuckedUnderLeadItem && (
+                    <div className="border-t border-slate-400 pt-2">
+                      <ArticleCell
+                        item={tuckedUnderLeadItem}
+                        activeTemplate={activeTemplate}
+                        isEditorial={false}
+                        isMobileReader={false}
+                        inColumnFlow
+                        onSelectArticle={onSelectArticle}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -909,53 +794,47 @@ function BroadsheetPaperInner({
             </div>
           )}
 
-          {isMobileReader ? (
-            <div className="space-y-3">
-              {regularItems.map((item) => (
-                <div key={item.id} className="border-b border-slate-400 pb-3 last:border-0">
-                  <ArticleCell
-                    item={item}
-                    activeTemplate={activeTemplate}
-                    isEditorial={false}
-                    isMobileReader
-                    onSelectArticle={onSelectArticle}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            packedRows.map((row, rowIdx) => (
-              <div
-                key={rowIdx}
-                className={`grid grid-cols-8 gap-0 ${
-                  rowIdx < packedRows.length - 1 ? 'border-b border-slate-400 pb-2.5' : ''
-                }`}
-              >
-                {row.map(({ item, cols }, cellIdx) => {
-                  const isFirst = cellIdx === 0
-                  const isLast = cellIdx === row.length - 1
-                  return (
-                    <div
-                      key={item.id}
-                      className={`${colSpanClass(cols, false)} ${
-                        isFirst ? 'pr-2.5' : isLast ? 'pl-2.5' : 'px-2.5'
-                      } ${!isLast ? 'border-r border-slate-400' : ''}`}
-                    >
-                      <ArticleCell
-                        item={item}
-                        activeTemplate={activeTemplate}
-                        isEditorial={false}
-                        isMobileReader={false}
-                        assignedCols={cols}
-                        onSelectArticle={onSelectArticle}
-                      />
-                    </div>
-                  )
-                })}
+          {/* ২. ৪-কলাম নিরবচ্ছিন্ন নিউজপেপার ফ্লো (কোনো কলামের নিচেই আর ফাঁকা জায়গা থাকবে না) */}
+          {flowItems.length > 0 &&
+            (isMobileReader ? (
+              <div className="space-y-3">
+                {flowItems.map((item) => (
+                  <div key={item.id} className="border-b border-slate-400 pb-3 last:border-0">
+                    <ArticleCell
+                      item={item}
+                      activeTemplate={activeTemplate}
+                      isEditorial={false}
+                      isMobileReader
+                      onSelectArticle={onSelectArticle}
+                    />
+                  </div>
+                ))}
               </div>
-            ))
-          )}
+            ) : (
+              <div
+                style={{
+                  columnCount: 4,
+                  columnGap: '20px',
+                  columnRule: '1px solid #94a3b8',
+                  columnFill: 'balance',
+                }}
+              >
+                {flowItems.map((item) => (
+                  <div key={item.id} className="border-b border-slate-400 pb-2.5 mb-2.5">
+                    <ArticleCell
+                      item={item}
+                      activeTemplate={activeTemplate}
+                      isEditorial={false}
+                      isMobileReader={false}
+                      inColumnFlow
+                      onSelectArticle={onSelectArticle}
+                    />
+                  </div>
+                ))}
+              </div>
+            ))}
 
+          {/* ৩. প্রথম ও শেষ পাতার নিচের তথ্য বক্স */}
           {(isFrontPage || isBackPage) && (
             <div
               className={`grid gap-2.5 pt-2 border-t-2 border-slate-900 ${
