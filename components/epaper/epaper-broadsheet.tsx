@@ -105,11 +105,11 @@ function renderMasthead(
         </div>
       )}
 
-      {/* মূল মাস্টহেড অংশ: কোনো তারিখের পুনরাবৃত্তি নেই */}
+      {/* মূল মাস্টহেড অংশ */}
       <div className="flex items-stretch justify-between gap-3 py-1">
         {/* বাম কানের বক্স */}
         <div
-          className={`w-48 shrink-0 border border-slate-500 bg-white/90 text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
+          className={`w-48 shrink-0 border border-slate-500 bg-white/80 text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
           }`}
         >
@@ -154,7 +154,7 @@ function renderMasthead(
             </h1>
           </div>
 
-          {/* একমাত্র ও একক ডেটলাইন */}
+          {/* একক ডেটলাইন */}
           <div className="w-full border-t border-slate-400 mt-1.5 pt-1 text-[11px] font-bold text-slate-800">
             {dates.fullLineBn}
           </div>
@@ -162,7 +162,7 @@ function renderMasthead(
 
         {/* ডান কানের বক্স */}
         <div
-          className={`w-48 shrink-0 border border-slate-500 bg-white/90 text-right text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
+          className={`w-48 shrink-0 border border-slate-500 bg-white/80 text-right text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
           }`}
         >
@@ -275,6 +275,7 @@ function renderInnerHeader(
   return (
     <header className="mb-2.5 border-b-2 border-slate-900 pb-1.5">
       <div className="flex items-center justify-between text-xs font-bold text-[#1A1A1A]">
+        {/* বামে: পাতা নম্বর ও বিভাগের শিরোনাম */}
         <div className="flex items-center gap-2">
           <span
             style={{ backgroundColor: tpl.accentHex }}
@@ -293,10 +294,12 @@ function renderInnerHeader(
           </h2>
         </div>
 
+        {/* মাঝে: তারিখ */}
         <span className="text-[11px] font-semibold text-slate-700 hidden sm:inline-block">
           {dates.weekdayBn}, {dates.gregorianBn} • {dates.bengaliBn}
         </span>
 
+        {/* ডানে: লোগো ও পত্রিকার নাম */}
         <div className="inline-flex items-center gap-1.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -383,9 +386,11 @@ function VisualShowcaseCard({
                     isLead ? 'max-h-[370px]' : isSecond ? 'max-h-[185px]' : 'max-h-[145px]'
                   }`}
                 />
-                <span className="block text-right px-1.5 py-0.5 text-[8.5px] font-bold text-slate-600 bg-white/90 border-t border-slate-200">
-                  {item.photoCredit || 'ছবি: মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
-                </span>
+                {item.photoCredit && (
+                  <span className="block text-right px-1.5 py-0.5 text-[8.5px] font-bold text-slate-600 bg-white/90 border-t border-slate-200">
+                    {item.photoCredit}
+                  </span>
+                )}
               </figure>
             )}
           </>
@@ -399,9 +404,11 @@ function VisualShowcaseCard({
                   alt={item.title}
                   className="block max-w-full h-auto max-h-[140px] object-contain"
                 />
-                <span className="block text-right px-1.5 py-0.5 text-[8px] font-bold text-slate-500 bg-white/90 border-t border-slate-200">
-                  {item.photoCredit || 'ছবি: সংগৃহীত'}
-                </span>
+                {item.photoCredit && (
+                  <span className="block text-right px-1.5 py-0.5 text-[8px] font-bold text-slate-500 bg-white/90 border-t border-slate-200">
+                    {item.photoCredit}
+                  </span>
+                )}
               </figure>
             )}
 
@@ -491,7 +498,7 @@ function ArticleCell({
     )
   }
 
-  // ১. লিড নিউজ (ড্রপ-ক্যাপ ও ফটো ক্রেডিটসহ)
+  // ১. লিড নিউজ
   if (isLead && !isMobileReader) {
     const hasRightMedia = Boolean(item.imageUrl || (item.highlights && item.highlights.length > 0))
     const [firstChar, restExcerpt] = getFirstBengaliGrapheme(item.excerpt)
@@ -516,10 +523,24 @@ function ArticleCell({
 
         <h3
           style={{ fontFamily: SERIF_STACK, color: headlineColor }}
-          className="font-black text-[34px] leading-[1.12] mb-2"
+          className="font-black text-[34px] leading-[1.12] mb-1.5"
         >
           {item.title}
         </h3>
+
+        {/* স্বয়ংক্রিয় ব্যাকগ্রাউন্ড গ্রেডিয়েন্ট শেডসহ উপশিরোনাম */}
+        {item.subtitle && (
+          <div
+            className="my-2 px-3 py-1.5 border-l-4 text-[12px] font-bold leading-snug rounded-r"
+            style={{
+              borderColor: tpl.accentHex,
+              background: `linear-gradient(90deg, ${tpl.accentHex}14 0%, transparent 100%)`,
+              color: '#1A1A1A',
+            }}
+          >
+            {item.subtitle}
+          </div>
+        )}
 
         <div className="font-normal text-justify text-[11.5px] leading-[1.38] text-[#1A1A1A]">
           {hasRightMedia && (
@@ -532,9 +553,11 @@ function ArticleCell({
                     alt={item.title}
                     className="block max-w-full h-auto max-h-[215px] object-contain"
                   />
-                  <figcaption className="block text-right px-1.5 py-0.5 text-[8.5px] font-bold text-slate-600 bg-slate-100 border-t border-slate-300">
-                    {item.photoCredit || 'ছবি: মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
-                  </figcaption>
+                  {item.photoCredit && (
+                    <figcaption className="block text-right px-1.5 py-0.5 text-[8.5px] font-bold text-slate-600 bg-slate-100 border-t border-slate-300">
+                      {item.photoCredit}
+                    </figcaption>
+                  )}
                 </figure>
               )}
 
@@ -562,19 +585,13 @@ function ArticleCell({
             </div>
           )}
 
-          {item.subtitle && (
-            <p className="text-[11.5px] font-bold text-slate-800 mb-1 leading-snug">
-              {item.subtitle}
-            </p>
-          )}
-
           {item.author && (
             <p className="text-[10px] font-bold text-slate-700 mb-1 inline-flex items-center gap-1">
               <span>{item.author}</span>
             </p>
           )}
 
-          {/* ড্রপ ক্যাপ (Drop Cap) ফরম্যাটিং */}
+          {/* ড্রপ ক্যাপ */}
           <div className="whitespace-pre-line">
             {firstChar ? (
               <span
@@ -645,8 +662,18 @@ function ArticleCell({
           {item.title}
         </h3>
 
+        {/* সাধারণ কলামের উপশিরোনামে সফট গ্রেডিয়েন্ট শেড */}
         {item.subtitle && (
-          <p className="text-[11px] font-bold text-slate-700 mb-1 leading-snug">{item.subtitle}</p>
+          <div
+            className="my-1.5 px-2.5 py-1 border-l-2 text-[11px] font-bold leading-snug rounded-r"
+            style={{
+              borderColor: tpl.accentHex,
+              background: `linear-gradient(90deg, ${tpl.accentHex}14 0%, transparent 100%)`,
+              color: '#1A1A1A',
+            }}
+          >
+            {item.subtitle}
+          </div>
         )}
       </div>
 
@@ -673,9 +700,11 @@ function ArticleCell({
               isLead ? 'max-h-[220px]' : isSecondLead ? 'max-h-[155px]' : 'max-h-[135px]'
             }`}
           />
-          <figcaption className="block text-right px-1.5 py-0.5 text-[8.5px] font-bold text-slate-600 bg-slate-100 border-t border-slate-300">
-            {item.photoCredit || 'ছবি: মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
-          </figcaption>
+          {item.photoCredit && (
+            <figcaption className="block text-right px-1.5 py-0.5 text-[8.5px] font-bold text-slate-600 bg-slate-100 border-t border-slate-300">
+              {item.photoCredit}
+            </figcaption>
+          )}
         </figure>
       )}
 
@@ -721,9 +750,11 @@ function ArticleCell({
               style={{ breakInside: 'avoid' }}
               className="block w-full h-auto max-h-[110px] object-contain"
             />
-            <span className="block text-center text-[7.5px] font-semibold text-slate-600 bg-slate-100 border-t border-slate-300 py-0.5">
-              {item.photoCredit || 'ছবি: সংগৃহীত'}
-            </span>
+            {item.photoCredit && (
+              <span className="block text-center text-[7.5px] font-semibold text-slate-600 bg-slate-100 border-t border-slate-300 py-0.5">
+                {item.photoCredit}
+              </span>
+            )}
           </div>
         )}
         {item.excerpt}
@@ -822,7 +853,6 @@ function BroadsheetPaperInner({
     ? allRegularItems.slice(0, allRegularItems.length - 1)
     : allRegularItems
 
-  const overflowHeadlines = page.overflowHeadlineItems || []
   const otherPagesIndex = edition.pages.filter((p) => p.pageNumber !== 1).slice(0, 7)
 
   return (
@@ -843,43 +873,6 @@ function BroadsheetPaperInner({
             onJumpToPage
           )
         : renderInnerHeader(activeTemplate, page, orgNameBn, orgLogoUrl, dates)}
-
-      {overflowHeadlines.length > 0 && (
-        <section className="mb-3 pb-2.5 border-b-2 border-slate-900">
-          <div className="flex items-center justify-between mb-2">
-            <span
-              style={{ backgroundColor: tpl.accentHex, color: '#ffffff' }}
-              className="hero-daylight-dark-surface px-2.5 py-0.5 text-[10.5px] font-black"
-            >
-              প্রথম পাতার পর · আরও প্রধান শিরোনাম ও ছবি
-            </span>
-          </div>
-          <div
-            className={`grid gap-3 ${
-              isMobileReader ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-4'
-            }`}
-          >
-            {overflowHeadlines.map((item, idx) => (
-              <div
-                key={item.id}
-                className={
-                  !isMobileReader && idx < overflowHeadlines.length - 1
-                    ? 'border-r border-[#d1d5db] pr-3'
-                    : ''
-                }
-              >
-                <VisualShowcaseCard
-                  item={item}
-                  activeTemplate={activeTemplate}
-                  variant="grid"
-                  onSelectArticle={onSelectArticle}
-                  onJumpToPage={onJumpToPage}
-                />
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
 
       {page.items.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-slate-400 text-slate-500">
