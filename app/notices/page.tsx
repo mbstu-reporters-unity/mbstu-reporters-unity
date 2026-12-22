@@ -140,6 +140,11 @@ function NoticeCard({
   const isNew = Date.now() - new Date(n.created_at).getTime() < 48 * 3600 * 1000
   const link = `${origin}/notices?n=${n.id}`
   const long = (n.body || "").length > 300
+  const isPdfFile = Boolean(
+    n.file_type?.toLowerCase().includes("pdf") ||
+      n.file_name?.toLowerCase().endsWith(".pdf") ||
+      (n.file_url && /\.pdf(?:$|[?#])/i.test(n.file_url))
+  )
 
   async function share() {
     try {
@@ -235,7 +240,7 @@ function NoticeCard({
                   rel="noopener noreferrer"
                   className="rounded-full bg-[var(--theme-brand-soft)] hover:border-[var(--theme-brand)] border border-[var(--theme-card-border)] px-3 py-1.5 text-[var(--theme-text-title)] font-semibold flex items-center gap-1.5 transition"
                 >
-                  📄 {pick("পূর্বরূপ দেখুন", "Preview")}
+                  📄 {pick("নতুন ট্যাবে দেখুন", "Open file")}
                 </a>
               )}
               <a
@@ -246,9 +251,7 @@ function NoticeCard({
                 <Download className="size-3.5" />
                 <span>
                   {pick("ডাউনলোড", "Download")}
-                  {n.file_name
-                    ? ` (${n.file_name.length > 18 ? n.file_name.slice(0, 16) + "…" : n.file_name})`
-                    : ""}
+                  {isPdfFile ? " (PDF)" : ""}
                 </span>
               </a>
             </>
@@ -411,7 +414,8 @@ export default function NoticesPage() {
               style={branch === "all" ? { color: "var(--theme-brand-contrast, #ffffff)" } : undefined}
               className={tabCls(branch === "all")}
             >
-              {pick("সব বিজ্ঞপ্তি", "All notices")} ({count("all")})
+              {pick("সব বিজ্ঞপ্তি", "All notices")}
+              {!loading ? ` (${count("all")})` : ""}
             </button>
             {BRANCHES.map((b) => (
               <button
@@ -432,8 +436,8 @@ export default function NoticesPage() {
                       other: "Other",
                     } as const
                   )[b.key]
-                )}{" "}
-                ({count(b.key)})
+                )}
+                {!loading ? ` (${count(b.key)})` : ""}
               </button>
             ))}
           </div>
@@ -452,9 +456,15 @@ export default function NoticesPage() {
           </div>
 
           {loading && (
-            <p className="text-center text-sm text-[var(--theme-text-body)] py-6">
-              {pick("বিজ্ঞপ্তি লোড হচ্ছে…", "Loading notices…")}
-            </p>
+            <div className="space-y-4">
+              {[0, 1].map((idx) => (
+                <div key={idx} className="glass-card p-5 space-y-3 animate-pulse">
+                  <div className="h-4 w-28 rounded bg-[var(--theme-surface-2)]" />
+                  <div className="h-5 w-3/4 rounded bg-[var(--theme-surface-2)]" />
+                  <div className="h-14 w-full rounded bg-[var(--theme-surface-2)]" />
+                </div>
+              ))}
+            </div>
           )}
           {!loading && shown.length === 0 && (
             <div className="glass-card text-center p-8 text-[var(--theme-text-body)]">
