@@ -132,7 +132,7 @@ export function BackNavigation({
     ]
   }, [items, pathname, pick])
 
-  const canShowForward = showForward ?? resolvedItems.length > 0
+  const canShowForward = (showForward ?? resolvedItems.length > 0) && hasForward
 
   const handleStepBack = () => {
     if (typeof window !== 'undefined') {
@@ -153,74 +153,69 @@ export function BackNavigation({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3 py-2 text-[var(--theme-text-body)] shadow-sm select-none">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex items-center justify-between gap-2 py-1 text-xs text-[color:var(--theme-text-body)] select-none">
+      <nav
+        aria-label="Breadcrumb navigation"
+        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scrollbar-none text-[11px] sm:text-xs"
+      >
+        {showHome && (
+          <Link
+            href="/"
+            className="flex shrink-0 items-center gap-1 font-semibold text-[color:var(--theme-text-muted)] hover:text-[color:var(--theme-brand)] transition-colors"
+          >
+            <Home className="size-3.5" aria-hidden="true" />
+            <span><Tx bn="হোম" en="Home" /></span>
+          </Link>
+        )}
+
+        {resolvedItems.map((item, idx) => {
+          const isLast = idx === resolvedItems.length - 1
+          return (
+            <span key={idx} className="flex items-center gap-1 min-w-0">
+              {(showHome || idx > 0) && (
+                <ChevronRight className="size-3 text-[color:var(--theme-text-muted)] opacity-60 shrink-0" aria-hidden="true" />
+              )}
+              {item.href && !isLast ? (
+                <Link
+                  href={item.href}
+                  className="font-semibold text-[color:var(--theme-text-muted)] hover:text-[color:var(--theme-brand)] truncate max-w-[140px] sm:max-w-[200px] transition-colors"
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <span
+                  aria-current={isLast ? 'page' : undefined}
+                  className="text-[color:var(--theme-brand)] font-bold truncate max-w-[180px] sm:max-w-[280px]"
+                >
+                  {item.label}
+                </span>
+              )}
+            </span>
+          )
+        })}
+      </nav>
+
+      <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"
           onClick={handleStepBack}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] active:scale-95 border border-[var(--theme-card-border)] px-3 py-1.5 text-xs font-bold text-[var(--theme-text-title)] hover:text-[var(--theme-brand-contrast,#ffffff)] transition-all duration-200 cursor-pointer"
+          aria-label={pick('পেছনে ফিরুন', 'Go back')}
+          className="inline-flex items-center gap-1 rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] hover:border-[var(--theme-brand)] hover:text-[color:var(--theme-brand)] active:scale-95 px-2.5 py-1 text-[11px] font-bold text-[color:var(--theme-text-title)] transition cursor-pointer"
         >
-          <ArrowLeft className="size-3.5" />
-          <span><Tx bn="পূর্ববর্তী পৃষ্ঠায় ফিরুন" en="Go to the previous page" /></span>
+          <ArrowLeft className="size-3" aria-hidden="true" />
+          <span><Tx bn="পেছনে" en="Back" /></span>
         </button>
+
         {canShowForward && (
           <button
             type="button"
-            disabled={!hasForward}
-            aria-disabled={!hasForward}
-            onClick={() => {
-              if (hasForward) router.forward()
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-card-border)] px-3 py-1.5 text-xs font-bold transition-all duration-200 ${
-              hasForward
-                ? 'bg-[var(--theme-brand-soft)] hover:bg-[var(--theme-brand)] active:scale-95 text-[var(--theme-text-title)] hover:text-[var(--theme-brand-contrast,#ffffff)] cursor-pointer'
-                : 'bg-[var(--theme-surface-2,var(--theme-card-bg))] text-[var(--theme-text-body)] opacity-45 cursor-not-allowed'
-            }`}
+            onClick={() => router.forward()}
+            aria-label={pick('সামনে যান', 'Go forward')}
+            className="inline-flex size-6.5 items-center justify-center rounded-full border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] hover:border-[var(--theme-brand)] hover:text-[color:var(--theme-brand)] active:scale-95 text-[color:var(--theme-text-title)] transition cursor-pointer"
           >
-            <span><Tx bn="পরবর্তী পৃষ্ঠায় যান" en="Go to the next page" /></span>
-            <ArrowRight className="size-3.5" />
+            <ArrowRight className="size-3" aria-hidden="true" />
           </button>
         )}
-      </div>
-
-      <div className="flex items-center gap-1.5 text-xs text-[var(--theme-text-body)] min-w-0">
-        <nav
-          aria-label="Breadcrumb navigation"
-          className="flex items-center gap-1 overflow-x-auto scrollbar-none text-[11px] sm:text-xs"
-        >
-          {showHome && (
-            <Link href="/" className="flex shrink-0 items-center gap-1 text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] transition-colors">
-              <Home className="size-3" />
-              <span><Tx bn="হোম" en="Home" /></span>
-            </Link>
-          )}
-
-          {resolvedItems.map((item, idx) => {
-            const isLast = idx === resolvedItems.length - 1
-            return (
-              <span key={idx} className="flex items-center gap-1 min-w-0">
-                {(showHome || idx > 0) && (
-                  <ChevronRight className="size-3 text-[var(--theme-card-border)] shrink-0" />
-                )}
-                {item.href && !isLast ? (
-                  <Link
-                    href={item.href}
-                    className="text-[var(--theme-text-body)] hover:text-[var(--theme-brand)] truncate max-w-[140px] sm:max-w-[200px] transition-colors"
-                  >
-                    {item.label}
-                  </Link>
-                ) : (
-                  <span
-                    aria-current={isLast ? 'page' : undefined}
-                    className="text-[var(--theme-brand)] font-bold truncate max-w-[170px] sm:max-w-[280px]"
-                  >
-                    {item.label}
-                  </span>
-                )}
-              </span>
-            )
-          })}
-        </nav>
       </div>
     </div>
   )
