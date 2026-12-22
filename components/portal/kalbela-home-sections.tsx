@@ -22,7 +22,6 @@ import type { ReelItem } from "@/lib/reels"
 import type { StoryItem } from "@/lib/stories"
 import { Tx } from "@/lib/i18n"
 import { DepartmentQuickFilter, NumberedHeadlines, StoryMediaTabs } from "./kalbela-home-controls"
-import { KalbelaPhotoGallery } from "./kalbela-photo-gallery"
 import { KalbelaPostImage } from "./kalbela-post-image"
 
 function isSectionVisible(sections: HomeSectionConfig[], key: string): boolean {
@@ -86,7 +85,7 @@ function formatRelativeBn(iso: string, nowMs: number): string {
   return formatBanglaDate(iso)
 }
 
-/* দাপ্তরিক পোস্টের পূর্ণ A4 প্রিভিউ রেন্ডারার (হোমপেজ ও ক্যাটাগরি ব্লকের জন্য) */
+/* দাপ্তরিক পোস্টের পূর্ণ A4 প্রিভিউ রেন্ডারার */
 function OfficialPostHomePreview({
   post,
   officialPost,
@@ -479,8 +478,11 @@ export function KalbelaHomeSections({
     }))
     .filter((entry) => entry.posts.length > 0)
 
-  const photoPosts = regularNewsPosts.filter((post) => Boolean(post.image_url)).slice(0, 10)
   const initialNow = Date.now()
+
+  const hasReelsContent = reelsWithViews.length > 0
+  const isReelsVisible = isSectionVisible(sections, "reels") && hasReelsContent
+  const isPollsVisible = isSectionVisible(sections, "polls")
 
   return (
     <div className="bg-transparent text-[var(--theme-text-body)] overflow-x-hidden">
@@ -656,16 +658,20 @@ export function KalbelaHomeSections({
         <NoticeBoard prefetchedNotices={notices} initialNow={initialNow} />
       )}
 
-      {/* ৬. অনলাইন জরিপ + ভিডিও সেকশন */}
-      {(isSectionVisible(sections, "polls") || isSectionVisible(sections, "reels")) && (
+      {/* ৬. অনলাইন জরিপ + ভিডিও সেকশন (ভিডিও না থাকলে খালি বক্স লুকানো থাকবে ও জরিপ পরিচ্ছন্ন দেখাবে) */}
+      {(isPollsVisible || isReelsVisible) && (
         <section className="border-b border-[var(--theme-card-border)] py-5 sm:py-7 bg-transparent">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-3 sm:px-6 lg:grid-cols-2 lg:px-8 items-start">
-            {isSectionVisible(sections, "polls") && (
+          <div
+            className={`mx-auto grid max-w-7xl grid-cols-1 gap-6 px-3 sm:px-6 ${
+              isPollsVisible && isReelsVisible ? "lg:grid-cols-2" : "max-w-2xl"
+            } lg:px-8 items-start`}
+          >
+            {isPollsVisible && (
               <div className="min-w-0 w-full">
                 <PollWidget kalbela />
               </div>
             )}
-            {isSectionVisible(sections, "reels") && (
+            {isReelsVisible && (
               <div className="min-w-0 w-full">
                 <FbReelsSection
                   standalone
@@ -695,11 +701,6 @@ export function KalbelaHomeSections({
             settings={settings}
           />
         ))}
-
-      {/* ৮. ফটোগ্যালারি */}
-      {isSectionVisible(sections, "general_news") && photoPosts.length > 0 && (
-        <KalbelaPhotoGallery posts={photoPosts} />
-      )}
 
       {/* ঐচ্ছিক সেকশনসমূহ */}
       {isSectionVisible(sections, "community_feed") && <CommunityFeed />}
