@@ -72,7 +72,6 @@ function colSpanClass(cols: number, isMobileReader: boolean): string {
   }
 }
 
-/** প্রতি সারির কলাম সংখ্যা সবসময় ঠিক ৮ কলামে ব্যালেন্স করার ফাংশন */
 function packItemsInto8ColRows(
   items: EpaperArticleItem[]
 ): Array<Array<{ item: EpaperArticleItem; cols: number }>> {
@@ -168,7 +167,6 @@ function renderMasthead(
       )}
 
       <div className="flex items-stretch justify-between gap-2.5 py-0.5">
-        {/* বাম কানের বক্স (আসল পত্রিকার মতো রঙিন প্রোমো/সংস্করণ ব্যাজসহ) */}
         <div
           className={`w-48 shrink-0 border border-slate-500 bg-white text-[10px] leading-snug text-slate-900 flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
@@ -192,7 +190,6 @@ function renderMasthead(
           </p>
         </div>
 
-        {/* কেন্দ্রের আসল পত্রিকার মতো বড় শিরোনাম */}
         <div className="flex-1 text-center flex flex-col items-center justify-center px-1">
           <div className="inline-flex items-center gap-2 text-[10px] font-black text-slate-700 mb-0.5">
             {isKalerKantho ? (
@@ -228,7 +225,6 @@ function renderMasthead(
           </p>
         </div>
 
-        {/* ডান কানের বক্স */}
         <div
           className={`w-48 shrink-0 border border-slate-500 bg-white text-right text-[10px] leading-snug text-slate-900 flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
@@ -253,7 +249,6 @@ function renderMasthead(
         </div>
       </div>
 
-      {/* ভেতরের পাতার কুইক সেকশন স্ট্রিপ */}
       <div className="mt-1.5 pt-1 border-t border-slate-500 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-slate-900">
         {edition.pages.slice(0, 6).map((pg) => (
           <span key={pg.id} className="inline-flex items-center gap-1">
@@ -371,7 +366,7 @@ function ArticleCell({
 
   const headlineColor = getHeadlineColor(activeTemplate, isLead ? 'lead' : item.span, isBox)
 
-  // ১. কালের কণ্ঠ / যুগান্তর স্টাইল লিড নিউজ: ছবি+বুলেট ডানে float-right, ফলে লেখা ছবির পাশে ও নিচে সমানভাবে বয়ে যায়
+  // ১. লিড নিউজ (সম্পূর্ণ ছবি প্রদর্শনের জন্য h-auto object-contain)
   if (isLead && !isMobileReader) {
     const hasRightMedia = Boolean(item.imageUrl || (item.highlights && item.highlights.length > 0))
     return (
@@ -402,15 +397,15 @@ function ArticleCell({
             {hasRightMedia && (
               <div className="float-right w-[57%] ml-3 mb-1.5 space-y-1.5">
                 {item.imageUrl && (
-                  <figure className="border border-slate-400 bg-slate-100">
+                  <figure className="border border-slate-400 bg-slate-50">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={item.imageUrl}
                       alt={item.title}
-                      className="w-full h-[178px] object-cover"
+                      className="w-full h-auto max-h-[215px] object-contain block mx-auto"
                     />
                     {item.imageCaption && (
-                      <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-50 border-t border-slate-300 leading-tight">
+                      <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-100 border-t border-slate-300 leading-tight">
                         {item.imageCaption}
                       </figcaption>
                     )}
@@ -486,11 +481,15 @@ function ArticleCell({
         }`}
       >
         <div className="col-span-3">
-          <figure className="border border-slate-400 bg-slate-100">
+          <figure className="border border-slate-400 bg-slate-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={item.imageUrl} alt={item.title} className="w-full h-36 object-cover" />
+            <img
+              src={item.imageUrl}
+              alt={item.title}
+              className="w-full h-auto max-h-[165px] object-contain block mx-auto"
+            />
             {item.imageCaption && (
-              <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-50 border-t border-slate-300 leading-tight">
+              <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-700 bg-slate-100 border-t border-slate-300 leading-tight">
                 {item.imageCaption}
               </figcaption>
             )}
@@ -544,7 +543,7 @@ function ArticleCell({
     )
   }
 
-  // ৩. সাধারণ কলাম, সেকেন্ড লিড ও হাইলাইট বক্স
+  // ৩. সাধারণ কলাম, সেকেন্ড লিড ও হাইলাইট বক্স (সব ছবি h-auto object-contain যাতে কিছুই না কাটে)
   const useFloatedThumb =
     !isMobileReader && !isSecondLead && !isWide && !isBox && (assignedCols ?? 2) <= 2
 
@@ -600,23 +599,23 @@ function ArticleCell({
         )}
 
         {item.imageUrl && !useFloatedThumb && (
-          <figure className="mb-1.5 border border-slate-400 bg-slate-100">
+          <figure className="mb-1.5 border border-slate-400 bg-slate-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={item.imageUrl}
               alt={item.title}
-              className={`w-full object-cover ${
+              className={`w-full h-auto object-contain block mx-auto ${
                 isLead
-                  ? 'max-h-56'
+                  ? 'max-h-[220px]'
                   : isSecondLead
-                    ? 'h-[124px]'
+                    ? 'max-h-[155px]'
                     : isWide
-                      ? 'h-[108px]'
-                      : 'h-[92px]'
+                      ? 'max-h-[140px]'
+                      : 'max-h-[125px]'
               }`}
             />
             {item.imageCaption && !isBox && (
-              <figcaption className="px-1.5 py-0.5 text-[9px] font-normal text-slate-700 bg-slate-50 border-t border-slate-300 leading-tight line-clamp-1">
+              <figcaption className="px-1.5 py-0.5 text-[9px] font-normal text-slate-700 bg-slate-100 border-t border-slate-300 leading-tight line-clamp-1">
                 {item.imageCaption}
               </figcaption>
             )}
@@ -663,7 +662,7 @@ function ArticleCell({
             <img
               src={item.imageUrl}
               alt={item.title}
-              className="float-left w-[92px] h-[70px] object-cover border border-slate-400 mr-2 mb-1"
+              className="float-left w-[94px] h-auto max-h-[115px] object-contain bg-slate-50 border border-slate-400 mr-2 mb-1"
             />
           )}
           {item.excerpt}
@@ -877,7 +876,6 @@ function BroadsheetPaperInner({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {/* ১. ওপরের লিড সেকশন */}
           {(effectiveLead || secondLeadItem || boxItems.length > 0) && (
             <div
               className={`grid gap-0 border-b border-slate-500 pb-2.5 ${
@@ -942,7 +940,6 @@ function BroadsheetPaperInner({
             </div>
           )}
 
-          {/* ২. ব্যালেন্সড ৮-কলাম সারিবদ্ধ গ্রিড */}
           {isMobileReader ? (
             <div className="space-y-3">
               {regularItems.map((item) => (
@@ -990,7 +987,6 @@ function BroadsheetPaperInner({
             ))
           )}
 
-          {/* ৩. প্রথম ও শেষ পাতার নিচের তথ্য বক্স */}
           {(isFrontPage || isBackPage) && (
             <div
               className={`grid gap-2.5 pt-2 border-t-2 border-slate-900 ${
@@ -1066,7 +1062,6 @@ function BroadsheetPaperInner({
         </div>
       )}
 
-      {/* প্রিন্ট ইমপ্রিন্ট ফুটার */}
       <footer className="mt-2.5 pt-1 border-t-2 border-slate-900 flex flex-wrap items-center justify-between gap-2 text-[9.5px] font-bold text-slate-800">
         <span>
           প্রকাশক: {orgNameBn} ({orgNameEn}) • {FREQUENCY_LABELS[edition.frequency]} সংস্করণ
