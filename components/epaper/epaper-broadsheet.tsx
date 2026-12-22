@@ -25,7 +25,7 @@ function highlightBoxClasses(color?: EpaperHighlightColor, templateId?: EpaperTe
         ? 'bg-[#e0f2fe] border-[#7dd3fc] text-[#0c4a6e]'
         : 'bg-[#eff6ff] border-[#93c5fd] text-[#0f172a]'
     case 'amber':
-      return 'bg-[#fef9c3]/75 border-[#eab308]/60 text-[#422006]'
+      return 'bg-[#fef9c3]/80 border-[#eab308]/60 text-[#422006]'
     case 'rose':
       return 'bg-[#fff1f2] border-[#fda4af] text-[#881337]'
     case 'emerald':
@@ -149,7 +149,6 @@ function renderMasthead(
       style={{ backgroundColor: tpl.headerBgHex }}
       className="border-b-[3px] border-double border-slate-900 pb-1.5 mb-2.5"
     >
-      {/* আমার দেশ স্টাইল সবুজ-লাল টপ বার */}
       {isAmarDesh && (
         <div className="h-1.5 w-full mb-1.5 flex">
           <div className="flex-1 bg-[#065f46]" />
@@ -158,7 +157,6 @@ function renderMasthead(
         </div>
       )}
 
-      {/* যুগান্তর স্টাইল টপ কুইক সেকশন বার */}
       {isJugantor && (
         <div className="bg-slate-900 text-white px-2.5 py-0.5 mb-1.5 flex items-center justify-between text-[10px] font-bold">
           <span>সত্যের সন্ধানে নির্ভীক · mbsturu.me</span>
@@ -169,9 +167,7 @@ function renderMasthead(
         </div>
       )}
 
-      {/* মূল ম্যাস্টহেড: বাম কানের বক্স + বড় শিরোনাম + ডান কানের বক্স */}
       <div className="flex items-stretch justify-between gap-3 py-0.5">
-        {/* বাম কানের বক্স */}
         <div
           className={`w-48 shrink-0 border border-slate-400 bg-slate-50/90 px-2.5 py-1.5 text-[10px] leading-snug text-slate-800 flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
@@ -189,7 +185,6 @@ function renderMasthead(
           </p>
         </div>
 
-        {/* কেন্দ্রের আসল পত্রিকার মতো বড় শিরোনাম */}
         <div className="flex-1 text-center flex flex-col items-center justify-center">
           <div className="inline-flex items-center gap-2 text-[10px] font-extrabold text-slate-700 mb-0.5">
             {isKalerKantho ? (
@@ -220,12 +215,9 @@ function renderMasthead(
             </h2>
           </div>
 
-          <p className="text-[10.5px] font-bold text-slate-700 mt-1">
-            {dates.fullLineBn}
-          </p>
+          <p className="text-[10.5px] font-bold text-slate-700 mt-1">{dates.fullLineBn}</p>
         </div>
 
-        {/* ডান কানের বক্স */}
         <div
           className={`w-48 shrink-0 border border-slate-400 bg-slate-50/90 px-2.5 py-1.5 text-right text-[10px] leading-snug text-slate-800 flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
@@ -245,7 +237,6 @@ function renderMasthead(
         </div>
       </div>
 
-      {/* ভেতরের পাতার কুইক সেকশন স্ট্রিপ */}
       <div className="mt-1.5 pt-1 border-t border-slate-400 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-slate-800">
         {edition.pages.slice(0, 6).map((pg) => (
           <span key={pg.id} className="inline-flex items-center gap-1">
@@ -309,7 +300,6 @@ function renderInnerHeader(
     )
   }
 
-  // কালের কণ্ঠ / যুগান্তর / আমার দেশ আসল ইনার পেজ ফোলিও বার
   return (
     <header className="mb-2.5">
       <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600 border-b border-slate-300 pb-0.5 mb-1">
@@ -345,6 +335,7 @@ function ArticleCell({
   isEditorial,
   isMobileReader,
   assignedCols,
+  forceLeadLook,
   onSelectArticle,
 }: {
   item: EpaperArticleItem
@@ -352,22 +343,23 @@ function ArticleCell({
   isEditorial: boolean
   isMobileReader: boolean
   assignedCols?: number
+  forceLeadLook?: boolean
   onSelectArticle?: (item: EpaperArticleItem) => void
 }) {
   const tpl = getTemplateMeta(activeTemplate)
-  const isLead = item.span === 'lead'
-  const isSecondLead = item.span === 'second-lead'
-  const isWide = item.span === 'wide' || item.span === 'anchor' || (assignedCols ?? 0) >= 3
-  const isBox = item.span === 'box'
+  const isLead = forceLeadLook || item.span === 'lead'
+  const isSecondLead = !forceLeadLook && item.span === 'second-lead'
+  const isWide = !forceLeadLook && (item.span === 'wide' || item.span === 'anchor' || (assignedCols ?? 0) >= 3)
+  const isBox = !forceLeadLook && item.span === 'box'
 
-  const headlineColor = getHeadlineColor(activeTemplate, item.span, isBox)
+  const headlineColor = getHeadlineColor(activeTemplate, isLead ? 'lead' : item.span, isBox)
 
-  // ১. কালের কণ্ঠ / যুগান্তর আসল লিড নিউজ লেআউট (শিরোনাম ওপরে, নিচে বামে ২-কলাম লেখা ও ডানে ছবি+বুলেট বক্স)
+  // ১. লিড নিউজ লেআউট (শিরোনাম ওপরে, নিচে বামে ২-কলাম লেখা ও ডানে ছবি+বুলেট বক্স)
   if (isLead && !isMobileReader) {
     return (
       <article
         onClick={() => onSelectArticle?.(item)}
-        className={`print:break-inside-avoid flex flex-col justify-between h-full ${
+        className={`flex flex-col justify-between ${
           onSelectArticle ? 'cursor-pointer hover:bg-amber-50/40 transition' : ''
         }`}
       >
@@ -383,14 +375,19 @@ function ArticleCell({
 
           <h3
             style={{ color: headlineColor }}
-            className="font-serif font-black text-[34px] leading-[1.12] mb-2"
+            className="font-serif font-black text-[32px] leading-[1.14] mb-2"
           >
             {item.title}
           </h3>
 
           <div className="grid grid-cols-5 gap-3 items-start">
-            {/* বাম ২ কলাম: প্রতিবেদক + ঘন প্রিন্ট টেক্সট */}
-            <div className={item.imageUrl || (item.highlights && item.highlights.length > 0) ? 'col-span-2' : 'col-span-5 columns-2 gap-3.5'}>
+            <div
+              className={
+                item.imageUrl || (item.highlights && item.highlights.length > 0)
+                  ? 'col-span-2'
+                  : 'col-span-5 columns-2 gap-3.5'
+              }
+            >
               {item.subtitle && (
                 <p className="text-[11.5px] font-bold text-slate-700 mb-1 leading-snug">
                   {item.subtitle}
@@ -407,7 +404,6 @@ function ArticleCell({
               </div>
             </div>
 
-            {/* ডান ৩ কলাম: ছবি + ক্যাপশন + বুলেট বক্স */}
             {(item.imageUrl || (item.highlights && item.highlights.length > 0)) && (
               <div className="col-span-3 space-y-1.5">
                 {item.imageUrl && (
@@ -477,7 +473,7 @@ function ArticleCell({
     return (
       <article
         onClick={() => onSelectArticle?.(item)}
-        className={`print:break-inside-avoid grid grid-cols-8 gap-3 ${
+        className={`grid grid-cols-8 gap-3 ${
           onSelectArticle ? 'cursor-pointer hover:bg-amber-50/40 transition' : ''
         }`}
       >
@@ -540,14 +536,14 @@ function ArticleCell({
     )
   }
 
-  // ৩. সাধারণ কলাম, সেকেন্ড লিড ও হাইলাইট বক্স
-  // ২-কলাম ছোট খবরে ছবি টেক্সটের বাম পাশে ফ্লোট করা (যাতে আসল পত্রিকার মতো ঘন কলাম হয়)
-  const useFloatedThumb = !isMobileReader && !isSecondLead && !isWide && !isBox && (assignedCols ?? 2) <= 2
+  // ৩. সাধারণ কলাম, সেকেন্ড লিড ও হাইলাইট বক্স (সতর্কতা: এখানে কোনো h-full থাকবে না যাতে বক্স ওভারল্যাপ না করে)
+  const useFloatedThumb =
+    !isMobileReader && !isSecondLead && !isWide && !isBox && (assignedCols ?? 2) <= 2
 
   return (
     <article
       onClick={() => onSelectArticle?.(item)}
-      className={`print:break-inside-avoid flex flex-col justify-between h-full ${
+      className={`flex flex-col justify-between ${
         isBox
           ? `border p-2.5 ${highlightBoxClasses(item.highlightColor, activeTemplate)}`
           : 'bg-transparent'
@@ -571,7 +567,7 @@ function ArticleCell({
               : isSecondLead
                 ? isMobileReader
                   ? 'text-[19px] sm:text-[22px]'
-                  : 'text-[21px]'
+                  : 'text-[20px]'
                 : isWide
                   ? 'text-[17.5px]'
                   : isBox
@@ -747,11 +743,15 @@ function BroadsheetPaperInner({
     )
   }
 
-  const leadItem = page.items.find((it) => it.span === 'lead') || null
+  // যদি কোনো পাতায় (যেমন পুরোনো ডেটায়) explicit 'lead' না থাকে, তবে প্রথম সাধারণ সংবাদটিকে অটো লিড হিসেবে নেওয়া
+  const explicitLead = page.items.find((it) => it.span === 'lead') || null
+  const nonBoxItems = page.items.filter((it) => it.span !== 'box' && it.span !== 'second-lead')
+  const effectiveLead = explicitLead || nonBoxItems[0] || null
+
   const secondLeadItem = page.items.find((it) => it.span === 'second-lead') || null
   const boxItems = page.items.filter((it) => it.span === 'box')
   const regularItems = page.items.filter(
-    (it) => it.id !== leadItem?.id && it.id !== secondLeadItem?.id && it.span !== 'box'
+    (it) => it.id !== effectiveLead?.id && it.id !== secondLeadItem?.id && it.span !== 'box'
   )
 
   const packedRows = useMemo(() => packItemsInto8ColRows(regularItems), [regularItems])
@@ -804,7 +804,7 @@ function BroadsheetPaperInner({
               </p>
             </aside>
 
-            {leadItem && (
+            {effectiveLead && (
               <div
                 className={
                   isMobileReader
@@ -813,10 +813,11 @@ function BroadsheetPaperInner({
                 }
               >
                 <ArticleCell
-                  item={leadItem}
+                  item={effectiveLead}
                   activeTemplate={activeTemplate}
                   isEditorial
                   isMobileReader={isMobileReader}
+                  forceLeadLook
                   onSelectArticle={onSelectArticle}
                 />
               </div>
@@ -825,7 +826,7 @@ function BroadsheetPaperInner({
             {boxItems.length > 0 && (
               <div
                 className={
-                  isMobileReader ? 'col-span-1 space-y-2.5' : 'col-span-2 pl-2.5 space-y-2.5'
+                  isMobileReader ? 'col-span-1 space-y-2.5' : 'col-span-2 pl-2.5 flex flex-col gap-2.5'
                 }
               >
                 {boxItems.map((box) => (
@@ -869,14 +870,14 @@ function BroadsheetPaperInner({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {/* ১. ওপরের লিড সেকশন */}
-          {(leadItem || secondLeadItem || boxItems.length > 0) && (
+          {/* ১. ওপরের লিড সেকশন: বামে ৫ কলাম লিড + ডানে ৩ কলাম সাইডবক্স */}
+          {(effectiveLead || secondLeadItem || boxItems.length > 0) && (
             <div
               className={`grid gap-0 border-b border-slate-400 pb-2.5 ${
                 isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-8'
               }`}
             >
-              {leadItem && (
+              {effectiveLead && (
                 <div
                   className={
                     isMobileReader
@@ -889,10 +890,11 @@ function BroadsheetPaperInner({
                   }
                 >
                   <ArticleCell
-                    item={leadItem}
+                    item={effectiveLead}
                     activeTemplate={activeTemplate}
                     isEditorial={false}
                     isMobileReader={isMobileReader}
+                    forceLeadLook
                     onSelectArticle={onSelectArticle}
                   />
                 </div>
@@ -902,8 +904,8 @@ function BroadsheetPaperInner({
                 <div
                   className={
                     isMobileReader
-                      ? 'col-span-1 space-y-2.5'
-                      : `${leadItem ? 'col-span-3 pl-2.5' : 'col-span-8'} space-y-2.5`
+                      ? 'col-span-1 flex flex-col gap-2.5'
+                      : `${effectiveLead ? 'col-span-3 pl-2.5' : 'col-span-8'} flex flex-col gap-2.5`
                   }
                 >
                   {secondLeadItem && (
@@ -984,7 +986,7 @@ function BroadsheetPaperInner({
           {/* ৩. প্রথম ও শেষ পাতার নিচের তথ্য বক্স */}
           {(isFrontPage || isBackPage) && (
             <div
-              className={`print:break-inside-avoid grid gap-2.5 pt-2 border-t-2 border-slate-800 ${
+              className={`grid gap-2.5 pt-2 border-t-2 border-slate-800 ${
                 isMobileReader ? 'grid-cols-1' : 'grid-cols-3'
               }`}
             >
@@ -1142,7 +1144,6 @@ export function EpaperBroadsheet({
     }
   }, [shouldScale, compact, page.id, page.items.length, page.pageMode, page.pageImageUrl, edition.templateId])
 
-  // প্রিন্ট / PDF মোড: সম্পূর্ণ ১১২০px ব্রডশিট জুম-স্কেলে (০.৬১) সরাসরি ১ পাতায় ফিট করা
   if (forPrint) {
     return (
       <div
