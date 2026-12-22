@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Clock, Newspaper, Quote, User } from 'lucide-react'
+import { Clock, Newspaper, Quote } from 'lucide-react'
 import {
   formatEpaperMastheadDates,
   getEpaperCornerInfo,
@@ -28,20 +28,31 @@ function parseJumpPageNumber(item: EpaperArticleItem): number | null {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+function getFirstBengaliGrapheme(text: string): [string, string] {
+  if (!text) return ['', '']
+  const m = text.match(/^([\u0980-\u09FF][\u09BC]?(\u09CD[\u0980-\u09FF][\u09BC]?)*[\u09BE-\u09CD\u09D7]?)/)
+  if (m && m[1]) {
+    return [m[1], text.slice(m[1].length)]
+  }
+  return [text.charAt(0), text.slice(1)]
+}
+
 function highlightBoxClasses(color?: EpaperHighlightColor, templateId?: EpaperTemplateId): string {
   switch (color) {
     case 'sky':
       return templateId === 'jugantor'
-        ? 'bg-[#e0f2fe] border-[#38bdf8] text-[#0c4a6e]'
-        : 'bg-[#eff6ff] border-[#60a5fa] text-[#1A1A1A]'
+        ? 'bg-[#e0f2fe] border-[#0284c7] text-[#0c4a6e]'
+        : 'bg-[#eff6ff] border-[#3b82f6] text-[#1A1A1A]'
     case 'amber':
-      return 'bg-[#fef9c3]/85 border-[#eab308]/75 text-[#422006]'
+      return 'bg-[#FFFBEB] border-[#d97706] text-[#451a03]'
     case 'rose':
-      return 'bg-[#fff1f2] border-[#fb7185] text-[#881337]'
+      return 'bg-[#FFF1F2] border-[#e11d48] text-[#881337]'
     case 'emerald':
-      return 'bg-[#ecfdf5] border-[#34d399] text-[#064e3b]'
+      return 'bg-[#ECFDF5] border-[#059669] text-[#064e3b]'
+    case 'slate':
+      return 'bg-[#F1F5F9] border-[#475569] text-[#0f172a]'
     default:
-      return 'bg-[#f8fafc] border-[#94a3b8] text-[#1A1A1A]'
+      return 'bg-white border-slate-300 text-[#1A1A1A]'
   }
 }
 
@@ -94,11 +105,11 @@ function renderMasthead(
         </div>
       )}
 
-      {/* মূল মাস্টহেড অংশ */}
+      {/* মূল মাস্টহেড অংশ: কোনো তারিখের পুনরাবৃত্তি নেই */}
       <div className="flex items-stretch justify-between gap-3 py-1">
-        {/* বাম কানের বক্স: পরিচ্ছন্ন তথ্য, কোনো অপ্রয়োজনীয় পুনরাবৃত্তি নেই */}
+        {/* বাম কানের বক্স */}
         <div
-          className={`w-48 shrink-0 border border-slate-500 bg-white/80 text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
+          className={`w-48 shrink-0 border border-slate-500 bg-white/90 text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
           }`}
         >
@@ -117,14 +128,12 @@ function renderMasthead(
           </div>
         </div>
 
-        {/* কেন্দ্রের প্রধান শিরোনাম ও স্লোগান: কোনো ওভারল্যাপ বা কাটাছেঁড়া নেই */}
+        {/* কেন্দ্রের প্রধান শিরোনাম ও স্লোগান */}
         <div className="flex-1 text-center flex flex-col items-center justify-center px-2">
-          {/* স্লোগান */}
           <p className="text-[11px] font-semibold text-slate-700 tracking-wide mb-1">
             {edition.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা'}
           </p>
 
-          {/* লোগো ও বড় শিরোনাম */}
           <div className="inline-flex items-center justify-center gap-2.5 my-0.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -145,15 +154,15 @@ function renderMasthead(
             </h1>
           </div>
 
-          {/* একমাত্র ও একক ডেটলাইন (পুরো হেডারে আর কোথাও তারিখের পুনরাবৃত্তি নেই) */}
+          {/* একমাত্র ও একক ডেটলাইন */}
           <div className="w-full border-t border-slate-400 mt-1.5 pt-1 text-[11px] font-bold text-slate-800">
             {dates.fullLineBn}
           </div>
         </div>
 
-        {/* ডান কানের বক্স: পৃষ্ঠা ও মূল্য তথ্য */}
+        {/* ডান কানের বক্স */}
         <div
-          className={`w-48 shrink-0 border border-slate-500 bg-white/80 text-right text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
+          className={`w-48 shrink-0 border border-slate-500 bg-white/90 text-right text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
           }`}
         >
@@ -263,11 +272,9 @@ function renderInnerHeader(
     )
   }
 
-  // ভেতরের পাতার পরিচ্ছন্ন পেশাদার হেডার: মাত্র একবার নাম ও লোগো, কোনো ডুপ্লিকেট নেই
   return (
     <header className="mb-2.5 border-b-2 border-slate-900 pb-1.5">
       <div className="flex items-center justify-between text-xs font-bold text-[#1A1A1A]">
-        {/* বামে: পাতা নম্বর ও বিভাগের শিরোনাম */}
         <div className="flex items-center gap-2">
           <span
             style={{ backgroundColor: tpl.accentHex }}
@@ -286,12 +293,10 @@ function renderInnerHeader(
           </h2>
         </div>
 
-        {/* মাঝে: তারিখ */}
         <span className="text-[11px] font-semibold text-slate-700 hidden sm:inline-block">
           {dates.weekdayBn}, {dates.gregorianBn} • {dates.bengaliBn}
         </span>
 
-        {/* ডানে: লোগো ও পত্রিকার নাম (মাত্র একবার) */}
         <div className="inline-flex items-center gap-1.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -369,7 +374,7 @@ function VisualShowcaseCard({
             </h3>
 
             {item.imageUrl && (
-              <figure className="border border-slate-400 w-fit max-w-full mx-auto overflow-hidden">
+              <figure className="relative border border-slate-400 w-fit max-w-full mx-auto overflow-hidden bg-slate-50">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={item.imageUrl}
@@ -378,19 +383,25 @@ function VisualShowcaseCard({
                     isLead ? 'max-h-[370px]' : isSecond ? 'max-h-[185px]' : 'max-h-[145px]'
                   }`}
                 />
+                <span className="block text-right px-1.5 py-0.5 text-[8.5px] font-bold text-slate-600 bg-white/90 border-t border-slate-200">
+                  {item.photoCredit || 'ছবি: মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
+                </span>
               </figure>
             )}
           </>
         ) : (
           <>
             {item.imageUrl && (
-              <figure className="border border-slate-400 w-fit max-w-full mx-auto overflow-hidden">
+              <figure className="relative border border-slate-400 w-fit max-w-full mx-auto overflow-hidden bg-slate-50">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={item.imageUrl}
                   alt={item.title}
                   className="block max-w-full h-auto max-h-[140px] object-contain"
                 />
+                <span className="block text-right px-1.5 py-0.5 text-[8px] font-bold text-slate-500 bg-white/90 border-t border-slate-200">
+                  {item.photoCredit || 'ছবি: সংগৃহীত'}
+                </span>
               </figure>
             )}
 
@@ -405,7 +416,7 @@ function VisualShowcaseCard({
       </div>
 
       <div className="mt-2 pt-1 border-t border-slate-300/80 flex items-center justify-between gap-2 text-[10px] font-bold">
-        {item.author && <span className="text-slate-600 truncate">{item.author}</span>}
+        {item.author && <span className="text-slate-700 truncate">{item.author}</span>}
         {item.jumpNote &&
           (onJumpToPage && jumpPageNum ? (
             <button
@@ -480,8 +491,11 @@ function ArticleCell({
     )
   }
 
+  // ১. লিড নিউজ (ড্রপ-ক্যাপ ও ফটো ক্রেডিটসহ)
   if (isLead && !isMobileReader) {
     const hasRightMedia = Boolean(item.imageUrl || (item.highlights && item.highlights.length > 0))
+    const [firstChar, restExcerpt] = getFirstBengaliGrapheme(item.excerpt)
+
     return (
       <article
         onClick={() => onSelectArticle?.(item)}
@@ -511,13 +525,16 @@ function ArticleCell({
           {hasRightMedia && (
             <div className="float-right w-[55%] ml-3 mb-1.5 space-y-1.5">
               {item.imageUrl && (
-                <figure className="border border-slate-400 w-fit max-w-full ml-auto overflow-hidden">
+                <figure className="relative border border-slate-400 w-fit max-w-full ml-auto overflow-hidden bg-slate-50">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={item.imageUrl}
                     alt={item.title}
                     className="block max-w-full h-auto max-h-[215px] object-contain"
                   />
+                  <figcaption className="block text-right px-1.5 py-0.5 text-[8.5px] font-bold text-slate-600 bg-slate-100 border-t border-slate-300">
+                    {item.photoCredit || 'ছবি: মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
+                  </figcaption>
                 </figure>
               )}
 
@@ -550,13 +567,33 @@ function ArticleCell({
               {item.subtitle}
             </p>
           )}
+
           {item.author && (
             <p className="text-[10px] font-bold text-slate-700 mb-1 inline-flex items-center gap-1">
-              <User className="size-2.5" />
-              <span>{item.author} ▸</span>
+              <span>{item.author}</span>
             </p>
           )}
-          <div className="whitespace-pre-line">{item.excerpt}</div>
+
+          {/* ড্রপ ক্যাপ (Drop Cap) ফরম্যাটিং */}
+          <div className="whitespace-pre-line">
+            {firstChar ? (
+              <span
+                style={{
+                  float: 'left',
+                  fontSize: '38px',
+                  lineHeight: '0.82',
+                  fontFamily: SERIF_STACK,
+                  fontWeight: 900,
+                  marginRight: '6px',
+                  marginTop: '2px',
+                  color: tpl.accentHex,
+                }}
+              >
+                {firstChar}
+              </span>
+            ) : null}
+            {restExcerpt}
+          </div>
         </div>
 
         {renderJumpLink('clear-both')}
@@ -564,6 +601,7 @@ function ArticleCell({
     )
   }
 
+  // ২. সাধারণ কলাম / সেকেন্ড লিড / শেডেড বক্স
   const useFloatedThumb = !isMobileReader && !isSecondLead && !isBox && Boolean(inColumnFlow)
 
   return (
@@ -625,7 +663,7 @@ function ArticleCell({
       {item.imageUrl && !useFloatedThumb && (
         <figure
           style={{ breakInside: 'avoid' }}
-          className="mb-1.5 border border-slate-400 w-fit max-w-full mx-auto overflow-hidden"
+          className="relative mb-1.5 border border-slate-400 w-fit max-w-full mx-auto overflow-hidden bg-slate-50"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -635,6 +673,9 @@ function ArticleCell({
               isLead ? 'max-h-[220px]' : isSecondLead ? 'max-h-[155px]' : 'max-h-[135px]'
             }`}
           />
+          <figcaption className="block text-right px-1.5 py-0.5 text-[8.5px] font-bold text-slate-600 bg-slate-100 border-t border-slate-300">
+            {item.photoCredit || 'ছবি: মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'}
+          </figcaption>
         </figure>
       )}
 
@@ -660,8 +701,7 @@ function ArticleCell({
 
       {item.author && (
         <p className="text-[10px] font-bold text-slate-700 mb-0.5 inline-flex items-center gap-1">
-          <User className="size-2.5" />
-          <span>{item.author} ▸</span>
+          <span>{item.author}</span>
         </p>
       )}
 
@@ -673,13 +713,18 @@ function ArticleCell({
         }`}
       >
         {useFloatedThumb && item.imageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={item.imageUrl}
-            alt={item.title}
-            style={{ breakInside: 'avoid' }}
-            className="float-left w-[94px] h-auto max-h-[115px] object-contain border border-slate-400 mr-2 mb-1"
-          />
+          <div className="float-left w-[94px] mr-2 mb-1 border border-slate-400 overflow-hidden bg-slate-50">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={item.imageUrl}
+              alt={item.title}
+              style={{ breakInside: 'avoid' }}
+              className="block w-full h-auto max-h-[110px] object-contain"
+            />
+            <span className="block text-center text-[7.5px] font-semibold text-slate-600 bg-slate-100 border-t border-slate-300 py-0.5">
+              {item.photoCredit || 'ছবি: সংগৃহীত'}
+            </span>
+          </div>
         )}
         {item.excerpt}
       </div>
@@ -991,7 +1036,6 @@ function BroadsheetPaperInner({
               </ul>
             </div>
 
-            {/* পরিচিতি ও কার্যালয় বক্স (কোনো ডুপ্লিকেট নাম ছাড়া) */}
             <div className="border border-slate-500 bg-amber-50/55 p-1.5 text-[10px] flex flex-col justify-between text-[#1A1A1A]">
               <div>
                 <p
@@ -1319,7 +1363,7 @@ function BroadsheetPaperInner({
         </div>
       )}
 
-      {/* পরিচ্ছন্ন ছাপা পত্রিকার ফুটার (কোনো 'টাচ করুন' বা ইংরেজি ব্র্যাকেট ছাড়া) */}
+      {/* পরিচ্ছন্ন ছাপা পত্রিকার ফুটার */}
       <footer className="mt-2.5 pt-1.5 border-t-2 border-slate-900 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-slate-800">
         <span>
           {orgNameBn} কর্তৃক প্রকাশিত · কার্যালয়: কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, সন্তোষ, টাঙ্গাইল
