@@ -202,12 +202,14 @@ export default function PollsPodcastManager({
   }
 
   async function handleSavePodcast() {
-    if (!podTitle.trim() || !mediaUrl.trim()) {
+    const rawMedia = mediaUrl.trim()
+    if (!podTitle.trim() || !rawMedia) {
       setMsg("❌ পর্বের শিরোনাম এবং ইউটিউব/স্পটিফাই/অডিও-ভিডিও লিংক লিখুন")
       return
     }
-    if (!/^https?:\/\//i.test(mediaUrl.trim())) {
-      setMsg("❌ মিডিয়া লিংক অবশ্যই https:// দিয়ে শুরু হতে হবে")
+    const normalizedMedia = /^https?:\/\//i.test(rawMedia) ? rawMedia : `https://${rawMedia}`
+    if (!/^https?:\/\/[^\s]+\.[^\s]+/i.test(normalizedMedia)) {
+      setMsg("❌ সঠিক মিডিয়া লিংক লিখুন (যেমন: https://www.youtube.com/watch?v=...)")
       return
     }
 
@@ -225,7 +227,7 @@ export default function PollsPodcastManager({
         episode_number: episodeNum.trim() || null,
         title: podTitle.trim(),
         description: podDesc.trim() || null,
-        media_url: mediaUrl.trim(),
+        media_url: normalizedMedia,
         thumbnail_url: finalThumb,
         host_name: hostName.trim() || null,
         guest_name: guestName.trim() || null,
@@ -249,7 +251,7 @@ export default function PollsPodcastManager({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-16">
       <div className="flex bg-white rounded-2xl p-1.5 shadow-xs border border-slate-200 gap-1.5 text-xs font-bold">
         <button
           type="button"
@@ -423,7 +425,13 @@ export default function PollsPodcastManager({
               />
             </div>
 
-            <button className={btnPrimary} onClick={handleSavePoll} disabled={busy}>
+            <button
+              type="button"
+              style={{ color: "#ffffff" }}
+              className={btnPrimary}
+              onClick={handleSavePoll}
+              disabled={busy}
+            >
               {busy ? "সংরক্ষণ হচ্ছে..." : pollEditId ? "জরিপ আপডেট করুন" : "🚀 জরিপ প্রকাশ করুন"}
             </button>
           </div>
@@ -584,10 +592,10 @@ export default function PollsPodcastManager({
               />
             </div>
 
-            <div className="rounded-xl border p-2.5 bg-slate-50 space-y-1.5">
+            <div className="rounded-xl border p-2.5 bg-slate-50 space-y-2">
               <label className="text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer">
                 <Upload className="size-3.5 text-purple-700" />
-                <span>কভার ছবি (অডিও পডকাস্টের জন্য ঐচ্ছিক):</span>
+                <span>কভার ছবি (ঐচ্ছিক):</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -595,10 +603,45 @@ export default function PollsPodcastManager({
                   className="text-xs ml-1"
                 />
               </label>
+              <input
+                className={inp}
+                placeholder="অথবা কভার ছবির লিংক দিন (https://... ঐচ্ছিক)"
+                value={thumbUrl || ""}
+                onChange={(e) => {
+                  setThumbUrl(e.target.value || null)
+                  setThumbFile(null)
+                }}
+              />
+              {(thumbFile || thumbUrl) && (
+                <div className="flex items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={thumbFile ? URL.createObjectURL(thumbFile) : thumbUrl || ""}
+                    alt=""
+                    className="h-14 w-24 rounded-lg object-cover border bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setThumbFile(null)
+                      setThumbUrl(null)
+                    }}
+                    className="text-xs text-rose-600 font-bold underline cursor-pointer"
+                  >
+                    ছবি সরান
+                  </button>
+                </div>
+              )}
             </div>
 
-            <button className={btnPrimary} onClick={handleSavePodcast} disabled={busy}>
-              {busy ? "সংরক্ষণ হচ্ছে..." : podEditId ? "পর্ব আপডেট করুন" : "➕ পর্ব প্রকাশ করুন"}
+            <button
+              type="button"
+              style={{ color: "#ffffff" }}
+              className={btnPrimary}
+              onClick={handleSavePodcast}
+              disabled={busy}
+            >
+              {busy ? "সংরক্ষণ হচ্ছে..." : podEditId ? "পর্ব আপডেট করুন" : "পর্ব প্রকাশ করুন"}
             </button>
           </div>
 
