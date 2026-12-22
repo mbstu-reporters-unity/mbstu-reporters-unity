@@ -176,7 +176,7 @@ export function DigitalCalendarApp() {
     }
   }, [urlTab])
 
-  // মূল সাইটের স্টিকি ক্যাটাগরি বারের নিচে ক্যালেন্ডার হেডারকে সঠিকভাবে বসানো
+  // মূল সাইটের স্টিকি ক্যাটাগরি বারের নিচে ক্যালেন্ডার ট্যাব বার সঠিকভাবে বসানো
   useEffect(() => {
     const updateStickyTop = () => {
       const nav = document.querySelector('.home-category-nav') as HTMLElement | null
@@ -633,20 +633,17 @@ export function DigitalCalendarApp() {
 
   return (
     <div className="hero-daylight-dark-surface relative min-h-[calc(100vh-110px)] bg-gradient-to-b from-[#07261c] via-[#051d15] to-[#03130d] text-slate-100 pb-20 sm:pb-12">
-      {/* অ্যাপের টপ-বার (মূল সাইটের স্টিকি ক্যাটাগরি বারের ঠিক নিচে স্টিকি থাকবে) */}
-      <div
-        style={{ top: `${stickyTop}px` }}
-        className="sticky z-30 border-b border-emerald-500/20 bg-[#062218]/95 backdrop-blur-xl transition-[top] duration-150"
-      >
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
+      {/* অ্যাপের টাইটেল ও অবস্থান অংশ (স্ক্রল করলে স্বাভাবিকভাবে উপরে সরে যাবে) */}
+      <div className="border-b border-emerald-500/15 bg-[#062218]/95">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2 sm:px-5">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => (activeTab === 'home' ? setDrawerOpen(true) : changeTab('home'))}
-              className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-900/50 text-emerald-100 hover:bg-emerald-800/70 transition cursor-pointer"
+              className="flex size-8.5 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-900/50 text-emerald-100 hover:bg-emerald-800/70 transition cursor-pointer"
               aria-label={activeTab === 'home' ? 'মেনু খুলুন' : 'হোমে ফিরুন'}
             >
-              {activeTab === 'home' ? <Menu className="size-5" /> : <ArrowLeft className="size-5" />}
+              {activeTab === 'home' ? <Menu className="size-4.5" /> : <ArrowLeft className="size-4.5" />}
             </button>
 
             <div className="flex items-center gap-2 min-w-0">
@@ -654,7 +651,7 @@ export function DigitalCalendarApp() {
               <img
                 src={config.calendarLogoUrl || '/logo.png'}
                 alt="MBSTU Reporters' Unity"
-                className="size-9 shrink-0 rounded-xl bg-white p-0.5 object-contain shadow-sm"
+                className="size-8 shrink-0 rounded-xl bg-white p-0.5 object-contain shadow-sm"
               />
               <div className="min-w-0">
                 <p className="truncate text-sm sm:text-base font-bold text-white leading-tight">
@@ -677,18 +674,23 @@ export function DigitalCalendarApp() {
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="flex items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-900/40 px-3 py-1.5 text-xs font-bold text-emerald-100 hover:bg-emerald-800/60 transition cursor-pointer"
+              className="flex items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-900/40 px-2.5 py-1.5 text-xs font-bold text-emerald-100 hover:bg-emerald-800/60 transition cursor-pointer"
             >
               <LayoutGrid className="size-4" />
               <span className="hidden sm:inline">সব মেনু</span>
             </button>
           </div>
         </div>
+      </div>
 
-        {/* দ্রুত ট্যাব সুইচার */}
+      {/* দ্রুত ট্যাব সুইচার (শুধু এই সরু বারটি মূল সাইটের ক্যাটাগরি বারের নিচে স্টিকি থাকবে) */}
+      <div
+        style={{ top: `${stickyTop}px` }}
+        className="sticky z-30 border-b border-emerald-500/20 bg-[#062218]/95 backdrop-blur-xl transition-[top] duration-150"
+      >
         <div
           ref={tabsContainerRef}
-          className="mx-auto flex max-w-5xl items-center gap-1.5 overflow-x-auto px-3 pb-2 scrollbar-none sm:px-5"
+          className="mx-auto flex max-w-5xl items-center gap-1.5 overflow-x-auto px-3 py-2 scrollbar-none sm:px-5"
         >
           {ALL_CORE_TABS.map((tab) => {
             const Icon = tab.icon
