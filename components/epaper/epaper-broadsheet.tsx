@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Clock, Newspaper, Quote, Sparkles, User } from 'lucide-react'
+import { ArrowRight, Clock, Newspaper, Quote, User } from 'lucide-react'
 import {
   FREQUENCY_LABELS,
   formatEpaperMastheadDates,
@@ -50,14 +50,13 @@ function getHeadlineColor(
 
 function colSpanClass(cols: number, isMobileReader: boolean): string {
   if (isMobileReader) {
-    if (cols >= 5) return 'md:col-span-8'
-    if (cols === 4) return 'sm:col-span-4'
-    if (cols === 3) return 'sm:col-span-4'
-    return 'sm:col-span-2'
+    return 'col-span-1'
   }
   switch (cols) {
     case 8:
       return 'col-span-8'
+    case 7:
+      return 'col-span-7'
     case 6:
       return 'col-span-6'
     case 5:
@@ -73,13 +72,73 @@ function colSpanClass(cols: number, isMobileReader: boolean): string {
   }
 }
 
+/** প্রতি সারিতে কলামগুলো ঠিক ৮ কলামে ব্যালেন্স করার হেল্পার (যাতে ডানে কখনো ফাঁকা জায়গা না থাকে) */
+function packItemsInto8ColRows(
+  items: EpaperArticleItem[]
+): Array<Array<{ item: EpaperArticleItem; cols: number }>> {
+  const rows: Array<Array<{ item: EpaperArticleItem; cols: number }>> = []
+  let currentRow: Array<{ item: EpaperArticleItem; cols: number }> = []
+  let currentSum = 0
+
+  for (const item of items) {
+    const desired =
+      item.colSpan && [2, 3, 4, 5, 6, 8].includes(item.colSpan)
+        ? item.colSpan
+        : item.span === 'wide' || item.span === 'anchor'
+          ? 4
+          : 2
+
+    if (currentSum + desired > 8 && currentRow.length > 0) {
+      const rem = 8 - currentSum
+      if (rem > 0) {
+        currentRow[currentRow.length - 1].cols += rem
+      }
+      rows.push(currentRow)
+      currentRow = []
+      currentSum = 0
+    }
+
+    const clamped = Math.min(8, desired)
+    currentRow.push({ item, cols: clamped })
+    currentSum += clamped
+
+    if (currentSum >= 8) {
+      rows.push(currentRow)
+      currentRow = []
+      currentSum = 0
+    }
+  }
+
+  if (currentRow.length > 0) {
+    const rem = 8 - currentSum
+    if (rem > 0) {
+      if (currentRow.length === 1) {
+        currentRow[0].cols = 8
+      } else if (currentRow.length === 2) {
+        currentRow[0].cols = 4
+        currentRow[1].cols = 4
+      } else if (currentRow.length === 3) {
+        currentRow[0].cols = 3
+        currentRow[1].cols = 3
+        currentRow[2].cols = 2
+      } else {
+        currentRow[currentRow.length - 1].cols += rem
+      }
+    }
+    rows.push(currentRow)
+  }
+
+  return rows
+}
+
 function renderMasthead(
   activeTemplate: EpaperTemplateId,
   edition: EpaperEdition,
   orgNameBn: string,
   orgNameEn: string,
   orgLogoUrl: string,
-  dates: ReturnType<typeof formatEpaperMastheadDates>
+  dates: ReturnType<typeof formatEpaperMastheadDates>,
+  isMobileReader: boolean
 ) {
   const tpl = getTemplateMeta(activeTemplate)
   const isDailyStar = activeTemplate === 'daily-star'
@@ -92,7 +151,6 @@ function renderMasthead(
       style={{ backgroundColor: tpl.headerBgHex }}
       className="border-b-[3px] border-slate-900 pb-2.5 mb-3"
     >
-      {/* আমার দেশ / ডেইলি স্টার স্টাইল টপ স্ট্রিপ */}
       {isAmarDesh && (
         <div className="h-1.5 w-full mb-1.5 flex">
           <div className="flex-1 bg-[#065f46]" />
@@ -113,8 +171,11 @@ function renderMasthead(
 
       {/* মূল সংবাদপত্র শিরোনাম + বাম ও ডান কানের বক্স */}
       <div className="flex items-stretch justify-between gap-3 py-0.5">
-        {/* বাম কানের বক্স */}
-        <div className="w-48 shrink-0 border border-slate-400 bg-slate-50/90 p-2 text-[10.5px] leading-snug text-slate-800 hidden sm:flex flex-col justify-between">
+        <div
+          className={`w-48 shrink-0 border border-slate-400 bg-slate-50/90 p-2 text-[10.5px] leading-snug text-slate-800 flex-col justify-between ${
+            isMobileReader ? 'hidden sm:flex' : 'flex'
+          }`}
+        >
           <div>
             <p className="font-black uppercase tracking-wide" style={{ color: tpl.accentHex }}>
               {isDailyStar ? 'CAMPUS DAILY' : `${FREQUENCY_LABELS[edition.frequency]} ই-পেপার`}
@@ -126,23 +187,24 @@ function renderMasthead(
           </p>
         </div>
 
-        {/* কেন্দ্রের ম্যাস্টহেড */}
         <div className="flex-1 text-center flex flex-col items-center justify-center">
           {isKalerKantho && (
             <p className="text-[10.5px] font-extrabold tracking-widest text-slate-600 mb-0.5">
               আংশিক নয় পুরো সত্য
             </p>
           )}
-          <div className="inline-flex items-center justify-center gap-3">
+          <div className="inline-flex items-center justify-center gap-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={orgLogoUrl || '/logo.png'}
               alt=""
-              className="size-11 sm:size-12 object-contain shrink-0"
+              className={`${isMobileReader ? 'size-9 sm:size-12' : 'size-12'} object-contain shrink-0`}
             />
             <h2
               style={{ color: isDailyStar ? '#111827' : tpl.accentHex }}
-              className="font-serif text-3xl sm:text-5xl font-black tracking-tight leading-none"
+              className={`font-serif font-black tracking-tight leading-none ${
+                isMobileReader ? 'text-2xl sm:text-4xl' : 'text-[44px]'
+              }`}
             >
               {isDailyStar ? orgNameEn : orgNameBn}
             </h2>
@@ -155,8 +217,11 @@ function renderMasthead(
           </p>
         </div>
 
-        {/* ডান কানের বক্স */}
-        <div className="w-48 shrink-0 border border-slate-400 bg-slate-50/90 p-2 text-right text-[10.5px] leading-snug text-slate-800 hidden sm:flex flex-col justify-between">
+        <div
+          className={`w-48 shrink-0 border border-slate-400 bg-slate-50/90 p-2 text-right text-[10.5px] leading-snug text-slate-800 flex-col justify-between ${
+            isMobileReader ? 'hidden sm:flex' : 'flex'
+          }`}
+        >
           <div>
             <p className="font-black" style={{ color: tpl.secondaryHex }}>
               {dates.weekdayBn}
@@ -169,7 +234,7 @@ function renderMasthead(
         </div>
       </div>
 
-      {/* ভেতরের পাতার কুইক পয়েন্টার স্ট্রিপ (যুগান্তর/কালের কণ্ঠের মতো) */}
+      {/* ভেতরের পাতার সূচি স্ট্রিপ */}
       <div className="mt-2 pt-1 border-t border-slate-400 flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-bold text-slate-700">
         {edition.pages.slice(0, 6).map((pg) => (
           <span key={pg.id} className="inline-flex items-center gap-1">
@@ -186,7 +251,6 @@ function renderMasthead(
 
 function renderInnerHeader(
   activeTemplate: EpaperTemplateId,
-  edition: EpaperEdition,
   page: EpaperPage,
   orgNameBn: string,
   orgNameEn: string,
@@ -266,32 +330,103 @@ function ArticleCell({
   item,
   activeTemplate,
   isEditorial,
+  isMobileReader,
+  assignedCols,
   onSelectArticle,
 }: {
   item: EpaperArticleItem
   activeTemplate: EpaperTemplateId
   isEditorial: boolean
+  isMobileReader: boolean
+  assignedCols?: number
   onSelectArticle?: (item: EpaperArticleItem) => void
 }) {
   const tpl = getTemplateMeta(activeTemplate)
   const isLead = item.span === 'lead'
   const isSecondLead = item.span === 'second-lead'
-  const isWide = item.span === 'wide' || item.span === 'anchor'
+  const isWide = item.span === 'wide' || item.span === 'anchor' || (assignedCols ?? 0) >= 4
+  const isFullBanner = !isMobileReader && (assignedCols ?? 0) >= 6
   const isBox = item.span === 'box'
 
   const headlineColor = getHeadlineColor(activeTemplate, item.span, isBox)
 
+  // যদি পুরো ৮ কলাম জুড়ে নিচের অ্যাঙ্কর রিপোর্ট হয়: বাম দিকে ছবি ও ডান দিকে ২-কলাম লেখা
+  if (isFullBanner && item.imageUrl && !isBox) {
+    return (
+      <article
+        onClick={() => onSelectArticle?.(item)}
+        className={`print:break-inside-avoid grid grid-cols-8 gap-4 ${
+          onSelectArticle ? 'cursor-pointer hover:bg-amber-50/40 transition' : ''
+        }`}
+      >
+        <div className="col-span-3">
+          <figure className="border border-slate-300 bg-slate-100">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={item.imageUrl} alt={item.title} className="w-full h-44 object-cover" />
+            {item.imageCaption && (
+              <figcaption className="px-1.5 py-0.5 text-[9.5px] font-normal text-slate-600 bg-slate-50 border-t border-slate-200 leading-tight">
+                {item.imageCaption}
+              </figcaption>
+            )}
+          </figure>
+        </div>
+
+        <div className="col-span-5 flex flex-col justify-between">
+          <div>
+            {(item.kicker || item.category) && (
+              <span
+                style={{ color: tpl.accentHex }}
+                className="inline-block text-[10px] font-black uppercase tracking-wider mb-0.5"
+              >
+                ■ {item.kicker || item.category}
+              </span>
+            )}
+            <h3
+              style={{ color: headlineColor }}
+              className="font-serif font-black text-[22px] leading-[1.2] mb-1.5"
+            >
+              {item.title}
+            </h3>
+            {item.author && (
+              <p className="text-[10.5px] font-bold text-slate-600 mb-1 inline-flex items-center gap-1">
+                <User className="size-2.5" />
+                <span>{item.author} ▸</span>
+              </p>
+            )}
+            <div className="font-normal text-justify text-[12px] leading-[1.46] text-slate-900 columns-2 gap-4 whitespace-pre-line">
+              {item.excerpt}
+            </div>
+          </div>
+
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-[10.5px] font-bold">
+            {item.jumpNote ? (
+              <span style={{ color: tpl.accentHex }}>{item.jumpNote}</span>
+            ) : (
+              <span />
+            )}
+            {onSelectArticle && (
+              <span
+                style={{ color: tpl.secondaryHex }}
+                className="inline-flex items-center gap-0.5 hover:underline"
+              >
+                <span>পড়ুন</span>
+                <ArrowRight className="size-2.5" />
+              </span>
+            )}
+          </div>
+        </div>
+      </article>
+    )
+  }
+
   return (
     <article
       onClick={() => onSelectArticle?.(item)}
-      className={`print:break-inside-avoid flex flex-col justify-between ${
-        isBox
-          ? `border p-2.5 ${highlightBoxClasses(item.highlightColor)}`
-          : 'bg-transparent'
+      className={`print:break-inside-avoid flex flex-col justify-between h-full ${
+        isBox ? `border p-2.5 ${highlightBoxClasses(item.highlightColor)}` : 'bg-transparent'
       } ${onSelectArticle ? 'cursor-pointer hover:bg-amber-50/40 transition' : ''}`}
     >
       <div>
-        {/* কিকার / শোল্ডার */}
         {(item.kicker || item.category) && (
           <span
             style={{ color: isBox ? 'inherit' : tpl.accentHex }}
@@ -301,14 +436,17 @@ function ArticleCell({
           </span>
         )}
 
-        {/* শিরোনাম */}
         <h3
           style={{ color: headlineColor }}
           className={`font-serif font-black leading-[1.18] mb-1 ${
             isLead
-              ? 'text-[28px] sm:text-[32px]'
+              ? isMobileReader
+                ? 'text-[22px] sm:text-[32px]'
+                : 'text-[34px]'
               : isSecondLead
-                ? 'text-[20px] sm:text-[22px]'
+                ? isMobileReader
+                  ? 'text-[18px] sm:text-[22px]'
+                  : 'text-[22px]'
                 : isWide
                   ? 'text-[18px]'
                   : isBox
@@ -325,7 +463,6 @@ function ArticleCell({
           </p>
         )}
 
-        {/* সম্পাদকীয় কোটেশন স্টাইল */}
         {isEditorial && !isBox && item.highlights && item.highlights.length > 0 && (
           <div className="my-1.5 border-l-2 border-slate-800 pl-2 italic text-[11.5px] font-semibold text-slate-700 flex items-start gap-1">
             <Quote className="size-3 shrink-0 mt-0.5 opacity-60" />
@@ -333,7 +470,6 @@ function ArticleCell({
           </div>
         )}
 
-        {/* ছবি */}
         {item.imageUrl && (
           <figure className="mb-1.5 border border-slate-300 bg-slate-100">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -352,7 +488,6 @@ function ArticleCell({
           </figure>
         )}
 
-        {/* কালের কণ্ঠ / যুগান্তর স্টাইল বুলেট হাইলাইট বক্স */}
         {!isEditorial && item.highlights && item.highlights.length > 0 && (
           <ul
             className={`my-2 border p-2 space-y-1 text-[11px] font-bold leading-snug ${
@@ -372,7 +507,6 @@ function ArticleCell({
           </ul>
         )}
 
-        {/* প্রতিবেদক বাইলাইন */}
         {item.author && (
           <p className="text-[10.5px] font-bold text-slate-600 mb-0.5 inline-flex items-center gap-1">
             <User className="size-2.5" />
@@ -380,17 +514,20 @@ function ArticleCell({
           </p>
         )}
 
-        {/* মূল কলাম টেক্সট (অবশ্যই font-normal যাতে আসল পত্রিকার মতো ঝকঝকে দেখায়) */}
+        {/* মোবাইল সহজ পাঠে columns-1 ও text-left (গ্যাপ এড়াতে); ব্রডশিটে columns-2 ও text-justify */}
         <div
-          className={`font-normal text-justify text-[12px] leading-[1.46] text-slate-900 whitespace-pre-line ${
-            isLead || isWide ? 'columns-2 gap-3.5' : ''
+          className={`font-normal whitespace-pre-line text-slate-900 ${
+            isMobileReader
+              ? 'text-[13.5px] leading-[1.68] text-left'
+              : `text-[12px] leading-[1.46] text-justify ${
+                  isLead || isWide ? 'columns-2 gap-3.5' : ''
+                }`
           }`}
         >
           {item.excerpt}
         </div>
       </div>
 
-      {/* জাম্প-লাইন ও বিস্তারিত লিংক */}
       <div className="mt-1.5 flex items-center justify-between gap-2 text-[10.5px] font-bold">
         {item.jumpNote ? (
           <span style={{ color: tpl.accentHex }} className="inline-flex items-center gap-0.5">
@@ -440,7 +577,7 @@ function BroadsheetPaperInner({
   const isBackPage = page.layout === 'back' || page.pageNumber === edition.pages.length
   const isEditorial = page.layout === 'editorial'
 
-  // ==================== অপশন ২: আপলোডকৃত পূর্ণ পাতার ছবি + কালবেলা-স্টাইল হটস্পট ====================
+  // অপশন ২: আপলোডকৃত পাতার ছবি + হটস্পট
   if (page.pageMode === 'image' && page.pageImageUrl) {
     const hotspots = page.hotspots || []
     return (
@@ -451,7 +588,6 @@ function BroadsheetPaperInner({
           alt={`পাতা ${toBnDigits(page.pageNumber)} — ${page.sectionTitle}`}
           className="w-full h-auto block select-none"
         />
-        {/* ক্লিকেবল হটস্পট ওভারলে */}
         {onSelectHotspot &&
           hotspots.map((hs) => (
             <button
@@ -474,7 +610,6 @@ function BroadsheetPaperInner({
     )
   }
 
-  // ==================== অপশন ১: ৮-কলাম ক্লাসিক প্রিন্ট ব্রডশিট ====================
   const leadItem = page.items.find((it) => it.span === 'lead') || null
   const secondLeadItem = page.items.find((it) => it.span === 'second-lead') || null
   const boxItems = page.items.filter((it) => it.span === 'box')
@@ -482,6 +617,7 @@ function BroadsheetPaperInner({
     (it) => it.id !== leadItem?.id && it.id !== secondLeadItem?.id && it.span !== 'box'
   )
 
+  const packedRows = useMemo(() => packItemsInto8ColRows(regularItems), [regularItems])
   const otherPagesIndex = edition.pages.filter((p) => p.pageNumber !== 1).slice(0, 7)
 
   return (
@@ -492,36 +628,143 @@ function BroadsheetPaperInner({
       }`}
     >
       {isFrontPage
-        ? renderMasthead(activeTemplate, edition, orgNameBn, orgNameEn, orgLogoUrl, dates)
-        : renderInnerHeader(activeTemplate, edition, page, orgNameBn, orgNameEn, dates)}
+        ? renderMasthead(activeTemplate, edition, orgNameBn, orgNameEn, orgLogoUrl, dates, isMobileReader)
+        : renderInnerHeader(activeTemplate, page, orgNameBn, orgNameEn, dates)}
 
       {page.items.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-slate-300 text-slate-500">
           <Newspaper className="size-10 mx-auto mb-2 opacity-40" />
           <p className="font-bold">এই পাতায় এখনো কোনো সংবাদ যুক্ত করা হয়নি।</p>
         </div>
+      ) : isEditorial ? (
+        /* ==================== সম্পাদকীয় পাতার স্বতন্ত্র বিন্যাস ==================== */
+        <div className="space-y-3.5">
+          <div
+            className={`grid gap-0 border-b border-slate-400 pb-3 ${
+              isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-8'
+            }`}
+          >
+            {/* বামে ২ কলাম: সম্পাদকীয় স্তম্ভ বক্স */}
+            <aside
+              className={`${
+                isMobileReader
+                  ? 'col-span-1'
+                  : 'col-span-2 border-r border-slate-300 pr-3'
+              } bg-amber-50/70 border border-amber-300 p-2.5 text-[11px] flex flex-col justify-between space-y-2`}
+            >
+              <div className="space-y-2">
+                <p
+                  style={{ borderColor: tpl.accentHex, color: tpl.accentHex }}
+                  className="font-serif text-base font-black border-b-2 pb-1"
+                >
+                  সম্পাদকীয় বিভাগ
+                </p>
+                <p className="font-normal text-slate-800 leading-relaxed">
+                  {orgNameBn}-এর মতামত ও বিশ্লেষণ পাতায় প্রকাশিত সকল নিবন্ধ লেখকের নিজস্ব
+                  চিন্তাধারা। ক্যাম্পাস ও জাতীয় বিভিন্ন বিষয়ে মতামত পাঠাতে ইমেইল করুন।
+                </p>
+              </div>
+              <p className="font-bold text-[10px] text-slate-700 pt-1.5 border-t border-amber-200">
+                ইমেইল: mbstureportersunity@gmail.com
+              </p>
+            </aside>
+
+            {/* মাঝে ৪ কলাম: মূল সম্পাদকীয় / লিড */}
+            {leadItem && (
+              <div
+                className={
+                  isMobileReader
+                    ? 'col-span-1 border-b border-slate-300 pb-3'
+                    : `${boxItems.length > 0 ? 'col-span-4 border-r border-slate-300 pr-3' : 'col-span-6'} pl-3`
+                }
+              >
+                <ArticleCell
+                  item={leadItem}
+                  activeTemplate={activeTemplate}
+                  isEditorial
+                  isMobileReader={isMobileReader}
+                  onSelectArticle={onSelectArticle}
+                />
+              </div>
+            )}
+
+            {/* ডানে ২ কলাম: বক্স / হাইলাইট */}
+            {boxItems.length > 0 && (
+              <div
+                className={
+                  isMobileReader ? 'col-span-1 space-y-3' : 'col-span-2 pl-3 space-y-3'
+                }
+              >
+                {boxItems.map((box) => (
+                  <ArticleCell
+                    key={box.id}
+                    item={box}
+                    activeTemplate={activeTemplate}
+                    isEditorial
+                    isMobileReader={isMobileReader}
+                    onSelectArticle={onSelectArticle}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {regularItems.length > 0 && (
+            <div
+              className={`grid gap-3 ${
+                isMobileReader ? 'grid-cols-1' : 'grid-cols-2'
+              }`}
+            >
+              {regularItems.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className={
+                    isMobileReader
+                      ? 'border-b border-slate-300 pb-3 last:border-0'
+                      : `border-b border-slate-300 pb-3 ${
+                          idx % 2 === 0 ? 'border-r pr-3' : 'pl-1'
+                        }`
+                  }
+                >
+                  <ArticleCell
+                    item={item}
+                    activeTemplate={activeTemplate}
+                    isEditorial
+                    isMobileReader={isMobileReader}
+                    onSelectArticle={onSelectArticle}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       ) : (
+        /* ==================== স্ট্যান্ডার্ড ৮-কলাম ব্রডশিট গ্রিড ==================== */
         <div className="space-y-3">
-          {/* ১. ওপরের অংশ (লিড + সেকেন্ড লিড / বক্স): ৮-কলাম গ্রিড */}
+          {/* ১. ওপরের অংশ: লিড (৫ কলাম) + সেকেন্ড লিড / বক্স (৩ কলাম) */}
           {(leadItem || secondLeadItem || boxItems.length > 0) && (
             <div
               className={`grid gap-0 border-b border-slate-400 pb-3 ${
-                isMobileReader ? 'grid-cols-1 md:grid-cols-8' : 'grid-cols-8'
+                isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-8'
               }`}
             >
               {leadItem && (
                 <div
-                  className={`${
-                    secondLeadItem || boxItems.length > 0
-                      ? colSpanClass(5, isMobileReader) +
-                        (isMobileReader ? ' md:border-r md:border-slate-300 md:pr-3' : ' border-r border-slate-300 pr-3')
-                      : colSpanClass(8, isMobileReader)
-                  }`}
+                  className={
+                    isMobileReader
+                      ? 'col-span-1 border-b border-slate-300 pb-3'
+                      : `${
+                          secondLeadItem || boxItems.length > 0
+                            ? 'col-span-5 border-r border-slate-300 pr-3'
+                            : 'col-span-8'
+                        }`
+                  }
                 >
                   <ArticleCell
                     item={leadItem}
                     activeTemplate={activeTemplate}
-                    isEditorial={isEditorial}
+                    isEditorial={false}
+                    isMobileReader={isMobileReader}
                     onSelectArticle={onSelectArticle}
                   />
                 </div>
@@ -529,19 +772,19 @@ function BroadsheetPaperInner({
 
               {(secondLeadItem || boxItems.length > 0) && (
                 <div
-                  className={`${
-                    leadItem
-                      ? colSpanClass(3, isMobileReader) +
-                        (isMobileReader ? ' md:pl-3 mt-3 md:mt-0' : ' pl-3')
-                      : colSpanClass(8, isMobileReader)
-                  } space-y-3`}
+                  className={
+                    isMobileReader
+                      ? 'col-span-1 space-y-3'
+                      : `${leadItem ? 'col-span-3 pl-3' : 'col-span-8'} space-y-3`
+                  }
                 >
                   {secondLeadItem && (
                     <div className={boxItems.length > 0 ? 'border-b border-slate-300 pb-2.5' : ''}>
                       <ArticleCell
                         item={secondLeadItem}
                         activeTemplate={activeTemplate}
-                        isEditorial={isEditorial}
+                        isEditorial={false}
+                        isMobileReader={isMobileReader}
                         onSelectArticle={onSelectArticle}
                       />
                     </div>
@@ -552,7 +795,8 @@ function BroadsheetPaperInner({
                       key={box.id}
                       item={box}
                       activeTemplate={activeTemplate}
-                      isEditorial={isEditorial}
+                      isEditorial={false}
+                      isMobileReader={isMobileReader}
                       onSelectArticle={onSelectArticle}
                     />
                   ))}
@@ -561,103 +805,61 @@ function BroadsheetPaperInner({
             </div>
           )}
 
-          {/* ২. সম্পাদকীয় পাতায় বামপাশে প্রিন্টের মতো ‘সম্পাদকীয় স্তম্ভ’ পরিচিতি বক্স + কলাম */}
-          {isEditorial && (
-            <div
-              className={`grid gap-3 border-b border-slate-400 pb-3 ${
-                isMobileReader ? 'grid-cols-1 md:grid-cols-8' : 'grid-cols-8'
-              }`}
-            >
-              <aside
-                className={`${
-                  isMobileReader
-                    ? 'md:col-span-2 md:border-r md:border-slate-300 md:pr-3'
-                    : 'col-span-2 border-r border-slate-300 pr-3'
-                } bg-amber-50/60 border border-amber-200 p-2.5 text-[11px] space-y-2`}
-              >
-                <p
-                  style={{ borderColor: tpl.accentHex, color: tpl.accentHex }}
-                  className="font-serif text-sm font-black border-b-2 pb-1"
-                >
-                  সম্পাদকীয় বিভাগ
-                </p>
-                <p className="font-normal text-slate-700 leading-relaxed">
-                  {orgNameBn}-এর মতামত ও বিশ্লেষণ পাতায় প্রকাশিত সকল নিবন্ধ লেখকের নিজস্ব
-                  চিন্তাধারা। ক্যাম্পাস ও জাতীয় বিভিন্ন বিষয়ে মতামত পাঠাতে ইমেইল করুন।
-                </p>
-                <p className="font-bold text-[10px] text-slate-700 pt-1 border-t border-amber-200">
-                  ইমেইল: mbstureportersunity@gmail.com
-                </p>
-              </aside>
-
+          {/* ২. ব্যালেন্সড ৮-কলাম সারিবদ্ধ গ্রিড (প্রতিটি সারি ঠিক ৮ কলাম পূর্ণ করে) */}
+          {isMobileReader ? (
+            <div className="space-y-3">
+              {regularItems.map((item) => (
+                <div key={item.id} className="border-b border-slate-300 pb-3 last:border-0">
+                  <ArticleCell
+                    item={item}
+                    activeTemplate={activeTemplate}
+                    isEditorial={false}
+                    isMobileReader
+                    onSelectArticle={onSelectArticle}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            packedRows.map((row, rowIdx) => (
               <div
-                className={`${
-                  isMobileReader ? 'md:col-span-6' : 'col-span-6'
-                } grid gap-3 ${isMobileReader ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2'}`}
+                key={rowIdx}
+                className={`grid grid-cols-8 gap-0 ${
+                  rowIdx < packedRows.length - 1 ? 'border-b border-slate-300 pb-3' : ''
+                }`}
               >
-                {regularItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="border-b sm:border-b-0 sm:border-r border-slate-300 pb-2.5 sm:pb-0 sm:pr-3 last:border-0"
-                  >
-                    <ArticleCell
-                      item={item}
-                      activeTemplate={activeTemplate}
-                      isEditorial
-                      onSelectArticle={onSelectArticle}
-                    />
-                  </div>
-                ))}
+                {row.map(({ item, cols }, cellIdx) => {
+                  const isFirst = cellIdx === 0
+                  const isLast = cellIdx === row.length - 1
+                  return (
+                    <div
+                      key={item.id}
+                      className={`${colSpanClass(cols, false)} ${
+                        isFirst ? 'pr-2.5' : isLast ? 'pl-2.5' : 'px-2.5'
+                      } ${!isLast ? 'border-r border-slate-300' : ''}`}
+                    >
+                      <ArticleCell
+                        item={item}
+                        activeTemplate={activeTemplate}
+                        isEditorial={false}
+                        isMobileReader={false}
+                        assignedCols={cols}
+                        onSelectArticle={onSelectArticle}
+                      />
+                    </div>
+                  )
+                })}
               </div>
-            </div>
+            ))
           )}
 
-          {/* ৩. নিচের সাধারণ ৮-কলাম গ্রিড (কলাম রুলসহ ঘন প্রিন্ট বিন্যাস) */}
-          {!isEditorial && regularItems.length > 0 && (
-            <div
-              className={`grid gap-y-3 ${
-                isMobileReader
-                  ? 'grid-cols-1 sm:grid-cols-4 md:grid-cols-8'
-                  : 'grid-cols-8'
-              }`}
-            >
-              {regularItems.map((item, idx) => {
-                const spanCols =
-                  item.colSpan ||
-                  (item.span === 'wide' || item.span === 'anchor' ? 4 : 2)
-                const isLastInRow = (idx + 1) % 4 === 0
-
-                return (
-                  <div
-                    key={item.id}
-                    className={`${colSpanClass(spanCols, isMobileReader)} ${
-                      isMobileReader
-                        ? 'border-b sm:border-b-0 sm:border-r border-slate-300 pb-2.5 sm:pb-0 sm:px-2.5 first:sm:pl-0'
-                        : `border-b border-slate-300 pb-2.5 ${
-                            isLastInRow ? 'pl-2.5' : 'border-r border-slate-300 px-2.5 first:pl-0'
-                          }`
-                    }`}
-                  >
-                    <ArticleCell
-                      item={item}
-                      activeTemplate={activeTemplate}
-                      isEditorial={false}
-                      onSelectArticle={onSelectArticle}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          {/* ৪. প্রথম ও শেষ পাতার নিচে জাতীয় দৈনিকের মতো তথ্য বক্স */}
+          {/* ৩. প্রথম ও শেষ পাতার নিচে জাতীয় দৈনিকের মতো তথ্য বক্স */}
           {(isFrontPage || isBackPage) && (
             <div
               className={`print:break-inside-avoid grid gap-3 pt-2.5 border-t-2 border-slate-800 ${
-                isMobileReader ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-3'
+                isMobileReader ? 'grid-cols-1' : 'grid-cols-3'
               }`}
             >
-              {/* নামাজের সময়সূচি */}
               <div className="border border-emerald-800/40 bg-emerald-50/70 p-2 text-[10.5px]">
                 <p
                   style={{ backgroundColor: '#065f46' }}
@@ -682,7 +884,6 @@ function BroadsheetPaperInner({
                 </div>
               </div>
 
-              {/* ভেতরের পাতার সূচিপত্র */}
               <div className="border border-slate-400 bg-slate-50 p-2 text-[10.5px]">
                 <p
                   style={{ backgroundColor: tpl.accentHex }}
@@ -705,7 +906,6 @@ function BroadsheetPaperInner({
                 </ul>
               </div>
 
-              {/* ইমপ্রিন্ট ও সম্পাদকীয় তথ্য */}
               <div className="border border-slate-400 bg-amber-50/50 p-2 text-[10.5px] flex flex-col justify-between text-slate-800">
                 <div>
                   <p
@@ -729,7 +929,7 @@ function BroadsheetPaperInner({
         </div>
       )}
 
-      {/* ==================== প্রিন্ট ইমপ্রিন্ট ফুটার ==================== */}
+      {/* প্রিন্ট ইমপ্রিন্ট ফুটার */}
       <footer className="mt-3 pt-1.5 border-t-2 border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-slate-700">
         <span>
           প্রকাশক: {orgNameBn} ({orgNameEn}) • {FREQUENCY_LABELS[edition.frequency]} সংস্করণ
