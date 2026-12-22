@@ -78,7 +78,6 @@ export interface EpaperPage {
   pageMode?: EpaperPageMode
   pageImageUrl?: string | null
   hotspots?: EpaperHotspot[]
-  overflowHeadlineItems?: EpaperArticleItem[]
   items: EpaperArticleItem[]
 }
 
@@ -238,14 +237,6 @@ export function truncateNewspaperText(text: string, maxChars = 12000): string {
   return `${lastSpace > maxChars * 0.6 ? cut.slice(0, lastSpace) : cut}`
 }
 
-function splitAtSentenceBoundary(text: string, approxChars: number): [string, string] {
-  if (text.length <= approxChars) return [text, '']
-  const window = text.slice(0, approxChars)
-  const idx = Math.max(window.lastIndexOf('।'), window.lastIndexOf('\n'), window.lastIndexOf('.'))
-  const splitPoint = idx > approxChars * 0.55 ? idx + 1 : approxChars
-  return [text.slice(0, splitPoint).trim(), text.slice(splitPoint).trim()]
-}
-
 function extractBulletHighlights(rawText: string, maxBullets = 3): string[] {
   const clean = stripHtmlToCleanText(rawText)
   if (clean.length < 280) return []
@@ -256,6 +247,26 @@ function extractBulletHighlights(rawText: string, maxBullets = 3): string[] {
 
   if (sentences.length < 2) return []
   return sentences.slice(0, maxBullets)
+}
+
+/** সংবাদের ভেতর থেকে প্রকৃত ফটো-ক্রেডিট স্বয়ংক্রিয়ভাবে খোঁজা; না থাকলে ডিফল্ট মাভাবিপ্রবি রিপোর্টার্স ইউনিটি */
+function detectPhotoCredit(post: Post): string {
+  const sourceText = `${post.heading || ''} ${post.body || ''} ${post.summary || ''}`
+  const creditMatch = sourceText.match(/(?:ছবি|ফটো|Photo)\s*:\s*([^\n।,()]{2,30})/i)
+  if (creditMatch && creditMatch[1]) {
+    const raw = creditMatch[1].trim()
+    return raw.startsWith('ছবি:') ? raw : `ছবি: ${raw}`
+  }
+
+  // প্রচলিত সোর্স কি-ওয়ার্ড থাকলে তা বসানো
+  if (/রয়টার্স|reuters/i.test(sourceText)) return 'ছবি: রয়টার্স'
+  if (/এএফপি|afp/i.test(sourceText)) return 'ছবি: এএফপি'
+  if (/বাসস|bss/i.test(sourceText)) return 'ছবি: বাসস'
+  if (/ফাইল ছবি/i.test(sourceText)) return 'ছবি: ফাইল ছবি'
+  if (/সংগৃহীত/i.test(sourceText)) return 'ছবি: সংগৃহীত'
+
+  // কোনো ক্রেডিট না থাকলে নিয়ম অনুযায়ী মাভাবিপ্রবি রিপোর্টার্স ইউনিটি
+  return 'ছবি: মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'
 }
 
 export function formatEpaperMastheadDates(isoDate: string): {
@@ -338,13 +349,11 @@ function postToArticleItem(
       ? headingClean
       : null
 
-  // সাংবাদিক বাইলাইনে পেশাদার বুলেট পয়েন্ট (যেমন: ■ নিজস্ব প্রতিবেদক)
   let formattedAuthor = post.author?.trim() || 'নিজস্ব প্রতিবেদক'
   if (!formattedAuthor.startsWith('■')) {
     formattedAuthor = `■ ${formattedAuthor}`
   }
 
-  // সংবাদের ধরন অনুযায়ী স্বয়ংক্রিয় কালার শেডিং ও ফটো ক্রেডিট
   let dynamicHighlightColor: EpaperHighlightColor = options.highlightColor || 'none'
   const cat = (post.category || '').toLowerCase()
   if (dynamicHighlightColor === 'none' && !options.isHeadlineOnly) {
@@ -357,7 +366,7 @@ function postToArticleItem(
     }
   }
 
-  const assignedPhotoCredit = post.image_url ? 'ছবি: মাভাবিপ্রবি রিপোর্টার্স ইউনিটি' : null
+  const assignedPhotoCredit = post.image_url ? detectPhotoCredit(post) : null
 
   return {
     id: `art-${post.id}-${Math.random().toString(36).slice(2, 6)}`,
@@ -488,8 +497,8 @@ export function autoGenerateEpaperEdition(
     title: string,
     layout: EpaperPageLayout,
     predicate: (p: Post) => boolean,
-    targetBudget = 6300,
-    hardCapBudget = 7300
+    targetBudget = 6400,
+    hardCapBudget = 7400
   ) => {
     if (detailPages.length >= requestedPages - 2) return
     const chunk = takeByStrictBudget(predicate, targetBudget, hardCapBudget, 3, 9)
@@ -520,12 +529,12 @@ export function autoGenerateEpaperEdition(
           colSpan: idx === 0 ? 5 : idx === 1 ? 3 : 2,
           highlightColor: idx === 1 ? (layout === 'editorial' ? 'amber' : 'sky') : 'none',
           includeHighlights: idx === 0,
-          hasDropCap: idx === 0,
         })
       ),
     })
   }
 
+  // পাতা ২: ক্যাম্পাস ও বিস্তারিত সংবাদ
   addDetailPage(
     'ক্যাম্পাস ও বিস্তারিত সংবাদ',
     'news',
@@ -533,8 +542,8 @@ export function autoGenerateEpaperEdition(
       /ক্যাম্পাস|শিক্ষা|একাডেমিক|গবেষণা|প্রশাসন|ছাত্র|বিশ্ববিদ্যালয়|চাকরি|স্কলারশিপ/i.test(
         p.category || ''
       ),
-    5000,
-    5900
+    5800,
+    6800
   )
 
   if (requestedPages >= 4) {
@@ -638,6 +647,7 @@ export function autoGenerateEpaperEdition(
     })
   }
 
+  // শেষ পৃষ্ঠা
   const backPosts = takeByStrictBudget(() => true, 6000, 7000, 3, 8)
   const backPageNum = detailPages.length + 2
   pageBuckets.push(backPosts)
@@ -662,11 +672,11 @@ export function autoGenerateEpaperEdition(
         colSpan: idx === 0 ? 5 : idx === 1 ? 3 : 2,
         highlightColor: idx === 1 ? 'emerald' : 'none',
         includeHighlights: idx === 0,
-        hasDropCap: idx === 0,
       })
     ),
   })
 
+  // পাতা ১-এ ক্যাটাগরি বৈচিত্র্যের জন্য রাউন্ড-রবিন
   const interleaved: Post[] = []
   const seenShowcase = new Set<string>()
   const maxBucketLen = Math.max(0, ...pageBuckets.map((b) => b.length))
@@ -683,15 +693,7 @@ export function autoGenerateEpaperEdition(
   const withImg = interleaved.filter((p) => Boolean(p.image_url))
   const withoutImg = interleaved.filter((p) => !p.image_url)
   const showcasePool = [...withImg, ...withoutImg]
-
   const frontShowcase = showcasePool.slice(0, 11)
-  const overflowCandidates = showcasePool
-    .slice(11)
-    .filter((p) => (postToDetailLoc.get(p.id)?.page || 2) > 2)
-  const overflowShowcase = (overflowCandidates.length >= 4
-    ? overflowCandidates
-    : showcasePool.slice(11)
-  ).slice(0, 4)
 
   const toFrontShowcaseItem = (
     p: Post,
@@ -722,12 +724,6 @@ export function autoGenerateEpaperEdition(
       if (idx === 2) return toFrontShowcaseItem(p, 'box', 3, 'sky')
       return toFrontShowcaseItem(p, 'normal', 2)
     }),
-  }
-
-  if (overflowShowcase.length > 0 && detailPages.length > 0) {
-    detailPages[0].overflowHeadlineItems = overflowShowcase.map((p) =>
-      toFrontShowcaseItem(p, 'normal', 2)
-    )
   }
 
   const allPages = [frontPage, ...detailPages].slice(0, requestedPages)
