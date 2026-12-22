@@ -2,6 +2,8 @@ import { SB_KEY, SB_URL, type Post } from './sb'
 import {
   BN_MONTHS_GREGORIAN,
   BN_WEEKDAYS_FULL,
+  calculatePrayerTimes,
+  formatHourToBn12,
   getBengaliDate,
   getHijriDate,
   toBnDigits,
@@ -100,7 +102,7 @@ export const EPAPER_TEMPLATES: EpaperTemplateMeta[] = [
     id: 'amar-desh',
     nameBn: 'আমার দেশ স্টাইল',
     subtitleBn: 'সবুজ ও লাল অ্যাক্সেন্ট, পরিচ্ছন্ন প্রথম ও ভেতরের পাতা',
-    accentHex: '#dc2626',
+    accentHex: '#c8102e',
     secondaryHex: '#065f46',
     headerBgHex: '#ffffff',
     paperTintHex: '#ffffff',
@@ -171,7 +173,7 @@ export function stripHtmlToCleanText(raw?: string | null): string {
     .trim()
 }
 
-export function truncateNewspaperText(text: string, maxChars = 480): string {
+export function truncateNewspaperText(text: string, maxChars = 460): string {
   const clean = stripHtmlToCleanText(text)
   if (clean.length <= maxChars) return clean
   const cut = clean.slice(0, maxChars)
@@ -200,6 +202,28 @@ export function formatEpaperMastheadDates(isoDate: string): {
     bengaliBn,
     hijriBn,
     fullLineBn: `${weekdayBn} • ${gregorianBn} • ${bengaliBn} • ${hijriBn}`,
+  }
+}
+
+export function getEpaperCornerInfo(isoDate: string): {
+  prayerTimes: Array<{ label: string; time: string }>
+  sunrise: string
+  sunset: string
+} {
+  const parts = isoDate.split('-').map(Number)
+  const dt = new Date(parts[0] || 2026, (parts[1] || 12) - 1, parts[2] || 22, 12, 0, 0)
+  // সন্তোষ, টাঙ্গাইল (মাভাবিপ্রবি)-এর স্থানাঙ্ক অনুযায়ী নামাজের সময়সূচি
+  const pt = calculatePrayerTimes(dt, 24.2513, 89.9167, 'hanafi', 0)
+  return {
+    prayerTimes: [
+      { label: 'ফজর', time: formatHourToBn12(pt.fajr) },
+      { label: 'যোহর', time: formatHourToBn12(pt.dhuhr) },
+      { label: 'আসর', time: formatHourToBn12(pt.asr) },
+      { label: 'মাগরিব', time: formatHourToBn12(pt.maghrib) },
+      { label: 'এশা', time: formatHourToBn12(pt.isha) },
+    ],
+    sunrise: formatHourToBn12(pt.sunrise),
+    sunset: formatHourToBn12(pt.maghrib),
   }
 }
 
@@ -253,8 +277,8 @@ export function autoGenerateEpaperEdition(
     return !isNaN(t) && t <= targetMs && t >= minMs
   })
 
-  // নির্ধারিত তারিখের মধ্যে পর্যাপ্ত নিউজ না থাকলে সাম্প্রতিক নিউজগুলো দিয়ে পাতা পূর্ণ করা হবে
-  const pool = inWindow.length >= 6 ? inWindow : visible.slice(0, 36)
+  const pool = inWindow.length >= 6 ? inWindow : visible.slice(0, 42)
+  const maxPages = Math.max(2, options.maxPages || 8)
 
   const pages: EpaperPage[] = []
   const usedIds = new Set<string>()
@@ -275,10 +299,10 @@ export function autoGenerateEpaperEdition(
   const frontPosts = take(() => true, 6)
   if (frontPosts.length > 0) {
     const frontItems: EpaperArticleItem[] = frontPosts.map((p, idx) => {
-      if (idx === 0) return postToArticleItem(p, 'lead', 'none', 720)
-      if (idx === 1) return postToArticleItem(p, 'box', 'sky', 380)
-      if (idx === 2) return postToArticleItem(p, 'wide', 'none', 480)
-      return postToArticleItem(p, 'normal', 'none', 360)
+      if (idx === 0) return postToArticleItem(p, 'lead', 'none', 680)
+      if (idx === 1) return postToArticleItem(p, 'box', 'sky', 360)
+      if (idx === 2) return postToArticleItem(p, 'wide', 'none', 450)
+      return postToArticleItem(p, 'normal', 'none', 340)
     })
     pages.push({
       id: `page-1-${Date.now()}`,
@@ -289,75 +313,145 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // পাতা ২: ক্যাম্পাস ও শিক্ষা
-  const campusPosts = take(
-    (p) =>
-      /ক্যাম্পাস|শিক্ষা|একাডেমিক|গবেষণা|প্রশাসন|ছাত্র|বিশ্ববিদ্যালয়/i.test(p.category || ''),
-    6
-  )
-  if (campusPosts.length > 0) {
-    pages.push({
-      id: `page-campus-${Date.now()}`,
-      pageNumber: pages.length + 1,
-      sectionTitle: 'ক্যাম্পাস ও শিক্ষাঙ্গন',
-      layout: 'news',
-      items: campusPosts.map((p, idx) =>
-        postToArticleItem(p, idx === 0 ? 'wide' : idx === 1 ? 'box' : 'normal', idx === 1 ? 'amber' : 'none', 440)
-      ),
-    })
+  // পাতা ২: ক্যাম্পাস ও শিক্ষাঙ্গন
+  if (pages.length < maxPages - 1) {
+    const campusPosts = take(
+      (p) =>
+        /ক্যাম্পাস|শিক্ষা|একাডেমিক|গবেষণা|প্রশাসন|ছাত্র|বিশ্ববিদ্যালয়|চাকরি|স্কলারশিপ/i.test(
+          p.category || ''
+        ),
+      6
+    )
+    if (campusPosts.length > 0) {
+      pages.push({
+        id: `page-campus-${Date.now()}`,
+        pageNumber: pages.length + 1,
+        sectionTitle: 'ক্যাম্পাস ও শিক্ষাঙ্গন',
+        layout: 'news',
+        items: campusPosts.map((p, idx) =>
+          postToArticleItem(
+            p,
+            idx === 0 ? 'wide' : idx === 1 ? 'box' : 'normal',
+            idx === 1 ? 'amber' : 'none',
+            420
+          )
+        ),
+      })
+    }
   }
 
-  // পাতা ৩: সম্পাদকীয়, মতামত ও বিশ্লেষণ
-  const opinionPosts = take(
-    (p) => /সম্পাদক|মতামত|বিশ্লেষণ|ফিচার|কলাম|সাক্ষাৎকার/i.test(p.category || ''),
-    5
-  )
-  if (opinionPosts.length > 0) {
-    pages.push({
-      id: `page-editorial-${Date.now()}`,
-      pageNumber: pages.length + 1,
-      sectionTitle: 'সম্পাদকীয় ও মতামত',
-      layout: 'editorial',
-      items: opinionPosts.map((p, idx) =>
-        postToArticleItem(p, idx === 0 ? 'box' : 'normal', idx === 0 ? 'amber' : 'none', 560)
-      ),
-    })
+  // পাতা ৩: জাতীয় ও রাজনীতি
+  if (pages.length < maxPages - 1) {
+    const nationalPosts = take(
+      (p) => /জাতীয়|রাজনীতি|সারাদেশ|আইন|আদালত|পরিবহন|নির্বাচন/i.test(p.category || ''),
+      6
+    )
+    if (nationalPosts.length > 0) {
+      pages.push({
+        id: `page-national-${Date.now()}`,
+        pageNumber: pages.length + 1,
+        sectionTitle: 'জাতীয় ও রাজনীতি',
+        layout: 'news',
+        items: nationalPosts.map((p, idx) =>
+          postToArticleItem(
+            p,
+            idx === 0 ? 'lead' : idx === 1 ? 'box' : 'normal',
+            idx === 1 ? 'rose' : 'none',
+            420
+          )
+        ),
+      })
+    }
   }
 
-  // পাতা ৪: খেলা, সংস্কৃতি ও বিনোদন
-  const sportsCulturePosts = take(
-    (p) => /খেলা|সংস্কৃতি|বিনোদন|ফিল্ম|লাইফ/i.test(p.category || ''),
-    6
-  )
-  if (sportsCulturePosts.length > 0) {
-    pages.push({
-      id: `page-sports-${Date.now()}`,
-      pageNumber: pages.length + 1,
-      sectionTitle: 'খেলা ও সংস্কৃতি',
-      layout: templateId === 'magazine-color' ? 'feature' : 'sports',
-      items: sportsCulturePosts.map((p, idx) =>
-        postToArticleItem(p, idx === 0 ? 'lead' : 'normal', 'none', 420)
-      ),
-    })
+  // পাতা ৪: সম্পাদকীয়, মতামত ও বিশ্লেষণ
+  if (pages.length < maxPages - 1) {
+    const opinionPosts = take(
+      (p) => /সম্পাদক|মতামত|বিশ্লেষণ|ফিচার|কলাম|সাক্ষাৎকার|সাহিত্য/i.test(p.category || ''),
+      5
+    )
+    if (opinionPosts.length > 0) {
+      pages.push({
+        id: `page-editorial-${Date.now()}`,
+        pageNumber: pages.length + 1,
+        sectionTitle: 'সম্পাদকীয় ও মতামত',
+        layout: 'editorial',
+        items: opinionPosts.map((p, idx) =>
+          postToArticleItem(p, idx === 0 ? 'box' : 'normal', idx === 0 ? 'amber' : 'none', 520)
+        ),
+      })
+    }
   }
 
-  // পাতা ৫+: জাতীয়, রাজনীতি, বিশ্ব ও অবশিষ্ট সংবাদ
-  const maxPages = Math.max(2, options.maxPages || 8)
+  // পাতা ৫: অর্থনীতি, আন্তর্জাতিক ও প্রযুক্তি
+  if (pages.length < maxPages - 1) {
+    const worldBizPosts = take(
+      (p) => /অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|বিজ্ঞান|প্রযুক্তি|প্রবাস|সোশ্যাল/i.test(p.category || ''),
+      6
+    )
+    if (worldBizPosts.length > 0) {
+      pages.push({
+        id: `page-world-${Date.now()}`,
+        pageNumber: pages.length + 1,
+        sectionTitle: 'দেশ-বিদেশ ও অর্থনীতি',
+        layout: 'news',
+        items: worldBizPosts.map((p, idx) =>
+          postToArticleItem(
+            p,
+            idx === 0 ? 'wide' : idx === 1 ? 'box' : 'normal',
+            idx === 1 ? 'sky' : 'none',
+            420
+          )
+        ),
+      })
+    }
+  }
+
+  // পাতা ৬: খেলা ও সংস্কৃতি
+  if (pages.length < maxPages - 1) {
+    const sportsCulturePosts = take(
+      (p) => /খেলা|ক্রীড়া|সংস্কৃতি|বিনোদন|ফিল্ম|লাইফ|ধর্ম|পরিবেশ/i.test(p.category || ''),
+      6
+    )
+    if (sportsCulturePosts.length > 0) {
+      pages.push({
+        id: `page-sports-${Date.now()}`,
+        pageNumber: pages.length + 1,
+        sectionTitle: 'খেলা ও সংস্কৃতি',
+        layout: templateId === 'magazine-color' ? 'feature' : 'sports',
+        items: sportsCulturePosts.map((p, idx) =>
+          postToArticleItem(p, idx === 0 ? 'lead' : 'normal', 'none', 400)
+        ),
+      })
+    }
+  }
+
+  // অতিরিক্ত সংবাদ থাকলে অর্থপূর্ণ সেকশন নামে মাঝের পাতা তৈরি
+  const extraSectionTitles = ['বিশেষ প্রতিবেদন', 'সারাদেশের খবর', 'প্রবাহ ও প্রামাণ্য', 'অন্যান্য সংবাদ']
+  let extraTitleIdx = 0
   while (usedIds.size < pool.length && pages.length < maxPages - 1) {
     const chunk = take(() => true, 6)
     if (chunk.length === 0) break
+    const titleFallback =
+      chunk[0]?.category?.trim() || extraSectionTitles[extraTitleIdx % extraSectionTitles.length]
+    extraTitleIdx += 1
     pages.push({
-      id: `page-news-${pages.length + 1}-${Date.now()}`,
+      id: `page-extra-${pages.length + 1}-${Date.now()}`,
       pageNumber: pages.length + 1,
-      sectionTitle: pages.length === 1 ? 'খবর ও রাজনীতি' : `খবর • পাতা ${toBnDigits(pages.length + 1)}`,
+      sectionTitle: titleFallback,
       layout: 'news',
       items: chunk.map((p, idx) =>
-        postToArticleItem(p, idx === 0 ? 'wide' : idx === 2 ? 'box' : 'normal', idx === 2 ? 'rose' : 'none', 420)
+        postToArticleItem(
+          p,
+          idx === 0 ? 'wide' : idx === 2 ? 'box' : 'normal',
+          idx === 2 ? 'rose' : 'none',
+          400
+        )
       ),
     })
   }
 
-  // শেষ পাতা (যদি কমপক্ষে ১টি পাতা তৈরি হয়ে থাকে ও আরও সংবাদ বাকি থাকে বা শেষ পাতা সাজানো যায়)
+  // শেষ পৃষ্ঠা
   const backPosts = take(() => true, 5)
   if (backPosts.length > 0) {
     pages.push({
@@ -366,7 +460,12 @@ export function autoGenerateEpaperEdition(
       sectionTitle: 'শেষ পৃষ্ঠা',
       layout: 'back',
       items: backPosts.map((p, idx) =>
-        postToArticleItem(p, idx === 0 ? 'lead' : idx === 1 ? 'box' : 'normal', idx === 1 ? 'emerald' : 'none', 460)
+        postToArticleItem(
+          p,
+          idx === 0 ? 'lead' : idx === 1 ? 'box' : 'normal',
+          idx === 1 ? 'emerald' : 'none',
+          440
+        )
       ),
     })
   }
