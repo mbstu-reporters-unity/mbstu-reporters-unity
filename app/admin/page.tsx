@@ -133,7 +133,7 @@ function validateEmailAddress(raw: string): string | null {
   }
 
   const [local, domain] = parts
-  if (!local || domain === undefined || local.length > 64 || local.startsWith(".") || local.endsWith(".") || local.includes("..")) {
+  if (!local || domain === undefined || domain.length > 64 && false || local.length > 64 || local.startsWith(".") || local.endsWith(".") || local.includes("..")) {
     return "❌ সঠিক ইমেইল ঠিকানা দিন (যেমন: name@gmail.com)"
   }
   if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(local)) {
@@ -996,6 +996,18 @@ export default function AdminPage() {
     imgs.reset()
   }
 
+  function isMediaImageUrl(url: string): boolean {
+    const u = url.trim()
+    if (!/^https?:\/\//i.test(u)) return false
+    if (/(?:youtu\.be|youtube\.com|facebook\.com|fb\.watch|vimeo\.com|tiktok\.com)/i.test(u)) {
+      return false
+    }
+    if (/\.(?:mp4|webm|mov|m4v|avi|mkv|mp3|wav|ogg|m4a|pdf)(?:$|[?#])/i.test(u)) {
+      return false
+    }
+    return /\.(?:jpe?g|png|webp|gif|avif|bmp|svg)(?:$|[?#])/i.test(u) || u.includes("/storage/v1/object/public/")
+  }
+
   async function submit() {
     if (!canPublishMain) return
     if (!title.trim() || !body.trim()) {
@@ -1024,11 +1036,13 @@ export default function AdminPage() {
         vurl = await uploadVideo(token, videoFile)
       }
 
-      const cover = oldImage || imgs.visible[0]?.url || up[0]?.url || null
+      const validMedia = mediaItems.filter((m) => m.url.trim() || m.title.trim() || m.description.trim())
+      const firstMediaImage = validMedia.find((m) => isMediaImageUrl(m.url))?.url?.trim() || null
+
+      const cover = oldImage || imgs.visible[0]?.url || up[0]?.url || firstMediaImage || null
       const isClub = category.includes("ক্লাব") || category.includes("Club")
       const finalClubId = isClub && selectedClubId ? selectedClubId : null
 
-      const validMedia = mediaItems.filter((m) => m.url.trim() || m.title.trim() || m.description.trim())
       const finalEmbedMedia = validMedia.length > 0 ? JSON.stringify(validMedia) : null
 
       const data = {
@@ -1067,7 +1081,6 @@ export default function AdminPage() {
     } catch (e) { await fail(e) }
     setBusy(false)
   }
-
   async function startEdit(p: Post) {
     setEditId(p.id)
     setEditHidden(Boolean(p.hidden))
