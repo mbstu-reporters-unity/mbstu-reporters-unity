@@ -32,20 +32,15 @@ export type EpaperPageMode = 'dynamic' | 'image'
 
 export interface EpaperHotspot {
   id: string
-  /** পাতার বাম থেকে শতাংশ (0-100) */
   x: number
-  /** পাতার ওপর থেকে শতাংশ (0-100) */
   y: number
-  /** প্রস্থ শতাংশ (0-100) */
   w: number
-  /** উচ্চতা শতাংশ (0-100) */
   h: number
   title: string
   category?: string | null
   author?: string | null
   postId?: string | null
   body?: string | null
-  /** যদি একই খবরের বাকি অংশ অন্য কোনো পাতায় থাকে (কালবেলা স্টাইল) */
   continuedPageNumber?: number | null
   continuedHotspotId?: string | null
 }
@@ -74,7 +69,6 @@ export interface EpaperPage {
   sectionTitle: string
   layout: EpaperPageLayout
   templateId?: EpaperTemplateId
-  /** 'dynamic' = অটো/কাস্টম HTML ব্রডশিট, 'image' = আপলোডকৃত পূর্ণ পাতার ছবি + হটস্পট */
   pageMode?: EpaperPageMode
   pageImageUrl?: string | null
   hotspots?: EpaperHotspot[]
@@ -83,7 +77,7 @@ export interface EpaperPage {
 
 export interface EpaperEdition {
   id: string
-  date: string // YYYY-MM-DD
+  date: string
   frequency: EpaperFrequency
   editionLabel: string
   volumeLabel?: string
@@ -223,11 +217,11 @@ export function truncateNewspaperText(text: string, maxChars = 460): string {
 
 function extractBulletHighlights(rawText: string, maxBullets = 3): string[] {
   const clean = stripHtmlToCleanText(rawText)
-  if (clean.length < 220) return []
+  if (clean.length < 240) return []
   const sentences = clean
     .split(/[।\n!?]+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 25 && s.length <= 105)
+    .filter((s) => s.length >= 28 && s.length <= 105)
 
   if (sentences.length < 2) return []
   return sentences.slice(1, 1 + maxBullets)
@@ -295,15 +289,8 @@ function postToArticleItem(
   } = {}
 ): EpaperArticleItem {
   const rawBody = post.body || post.summary || post.heading || ''
-  const maxChars = options.maxChars ?? 420
-  const cleanFull = stripHtmlToCleanText(rawBody)
+  const maxChars = options.maxChars ?? 400
   const truncated = truncateNewspaperText(rawBody, maxChars)
-  const autoJump =
-    options.jumpNote !== undefined
-      ? options.jumpNote
-      : cleanFull.length > maxChars + 80
-        ? '▶ বিস্তারিত ভেতরের পাতায়'
-        : null
 
   return {
     id: `art-${post.id}-${Math.random().toString(36).slice(2, 6)}`,
@@ -315,7 +302,7 @@ function postToArticleItem(
     category: post.category || 'ক্যাম্পাস সংবাদ',
     excerpt: truncated,
     highlights: options.includeHighlights ? extractBulletHighlights(rawBody, 3) : null,
-    jumpNote: autoJump,
+    jumpNote: options.jumpNote ?? null,
     imageUrl: post.image_url || null,
     imageCaption: post.heading || null,
     span: options.span || 'normal',
@@ -349,7 +336,6 @@ export function autoGenerateEpaperEdition(
     return !isNaN(t) && t <= targetMs && t >= minMs
   })
 
-  // পাতা ভরার জন্য পর্যাপ্ত সংবাদ পুল নিশ্চিত করা
   const pool = inWindow.length >= 16 ? inWindow : visible.slice(0, 80)
   const requestedPages = Math.max(2, Math.min(16, options.maxPages || 6))
 
@@ -370,7 +356,7 @@ export function autoGenerateEpaperEdition(
     return out
   }
 
-  // পাতা ১: প্রথম পাতা (জাতীয় দৈনিকের ৮-কলাম ঘন বিন্যাস: ১ লিড + ১ সেকেন্ড লিড + ১ হাইলাইট বক্স + ৪-৫ অন্যান্য + ১ অ্যাঙ্কর)
+  // পাতা ১: প্রথম পাতা (লিড + সেকেন্ড লিড + হাইলাইট বক্স + ৪টি ২-কলাম + ১টি বটম অ্যাঙ্কর)
   const frontPosts = take(() => true, 8)
   let leadContinuationPost: Post | null = null
 
@@ -391,7 +377,7 @@ export function autoGenerateEpaperEdition(
           return postToArticleItem(p, {
             span: 'lead',
             colSpan: 5,
-            maxChars: 640,
+            maxChars: 620,
             includeHighlights: true,
             jumpNote: hasLeadContinuation ? '▶ পৃষ্ঠা ২ ক. ১' : null,
           })
@@ -400,23 +386,23 @@ export function autoGenerateEpaperEdition(
           return postToArticleItem(p, {
             span: 'second-lead',
             colSpan: 3,
-            maxChars: 420,
+            maxChars: 400,
             includeHighlights: true,
           })
         }
         if (idx === 2) {
           return postToArticleItem(p, {
             span: 'box',
-            colSpan: 2,
+            colSpan: 3,
             highlightColor: 'sky',
-            maxChars: 310,
+            maxChars: 300,
           })
         }
         if (idx === frontPosts.length - 1 && frontPosts.length >= 6) {
           return postToArticleItem(p, {
             span: 'anchor',
-            colSpan: 4,
-            maxChars: 420,
+            colSpan: 8,
+            maxChars: 480,
           })
         }
         return postToArticleItem(p, {
@@ -428,17 +414,16 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // বিষয়ভিত্তিক পাতা সাজানোর হেল্পার
+  // বিষয়ভিত্তিক পাতা সাজানোর হেল্পার (সবসময় ১টি লিড + সাইড বক্স + রেগুলার গ্রিড নিশ্চিত করা)
   const addThemedPage = (
     title: string,
     layout: EpaperPageLayout,
     predicate: (p: Post) => boolean,
-    extraTopItem?: EpaperArticleItem | null
+    extraSideBox?: EpaperArticleItem | null
   ) => {
     if (pages.length >= requestedPages - 1) return
     let chunk = take(predicate, 7)
-    // যদি নির্দিষ্ট ক্যাটাগরিতে খুব কম নিউজ থাকে তবে সাধারণ পুল থেকে নিয়ে পাতাটি পূর্ণ করা
-    if (chunk.length < 4) {
+    if (chunk.length < 5) {
       const topUp = take(() => true, 6 - chunk.length)
       chunk = [...chunk, ...topUp]
     }
@@ -447,12 +432,8 @@ export function autoGenerateEpaperEdition(
     usedTitles.add(title)
     const items: EpaperArticleItem[] = []
 
-    if (extraTopItem) {
-      items.push(extraTopItem)
-    }
-
     chunk.forEach((p, idx) => {
-      if (idx === 0 && !extraTopItem) {
+      if (idx === 0) {
         items.push(
           postToArticleItem(p, {
             span: 'lead',
@@ -461,7 +442,10 @@ export function autoGenerateEpaperEdition(
             includeHighlights: true,
           })
         )
-      } else if (idx === 1) {
+        if (extraSideBox) {
+          items.push(extraSideBox)
+        }
+      } else if (idx === 1 && !extraSideBox) {
         items.push(
           postToArticleItem(p, {
             span: 'box',
@@ -499,19 +483,19 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // পাতা ২: ক্যাম্পাস ও শিক্ষাঙ্গন (প্রথম পাতার লিড নিউজের বাকি অংশসহ)
+  // পাতা ২: ক্যাম্পাস ও শিক্ষাঙ্গন (প্রথম পাতার লিডের বাকি অংশ ডান সাইডবক্সে)
   const continuationItem: EpaperArticleItem | null = leadContinuationPost
     ? {
         id: `cont-${leadContinuationPost.id}-${Date.now()}`,
         postId: leadContinuationPost.id,
         title: leadContinuationPost.title,
         kicker: 'প্রথম পৃষ্ঠার পর',
-        subtitle: 'বিস্তারিত অংশ',
+        subtitle: null,
         author: leadContinuationPost.author || 'মাভাবিপ্রবি প্রতিনিধি',
         category: leadContinuationPost.category || 'ক্যাম্পাস',
         excerpt: stripHtmlToCleanText(
           leadContinuationPost.body || leadContinuationPost.summary || ''
-        ).slice(560, 1300),
+        ).slice(560, 1250),
         span: 'box',
         colSpan: 3,
         highlightColor: 'amber',
@@ -546,7 +530,7 @@ export function autoGenerateEpaperEdition(
     )
   )
 
-  // পাতা ৬: ফিচার, সাহিত্য ও প্রযুক্তি
+  // পাতা ৬: ফিচার ও প্রযুক্তি
   addThemedPage('ফিচার ও প্রযুক্তি', 'feature', (p) =>
     /ফিচার|প্রযুক্তি|বিজ্ঞান|সাহিত্য|লাইফ|ধর্ম|পরিবেশ/i.test(p.category || '')
   )
@@ -558,7 +542,6 @@ export function autoGenerateEpaperEdition(
     (p) => /খেলা|ক্রীড়া|সংস্কৃতি|বিনোদন|ফিল্ম/i.test(p.category || '')
   )
 
-  // অতিরিক্ত পাতা (যদি ৮/১২/১৬ পাতা চাওয়া হয় এবং সংবাদ বাকি থাকে)
   const candidateTitles = [
     'বাংলার মুখ / সারাদেশ',
     'বিশেষ প্রতিবেদন',
@@ -605,12 +588,11 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // শেষ পৃষ্ঠা: সবসময় স্বতন্ত্র 'শেষ পৃষ্ঠা' নাম ও 'back' লেআউট (খালি থাকবে না)
+  // শেষ পৃষ্ঠা
   let backPosts = take(() => true, 7)
-  if (backPosts.length < 3 && pool.length > 0) {
-    // যদি সব পোস্ট শেষ হয়ে যায় তবু শেষ পাতা ভরাট রাখতে সাম্প্রতিক কিছু খবর নেওয়া
-    const extraFallback = pool.filter((p) => !backPosts.some((b) => b.id === p.id)).slice(0, 5)
-    backPosts = [...backPosts, ...extraFallback.slice(0, Math.max(0, 5 - backPosts.length))]
+  if (backPosts.length < 4 && pool.length > 0) {
+    const extraFallback = pool.filter((p) => !backPosts.some((b) => b.id === p.id)).slice(0, 6)
+    backPosts = [...backPosts, ...extraFallback.slice(0, Math.max(0, 6 - backPosts.length))]
   }
 
   if (pages.length < requestedPages || pages.length === 1) {
