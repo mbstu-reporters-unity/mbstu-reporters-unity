@@ -5,14 +5,8 @@ import Link from 'next/link'
 import {
   Search,
   CalendarDays,
-  User,
-  Tag,
-  Newspaper,
-  ArrowRight,
-  Filter,
-  RefreshCw,
-  Sparkles,
   TrendingUp,
+  X,
 } from 'lucide-react'
 import { TopBar } from '@/components/portal/top-bar'
 import { SiteHeader } from '@/components/portal/site-header'
@@ -133,25 +127,37 @@ export default function GlobalSearchPage() {
           </div>
 
           {/* সার্চ ও ফিল্টার প্যানেল */}
-          <section className="glass-card rounded-none p-4 sm:p-6 space-y-4 text-white">
+          <section className="glass-card rounded-none p-4 sm:p-6 space-y-4">
             <div className="relative w-full">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-5 text-cyan-400" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4.5 text-[color:var(--theme-brand)]" />
               <input
                 type="text"
-                placeholder={pick('সংবাদের শিরোনাম, মূল বক্তব্য অথবা বিষয় দিয়ে অনুসন্ধান করুন', 'Search by headline, key statement, or subject')}
+                placeholder={pick('শিরোনাম, বিষয় বা লেখকের নাম দিয়ে খুঁজুন…', 'Search by headline, topic, or author…')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="w-full rounded-none border border-white/20 bg-white/10 pl-11 pr-4 py-3 text-sm sm:text-base font-semibold text-white placeholder-white/40 focus:outline-none focus:border-cyan-400 backdrop-blur"
+                className="w-full rounded-none border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] pl-10 pr-10 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-[color:var(--theme-input-text,var(--theme-text-title))] placeholder:text-[color:var(--theme-input-placeholder)] focus:outline-none focus:border-[var(--theme-brand)]"
               />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label={pick('অনুসন্ধান মুছুন', 'Clear search')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--theme-text-muted)] hover:text-[color:var(--theme-brand)] cursor-pointer"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs sm:text-sm">
               <div>
-                <label className="font-extrabold text-cyan-200 block mb-1">{pick('বিভাগ:', 'Category:')}</label>
+                <label className="font-extrabold text-[color:var(--theme-text-title)] block mb-1">
+                  {pick('বিভাগ:', 'Category:')}
+                </label>
                 <select
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="w-full rounded-none border border-white/20 bg-slate-900 px-3 py-2 font-bold text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-none border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-2 font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
                 >
                   {categories.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -160,44 +166,57 @@ export default function GlobalSearchPage() {
               </div>
 
               <div>
-                <label className="font-extrabold text-cyan-200 block mb-1">{pick('প্রতিবেদকের নাম:', 'Reporter:')}</label>
+                <label className="font-extrabold text-[color:var(--theme-text-title)] block mb-1">
+                  {pick('প্রতিবেদকের নাম:', 'Reporter:')}
+                </label>
                 <input
                   placeholder={pick('উদাহরণ: তানভীর আহমেদ', 'For example: Tanvir Ahmed')}
                   value={authorQuery}
                   onChange={(e) => setAuthorQuery(e.target.value)}
-                  className="w-full rounded-none border border-white/20 bg-white/10 px-3 py-2 font-semibold text-white placeholder-white/40 focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-none border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-2 font-semibold text-[color:var(--theme-input-text,var(--theme-text-title))] placeholder:text-[color:var(--theme-input-placeholder)] focus:outline-none focus:border-[var(--theme-brand)]"
                 />
               </div>
 
               <div>
-                <label className="font-extrabold text-cyan-200 block mb-1">{pick('শুরুর তারিখ:', 'Start date:')}</label>
+                <label className="font-extrabold text-[color:var(--theme-text-title)] block mb-1">
+                  {pick('শুরুর তারিখ:', 'Start date:')}
+                </label>
                 <input
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full rounded-none border border-white/20 bg-slate-900 px-3 py-1.5 font-bold text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-none border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-1.5 font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
                 />
               </div>
 
               <div>
-                <label className="font-extrabold text-cyan-200 block mb-1">{pick('শেষের তারিখ:', 'End date:')}</label>
+                <label className="font-extrabold text-[color:var(--theme-text-title)] block mb-1">
+                  {pick('শেষের তারিখ:', 'End date:')}
+                </label>
                 <input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full rounded-none border border-white/20 bg-slate-900 px-3 py-1.5 font-bold text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-none border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-3 py-1.5 font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
                 />
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs sm:text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--theme-card-border)] pt-3 text-xs sm:text-sm">
               <div className="flex flex-wrap items-center gap-1.5 font-extrabold">
-                <span className="text-slate-300">{pick('ক্রম:', 'Sort:')}</span>
+                <span className="text-[color:var(--theme-text-muted)]">{pick('ক্রম:', 'Sort:')}</span>
                 <button
                   type="button"
                   onClick={() => setSortBy('newest')}
-                  className={`px-3 py-1 rounded-none border cursor-pointer ${
-                    sortBy === 'newest' ? 'bg-cyan-500 text-slate-950 font-black border-cyan-400' : 'border-white/20 bg-white/10'
+                  style={
+                    sortBy === 'newest'
+                      ? { color: 'var(--theme-brand-contrast, #ffffff)' }
+                      : undefined
+                  }
+                  className={`px-3 py-1 rounded-none border cursor-pointer transition ${
+                    sortBy === 'newest'
+                      ? 'bg-[var(--theme-brand)] font-black border-[var(--theme-brand)]'
+                      : 'border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)]'
                   }`}
                 >
                   {pick('সাম্প্রতিক', 'Newest')}
@@ -205,8 +224,10 @@ export default function GlobalSearchPage() {
                 <button
                   type="button"
                   onClick={() => setSortBy('popular')}
-                  className={`px-3 py-1 rounded-none border cursor-pointer flex items-center gap-1 ${
-                    sortBy === 'popular' ? 'bg-amber-400 text-slate-950 font-black border-amber-300' : 'border-white/20 bg-white/10'
+                  className={`px-3 py-1 rounded-none border cursor-pointer flex items-center gap-1 transition ${
+                    sortBy === 'popular'
+                      ? 'bg-amber-400 text-slate-950 font-black border-amber-400'
+                      : 'border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)]'
                   }`}
                 >
                   <TrendingUp className="size-3.5" />
@@ -215,8 +236,15 @@ export default function GlobalSearchPage() {
                 <button
                   type="button"
                   onClick={() => setSortBy('oldest')}
-                  className={`px-3 py-1 rounded-none border cursor-pointer ${
-                    sortBy === 'oldest' ? 'bg-cyan-500 text-slate-950 font-black border-cyan-400' : 'border-white/20 bg-white/10'
+                  style={
+                    sortBy === 'oldest'
+                      ? { color: 'var(--theme-brand-contrast, #ffffff)' }
+                      : undefined
+                  }
+                  className={`px-3 py-1 rounded-none border cursor-pointer transition ${
+                    sortBy === 'oldest'
+                      ? 'bg-[var(--theme-brand)] font-black border-[var(--theme-brand)]'
+                      : 'border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] text-[color:var(--theme-text-title)] hover:border-[var(--theme-brand)]'
                   }`}
                 >
                   {pick('প্রাচীনতম', 'Oldest')}
@@ -224,13 +252,13 @@ export default function GlobalSearchPage() {
               </div>
 
               <div className="flex items-center gap-2.5">
-                <span className="text-cyan-300 font-extrabold">
+                <span className="text-[color:var(--theme-brand)] font-extrabold">
                   {pick('মোট ফলাফল:', 'Total results:')} {bn(filtered.length)}
                 </span>
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="text-slate-400 hover:text-white underline font-bold cursor-pointer"
+                  className="text-[color:var(--theme-text-muted)] hover:text-[color:var(--theme-brand)] underline font-bold cursor-pointer"
                 >
                   {pick('ফিল্টার মুছুন', 'Clear filters')}
                 </button>
@@ -240,7 +268,7 @@ export default function GlobalSearchPage() {
 
           {/* ফলাফল গ্রিড */}
           {loading ? (
-            <div className="glass-card rounded-none p-12 text-center text-sm font-bold text-slate-300">
+            <div className="glass-card rounded-none p-12 text-center text-sm font-bold text-[color:var(--theme-text-title)]">
               সংবাদ লোড হচ্ছে...
             </div>
           ) : filtered.length > 0 ? (
@@ -248,11 +276,11 @@ export default function GlobalSearchPage() {
               {filtered.map((post) => (
                 <article
                   key={post.id}
-                  className="glass-card rounded-none flex flex-col justify-between overflow-hidden text-white p-2 sm:p-4 space-y-2.5 group hover:border-cyan-400 transition"
+                  className="glass-card rounded-none flex flex-col justify-between overflow-hidden p-2 sm:p-4 space-y-2.5 group hover:border-[var(--theme-brand)] transition"
                 >
                   <div className="space-y-2">
                     {post.image_url ? (
-                      <div className="relative aspect-[16/10] rounded-none overflow-hidden bg-black/40">
+                      <div className="relative aspect-[16/10] rounded-none overflow-hidden bg-[var(--theme-media-bg)]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={post.image_url}
@@ -264,25 +292,25 @@ export default function GlobalSearchPage() {
                         </span>
                       </div>
                     ) : (
-                      <span className="inline-block rounded-none bg-white/15 px-2.5 py-0.5 text-xs font-black text-cyan-200 border border-white/20">
+                      <span className="inline-block rounded-none bg-[var(--theme-brand-soft)] px-2.5 py-0.5 text-xs font-black text-[color:var(--theme-brand)] border border-[var(--theme-card-border)]">
                         {post.category || 'সংবাদ'}
                       </span>
                     )}
 
-                    <h2 className="font-sans text-[15px] sm:text-lg font-extrabold tracking-tight leading-[1.35] group-hover:text-cyan-300 transition-colors line-clamp-3">
+                    <h2 className="font-sans text-[15px] sm:text-lg font-extrabold tracking-tight leading-[1.35] text-[color:var(--theme-text-title)] group-hover:text-[color:var(--theme-brand)] transition-colors line-clamp-3">
                       <Link href={`/post/${post.id}`}>{post.title}</Link>
                     </h2>
 
                     {post.body && (
-                      <p className="hidden sm:line-clamp-3 text-xs sm:text-sm font-medium text-slate-200 leading-relaxed">
+                      <p className="hidden sm:line-clamp-3 text-xs sm:text-sm font-medium text-[color:var(--theme-text-body)] leading-relaxed">
                         {post.body}
                       </p>
                     )}
                   </div>
 
-                  <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-1 text-xs font-bold text-slate-300">
+                  <div className="pt-2 border-t border-[var(--theme-card-border)] flex flex-wrap items-center justify-between gap-1 text-xs font-bold text-[color:var(--theme-text-muted)]">
                     <span>{post.author || 'প্রতিবেদক'}</span>
-                    <span className="flex items-center gap-1 text-cyan-200">
+                    <span className="flex items-center gap-1 text-[color:var(--theme-brand)]">
                       <CalendarDays className="size-3.5" />
                       {new Date(post.created_at).toLocaleDateString('bn-BD')}
                     </span>
@@ -291,14 +319,16 @@ export default function GlobalSearchPage() {
               ))}
             </div>
           ) : (
-            <div className="glass-card rounded-none p-12 text-center text-slate-300 space-y-2">
-              <Search className="size-10 text-white/40 mx-auto" />
-              <p className="text-base font-extrabold text-white">কোনো সংবাদ পাওয়া যায়নি।</p>
-              <p className="text-xs sm:text-sm font-medium">অন্য কোনো শব্দ বা ফিল্টার দিয়ে পুনরায় চেষ্টা করুন।</p>
+            <div className="glass-card rounded-none p-12 text-center text-[color:var(--theme-text-body)] space-y-2">
+              <Search className="size-10 text-[color:var(--theme-text-muted)] mx-auto opacity-60" />
+              <p className="text-base font-extrabold text-[color:var(--theme-text-title)]">কোনো সংবাদ পাওয়া যায়নি।</p>
+              <p className="text-xs sm:text-sm font-medium text-[color:var(--theme-text-muted)]">
+                অন্য কোনো শব্দ বা ফিল্টার দিয়ে পুনরায় চেষ্টা করুন।
+              </p>
             </div>
           )}
 
-          <div className="pt-4 border-t border-white/15">
+          <div className="pt-4 border-t border-[var(--theme-card-border)]">
             <BackNavigation fallbackHref="/" />
           </div>
         </div>
