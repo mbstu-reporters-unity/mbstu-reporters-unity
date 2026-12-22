@@ -236,6 +236,14 @@ export function truncateNewspaperText(text: string, maxChars = 12000): string {
   return `${lastSpace > maxChars * 0.6 ? cut.slice(0, lastSpace) : cut}`
 }
 
+function splitAtSentenceBoundary(text: string, approxChars: number): [string, string] {
+  if (text.length <= approxChars) return [text, '']
+  const window = text.slice(0, approxChars)
+  const idx = Math.max(window.lastIndexOf('।'), window.lastIndexOf('\n'), window.lastIndexOf('.'))
+  const splitPoint = idx > approxChars * 0.55 ? idx + 1 : approxChars
+  return [text.slice(0, splitPoint).trim(), text.slice(splitPoint).trim()]
+}
+
 function extractBulletHighlights(rawText: string, maxBullets = 3): string[] {
   const clean = stripHtmlToCleanText(rawText)
   if (clean.length < 320) return []
@@ -268,7 +276,7 @@ export function formatEpaperMastheadDates(isoDate: string): {
     gregorianBn,
     bengaliBn,
     hijriBn,
-    fullLineBn: `${weekdayBn} • ${gregorianBn} • ${bengaliBn} • ${hijriBn}`,
+    fullLineBn: `${weekdayBn}, ${gregorianBn} • ${bengaliBn} • ${hijriBn}`,
   }
 }
 
@@ -307,11 +315,12 @@ function postToArticleItem(
     jumpNote?: string | null
     jumpTargetPage?: number | null
     kicker?: string | null
+    customBody?: string | null
     isHeadlineOnly?: boolean
     omitImage?: boolean
   } = {}
 ): EpaperArticleItem {
-  const rawBody = post.body || post.summary || post.heading || ''
+  const rawBody = options.customBody ?? (post.body || post.summary || post.heading || '')
   const cleanFull = stripHtmlToCleanText(rawBody)
 
   const headingClean = post.heading ? stripHtmlToCleanText(post.heading) : ''
@@ -382,14 +391,12 @@ export function autoGenerateEpaperEdition(
   const detailPages: EpaperPage[] = []
   const usedIds = new Set<string>()
   const usedTitles = new Set<string>()
-  // কোন সংবাদের বিস্তারিত কোন পাতা ও কোন কলামে আছে
   const postToDetailLoc = new Map<string, { page: number; col: number }>()
   const pageBuckets: Post[][] = []
 
   const getCost = (p: Post) =>
     stripHtmlToCleanText(p.body || p.summary || p.heading || '').length + (p.image_url ? 260 : 0)
 
-  /** কঠোর অক্ষর-বাজেট: প্রতিটি পাতা যেন ঠিক ১টি PDF পৃষ্ঠায় ধরে এবং পরের পাতায় ভেঙে না যায় */
   const takeByStrictBudget = (
     predicate: (p: Post) => boolean,
     targetBudget: number,
@@ -402,7 +409,6 @@ export function autoGenerateEpaperEdition(
 
     const tryAdd = (p: Post): boolean => {
       const cost = getCost(p)
-      // কমপক্ষে minCount পূর্ণ হলে, বাজেট ছাড়িয়ে গেলে বড় আর্টিকেল আর ওই পাতায় নেওয়া হবে না
       if (chosen.length >= minCount && chars + cost > hardCapBudget) {
         return false
       }
@@ -445,8 +451,8 @@ export function autoGenerateEpaperEdition(
   }
 
   const estimateColumn = (idx: number, totalCount: number): number => {
-    if (idx === 0) return 1 // লিড (ক. ১)
-    if (idx === 1) return 6 // ডান সাইডবক্স (ক. ৬)
+    if (idx === 0) return 1
+    if (idx === 1) return 6
     const flowCount = Math.max(1, totalCount - 2)
     const flowIdx = idx - 2
     return Math.min(4, Math.floor((flowIdx / flowCount) * 4) + 1)
@@ -493,7 +499,7 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // পাতা ২: ক্যাম্পাস ও বিস্তারিত সংবাদ (ওপরে ওভারফ্লো কার্ড থাকার জন্য বাজেট কিছুটা কম রাখা)
+  // পাতা ২: ক্যাম্পাস ও বিস্তারিত সংবাদ
   addDetailPage(
     'ক্যাম্পাস ও বিস্তারিত সংবাদ',
     'news',
@@ -635,7 +641,7 @@ export function autoGenerateEpaperEdition(
     ),
   })
 
-  // পাতা ১-এ একই ক্যাটাগরির খবর একই লাইনে না আসতে দেওয়ার জন্য সব পাতা থেকে রাউন্ড-রবিন (Round-Robin) মিক্সিং
+  // পাতা ১-এ ক্যাটাগরি বৈচিত্র্যের জন্য রাউন্ড-রবিন
   const interleaved: Post[] = []
   const seenShowcase = new Set<string>()
   const maxBucketLen = Math.max(0, ...pageBuckets.map((b) => b.length))
@@ -649,13 +655,11 @@ export function autoGenerateEpaperEdition(
     }
   }
 
-  // ছবিযুক্ত সংবাদ অগ্রাধিকার, তবে রাউন্ড-রবিন বৈচিত্র্য বজায় রেখে
   const withImg = interleaved.filter((p) => Boolean(p.image_url))
   const withoutImg = interleaved.filter((p) => !p.image_url)
   const showcasePool = [...withImg, ...withoutImg]
 
   const frontShowcase = showcasePool.slice(0, 11)
-  // ২য় পাতার ওপরে শুধু পাতা ৩–৬ থেকে অতিরিক্ত ৪টি শিরোনাম+ছবি কার্ড (যাতে পাতা ২-এর নিজের খবরের সাথে পুনরাবৃত্তি না হয়)
   const overflowCandidates = showcasePool
     .slice(11)
     .filter((p) => (postToDetailLoc.get(p.id)?.page || 2) > 2)
@@ -676,7 +680,8 @@ export function autoGenerateEpaperEdition(
       colSpan,
       highlightColor,
       isHeadlineOnly: true,
-      jumpNote: `পৃষ্ঠা ${toBnDigits(loc.page)}, ক. ${toBnDigits(loc.col)} →`,
+      // 'ক.' এর বদলে পরিষ্কার বাংলা 'কলাম'
+      jumpNote: `পৃষ্ঠা ${toBnDigits(loc.page)}, কলাম ${toBnDigits(loc.col)} →`,
       jumpTargetPage: loc.page,
     })
   }
@@ -704,20 +709,14 @@ export function autoGenerateEpaperEdition(
   const allPages = [frontPage, ...detailPages].slice(0, requestedPages)
 
   const nowIso = new Date().toISOString()
-  const defaultEdLabel =
-    options.editionLabel?.trim() ||
-    (frequency === 'daily'
-      ? 'প্রথম সংস্করণ'
-      : frequency === 'weekly'
-        ? 'সাপ্তাহিক সংখ্যা'
-        : 'মাসিক সংখ্যা')
+  const defaultEdLabel = options.editionLabel?.trim() || 'ক্যাম্পাস ও জাতীয় সংস্করণ'
 
   return {
     id: buildEpaperEditionId(frequency, date),
     date,
     frequency,
     editionLabel: defaultEdLabel,
-    volumeLabel: options.volumeLabel?.trim() || 'বর্ষ ১ • অনলাইন প্রিন্ট সংস্করণ',
+    volumeLabel: options.volumeLabel?.trim() || 'বর্ষ ১ • সংখ্যা ১',
     templateId,
     tagline: 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা',
     pages: allPages.map((pg, idx) => ({ ...pg, pageNumber: idx + 1 })),
