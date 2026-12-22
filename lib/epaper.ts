@@ -207,7 +207,7 @@ export function stripHtmlToCleanText(raw?: string | null): string {
     .trim()
 }
 
-export function truncateNewspaperText(text: string, maxChars = 460): string {
+export function truncateNewspaperText(text: string, maxChars = 650): string {
   const clean = stripHtmlToCleanText(text)
   if (clean.length <= maxChars) return clean
   const cut = clean.slice(0, maxChars)
@@ -217,14 +217,14 @@ export function truncateNewspaperText(text: string, maxChars = 460): string {
 
 function extractBulletHighlights(rawText: string, maxBullets = 3): string[] {
   const clean = stripHtmlToCleanText(rawText)
-  if (clean.length < 240) return []
+  if (clean.length < 260) return []
   const sentences = clean
     .split(/[।\n!?]+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 28 && s.length <= 105)
+    .filter((s) => s.length >= 25 && s.length <= 92)
 
   if (sentences.length < 2) return []
-  return sentences.slice(1, 1 + maxBullets)
+  return sentences.slice(0, maxBullets)
 }
 
 export function formatEpaperMastheadDates(isoDate: string): {
@@ -286,10 +286,11 @@ function postToArticleItem(
     includeHighlights?: boolean
     jumpNote?: string | null
     kicker?: string | null
+    omitImage?: boolean
   } = {}
 ): EpaperArticleItem {
   const rawBody = post.body || post.summary || post.heading || ''
-  const maxChars = options.maxChars ?? 400
+  const maxChars = options.maxChars ?? 620
   const truncated = truncateNewspaperText(rawBody, maxChars)
 
   return {
@@ -303,8 +304,8 @@ function postToArticleItem(
     excerpt: truncated,
     highlights: options.includeHighlights ? extractBulletHighlights(rawBody, 3) : null,
     jumpNote: options.jumpNote ?? null,
-    imageUrl: post.image_url || null,
-    imageCaption: post.heading || null,
+    imageUrl: options.omitImage ? null : post.image_url || null,
+    imageCaption: options.omitImage ? null : post.heading || null,
     span: options.span || 'normal',
     colSpan: options.colSpan,
     highlightColor: options.highlightColor || 'none',
@@ -336,7 +337,7 @@ export function autoGenerateEpaperEdition(
     return !isNaN(t) && t <= targetMs && t >= minMs
   })
 
-  const pool = inWindow.length >= 16 ? inWindow : visible.slice(0, 80)
+  const pool = inWindow.length >= 24 ? inWindow : visible.slice(0, 120)
   const requestedPages = Math.max(2, Math.min(16, options.maxPages || 6))
 
   const pages: EpaperPage[] = []
@@ -356,14 +357,31 @@ export function autoGenerateEpaperEdition(
     return out
   }
 
-  // পাতা ১: প্রথম পাতা (লিড + সেকেন্ড লিড + হাইলাইট বক্স + ৪টি ২-কলাম + ১টি বটম অ্যাঙ্কর)
-  const frontPosts = take(() => true, 8)
+  // যদি পুল শেষ হয়ে যায় তবে পাতা ফাঁকা না রেখে কম-ব্যবহৃত সংবাদ থেকে ঘুরিয়ে নেওয়া
+  const takeBalanced = (predicate: (p: Post) => boolean, targetCount: number, excludeIds?: Set<string>): Post[] => {
+    const primary = take(predicate, targetCount)
+    if (primary.length >= targetCount) return primary
+    const extra = take(() => true, targetCount - primary.length)
+    const combined = [...primary, ...extra]
+    if (combined.length >= targetCount || pool.length === 0) return combined
+
+    for (const p of pool) {
+      if (combined.some((c) => c.id === p.id)) continue
+      if (excludeIds && excludeIds.has(p.id)) continue
+      combined.push(p)
+      if (combined.length >= targetCount) break
+    }
+    return combined
+  }
+
+  // পাতা ১: প্রথম পাতা — ১০টি সংবাদ (লিড + সেকেন্ড লিড + সাইড বক্স + ৪টি সারি-২ + ৩টি সারি-৩)
+  const frontPosts = takeBalanced(() => true, 10)
   let leadContinuationPost: Post | null = null
 
   if (frontPosts.length > 0) {
     usedTitles.add('প্রথম পাতা')
     const leadRawClean = stripHtmlToCleanText(frontPosts[0].body || frontPosts[0].summary || '')
-    const hasLeadContinuation = leadRawClean.length > 620
+    const hasLeadContinuation = leadRawClean.length > 760
     if (hasLeadContinuation) leadContinuationPost = frontPosts[0]
 
     pages.push({
@@ -377,7 +395,7 @@ export function autoGenerateEpaperEdition(
           return postToArticleItem(p, {
             span: 'lead',
             colSpan: 5,
-            maxChars: 620,
+            maxChars: 860,
             includeHighlights: true,
             jumpNote: hasLeadContinuation ? '▶ পৃষ্ঠা ২ ক. ১' : null,
           })
@@ -386,7 +404,7 @@ export function autoGenerateEpaperEdition(
           return postToArticleItem(p, {
             span: 'second-lead',
             colSpan: 3,
-            maxChars: 400,
+            maxChars: 540,
             includeHighlights: true,
           })
         }
@@ -395,26 +413,33 @@ export function autoGenerateEpaperEdition(
             span: 'box',
             colSpan: 3,
             highlightColor: 'sky',
-            maxChars: 300,
+            maxChars: 380,
           })
         }
-        if (idx === frontPosts.length - 1 && frontPosts.length >= 6) {
+        if (idx >= 3 && idx <= 6) {
           return postToArticleItem(p, {
-            span: 'anchor',
-            colSpan: 8,
-            maxChars: 480,
+            span: 'normal',
+            colSpan: 2,
+            maxChars: 520,
+          })
+        }
+        if (idx === 7 || idx === 8) {
+          return postToArticleItem(p, {
+            span: 'wide',
+            colSpan: 3,
+            maxChars: 620,
           })
         }
         return postToArticleItem(p, {
           span: 'normal',
           colSpan: 2,
-          maxChars: 300,
+          maxChars: 520,
         })
       }),
     })
   }
 
-  // বিষয়ভিত্তিক পাতা সাজানোর হেল্পার (সবসময় ১টি লিড + সাইড বক্স + রেগুলার গ্রিড নিশ্চিত করা)
+  // বিষয়ভিত্তিক পাতা সাজানোর হেল্পার (সবসময় লিড + সাইডবক্স + নিচে ৮ কলামের ২টি পূর্ণ সারি)
   const addThemedPage = (
     title: string,
     layout: EpaperPageLayout,
@@ -422,11 +447,8 @@ export function autoGenerateEpaperEdition(
     extraSideBox?: EpaperArticleItem | null
   ) => {
     if (pages.length >= requestedPages - 1) return
-    let chunk = take(predicate, 7)
-    if (chunk.length < 5) {
-      const topUp = take(() => true, 6 - chunk.length)
-      chunk = [...chunk, ...topUp]
-    }
+    const frontIds = new Set(frontPosts.map((fp) => fp.id))
+    const chunk = takeBalanced(predicate, 8, frontIds)
     if (chunk.length === 0) return
 
     usedTitles.add(title)
@@ -438,20 +460,20 @@ export function autoGenerateEpaperEdition(
           postToArticleItem(p, {
             span: 'lead',
             colSpan: 5,
-            maxChars: 560,
+            maxChars: 840,
             includeHighlights: true,
           })
         )
         if (extraSideBox) {
           items.push(extraSideBox)
         }
-      } else if (idx === 1 && !extraSideBox) {
+      } else if (idx === 1) {
         items.push(
           postToArticleItem(p, {
-            span: 'box',
-            colSpan: 3,
-            highlightColor: layout === 'editorial' ? 'amber' : 'sky',
-            maxChars: 340,
+            span: extraSideBox ? 'normal' : 'box',
+            colSpan: extraSideBox ? 2 : 3,
+            highlightColor: extraSideBox ? 'none' : layout === 'editorial' ? 'amber' : 'sky',
+            maxChars: extraSideBox ? 520 : 420,
           })
         )
       } else if (idx === 2) {
@@ -459,7 +481,15 @@ export function autoGenerateEpaperEdition(
           postToArticleItem(p, {
             span: 'wide',
             colSpan: 4,
-            maxChars: 420,
+            maxChars: 620,
+          })
+        )
+      } else if (idx === 3) {
+        items.push(
+          postToArticleItem(p, {
+            span: 'wide',
+            colSpan: 4,
+            maxChars: 620,
           })
         )
       } else {
@@ -467,7 +497,7 @@ export function autoGenerateEpaperEdition(
           postToArticleItem(p, {
             span: 'normal',
             colSpan: 2,
-            maxChars: 320,
+            maxChars: 520,
           })
         )
       }
@@ -483,7 +513,7 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // পাতা ২: ক্যাম্পাস ও শিক্ষাঙ্গন (প্রথম পাতার লিডের বাকি অংশ ডান সাইডবক্সে)
+  // পাতা ২: ক্যাম্পাস ও শিক্ষাঙ্গন
   const continuationItem: EpaperArticleItem | null = leadContinuationPost
     ? {
         id: `cont-${leadContinuationPost.id}-${Date.now()}`,
@@ -495,7 +525,7 @@ export function autoGenerateEpaperEdition(
         category: leadContinuationPost.category || 'ক্যাম্পাস',
         excerpt: stripHtmlToCleanText(
           leadContinuationPost.body || leadContinuationPost.summary || ''
-        ).slice(560, 1250),
+        ).slice(780, 1450),
         span: 'box',
         colSpan: 3,
         highlightColor: 'amber',
@@ -553,8 +583,8 @@ export function autoGenerateEpaperEdition(
     'শিল্প ও বাণিজ্য',
   ]
   let cIdx = 0
-  while (usedIds.size < pool.length && pages.length < requestedPages - 1) {
-    const chunk = take(() => true, 6)
+  while (pages.length < requestedPages - 1) {
+    const chunk = takeBalanced(() => true, 7)
     if (chunk.length === 0) break
 
     let sectionTitle = ''
@@ -578,10 +608,10 @@ export function autoGenerateEpaperEdition(
       pageMode: 'dynamic',
       items: chunk.map((p, idx) =>
         postToArticleItem(p, {
-          span: idx === 0 ? 'lead' : idx === 1 ? 'box' : idx === 2 ? 'wide' : 'normal',
-          colSpan: idx === 0 ? 5 : idx === 1 ? 3 : idx === 2 ? 4 : 2,
+          span: idx === 0 ? 'lead' : idx === 1 ? 'box' : idx <= 3 ? 'wide' : 'normal',
+          colSpan: idx === 0 ? 5 : idx === 1 ? 3 : idx <= 3 ? 4 : 2,
           highlightColor: idx === 1 ? 'rose' : 'none',
-          maxChars: idx === 0 ? 500 : 340,
+          maxChars: idx === 0 ? 800 : 520,
           includeHighlights: idx === 0,
         })
       ),
@@ -589,11 +619,8 @@ export function autoGenerateEpaperEdition(
   }
 
   // শেষ পৃষ্ঠা
-  let backPosts = take(() => true, 7)
-  if (backPosts.length < 4 && pool.length > 0) {
-    const extraFallback = pool.filter((p) => !backPosts.some((b) => b.id === p.id)).slice(0, 6)
-    backPosts = [...backPosts, ...extraFallback.slice(0, Math.max(0, 6 - backPosts.length))]
-  }
+  const frontIds = new Set(frontPosts.map((fp) => fp.id))
+  const backPosts = takeBalanced(() => true, 8, frontIds)
 
   if (pages.length < requestedPages || pages.length === 1) {
     pages.push({
@@ -604,10 +631,10 @@ export function autoGenerateEpaperEdition(
       pageMode: 'dynamic',
       items: backPosts.map((p, idx) =>
         postToArticleItem(p, {
-          span: idx === 0 ? 'lead' : idx === 1 ? 'box' : idx === 2 ? 'wide' : 'normal',
-          colSpan: idx === 0 ? 5 : idx === 1 ? 3 : idx === 2 ? 4 : 2,
+          span: idx === 0 ? 'lead' : idx === 1 ? 'box' : idx <= 3 ? 'wide' : 'normal',
+          colSpan: idx === 0 ? 5 : idx === 1 ? 3 : idx <= 3 ? 4 : 2,
           highlightColor: idx === 1 ? 'emerald' : 'none',
-          maxChars: idx === 0 ? 540 : 340,
+          maxChars: idx === 0 ? 820 : 520,
           includeHighlights: idx === 0,
         })
       ),
