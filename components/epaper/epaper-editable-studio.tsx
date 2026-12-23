@@ -26,6 +26,7 @@ import {
 } from 'lucide-react'
 import { getPost, type Post } from '../../lib/sb'
 import {
+  packItemsIntoGrid,
   postToEpaperArticleItem,
   truncateNewspaperText,
   type EpaperArticleItem,
@@ -70,7 +71,15 @@ export function EpaperEditableStudio({
   onSyncReferences,
 }: EpaperEditableStudioProps) {
   const cols = Math.max(2, Math.min(12, page.gridColumns || 8))
-  const rows = Math.max(1, Math.min(16, page.gridRows || 4))
+  const maxRowUsed = useMemo(
+    () =>
+      page.items.reduce(
+        (mx, it) => Math.max(mx, (it.gridRowStart || 1) + (it.gridRowSpan || 1) - 1),
+        1
+      ),
+    [page.items]
+  )
+  const rows = Math.max(1, Math.min(20, Math.max(page.gridRows || 4, maxRowUsed)))
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(
     page.items[0]?.id || null
@@ -98,6 +107,30 @@ export function EpaperEditableStudio({
     })
   }, [posts, postSearch])
 
+  const emptyCells = useMemo(() => {
+    const occupied = new Set<string>()
+    for (const it of page.items) {
+      const cs = Math.max(1, Math.min(cols, it.gridColStart || 1))
+      const cspan = Math.max(1, Math.min(cols - cs + 1, it.gridColSpan || 2))
+      const rs = Math.max(1, Math.min(rows, it.gridRowStart || 1))
+      const rspan = Math.max(1, Math.min(rows - rs + 1, it.gridRowSpan || 1))
+      for (let r = rs; r < rs + rspan; r++) {
+        for (let c = cs; c < cs + cspan; c++) {
+          occupied.add(`${r}-${c}`)
+        }
+      }
+    }
+    const list: Array<{ row: number; col: number }> = []
+    for (let r = 1; r <= rows; r++) {
+      for (let c = 1; c <= cols; c++) {
+        if (!occupied.has(`${r}-${c}`)) {
+          list.push({ row: r, col: c })
+        }
+      }
+    }
+    return list
+  }, [page.items, cols, rows])
+
   function updateItem(itemId: string, updater: (it: EpaperArticleItem) => EpaperArticleItem) {
     onUpdatePage((pg) => ({
       ...pg,
@@ -124,25 +157,25 @@ export function EpaperEditableStudio({
   function changeColumnCount(delta: number) {
     const nextCols = Math.max(2, Math.min(12, cols + delta))
     onUpdatePage((pg) => {
-      const updated = ensureGridDefaults(pg, nextCols, rows)
+      const { items: packed, rowsUsed } = packItemsIntoGrid(
+        pg.items.map((it) => ({
+          ...it,
+          gridColStart: undefined,
+          gridRowStart: undefined,
+          gridColSpan: it.gridColSpan ? Math.min(nextCols, it.gridColSpan) : undefined,
+        })),
+        nextCols
+      )
       return {
-        ...updated,
-        items: updated.items.map((it) => {
-          const cStart = Math.max(1, Math.min(nextCols, it.gridColStart || 1))
-          const cSpan = Math.max(1, Math.min(nextCols - cStart + 1, it.gridColSpan || 2))
-          return {
-            ...it,
-            gridColStart: cStart,
-            gridColSpan: cSpan,
-            assignedColumnNumber: cStart,
-          }
-        }),
+        ...ensureGridDefaults(pg, nextCols, Math.max(1, rowsUsed)),
+        items: packed,
       }
     })
+    onSyncReferences()
   }
 
   function changeRowCount(delta: number) {
-    const nextRows = Math.max(1, Math.min(16, rows + delta))
+    const nextRows = Math.max(1, Math.min(20, rows + delta))
     onUpdatePage((pg) => {
       const updated = ensureGridDefaults(pg, cols, nextRows)
       return {
@@ -178,24 +211,8 @@ export function EpaperEditableStudio({
 
   function findNextFreeSlot(): { col: number; row: number } {
     if (targetSlot) return targetSlot
-    const occupied = new Set<string>()
-    for (const it of page.items) {
-      const cs = it.gridColStart || 1
-      const cspan = it.gridColSpan || 2
-      const rs = it.gridRowStart || 1
-      const rspan = it.gridRowSpan || 1
-      for (let r = rs; r < rs + rspan; r++) {
-        for (let c = cs; c < cs + cspan; c++) {
-          occupied.add(`${c}-${r}`)
-        }
-      }
-    }
-    for (let r = 1; r <= rows; r++) {
-      for (let c = 1; c <= cols; c++) {
-        if (!occupied.has(`${c}-${r}`)) return { col: c, row: r }
-      }
-    }
-    return { col: 1, row: Math.min(rows, page.items.length + 1) }
+    if (emptyCells.length > 0) return emptyCells[0]
+    return { col: 1, row: rows + 1 }
   }
 
   async function addPostToGrid(post: Post) {
@@ -235,7 +252,8 @@ export function EpaperEditableStudio({
     }
 
     onUpdatePage((pg) => {
-      const base = ensureGridDefaults(pg, cols, rows)
+      const nextRows = Math.max(rows, slot.row)
+      const base = ensureGridDefaults(pg, cols, nextRows)
       return { ...base, items: [...base.items, configured] }
     })
     setSelectedItemId(configured.id)
@@ -278,7 +296,8 @@ export function EpaperEditableStudio({
     }
 
     onUpdatePage((pg) => {
-      const base = ensureGridDefaults(pg, cols, rows)
+      const nextRows = Math.max(rows, slot.row)
+      const base = ensureGridDefaults(pg, cols, nextRows)
       return { ...base, items: [...base.items, custom] }
     })
     setSelectedItemId(custom.id)
@@ -287,41 +306,22 @@ export function EpaperEditableStudio({
 
   function autoPopulateGridFromExisting() {
     onUpdatePage((pg) => {
-      const base = ensureGridDefaults(pg, cols, rows)
-      let curCol = 1
-      let curRow = 1
-      const mapped = base.items.map((it, idx) => {
-        const span =
-          it.gridColSpan || (idx === 0 ? Math.min(4, cols) : Math.min(2, cols))
-        const rowSpan = it.gridRowSpan || (idx === 0 ? Math.min(2, rows) : 1)
-        if (curCol + span - 1 > cols) {
-          curCol = 1
-          curRow = Math.min(rows, curRow + 1)
-        }
-        const placed: EpaperArticleItem = {
+      const { items: packed, rowsUsed } = packItemsIntoGrid(
+        pg.items.map((it) => ({
           ...it,
-          gridColStart: it.gridColStart || curCol,
-          gridColSpan: span,
-          gridRowStart: it.gridRowStart || curRow,
-          gridRowSpan: rowSpan,
-          imageWidthPct: it.imageWidthPct || 100,
-          imageHeightPx: it.imageHeightPx || (idx === 0 ? 200 : 120),
-          imageFit: it.imageFit || 'cover',
-          imageAlign: it.imageAlign || 'center',
-          titleFontSizePx: it.titleFontSizePx || (idx === 0 ? 24 : 15),
-          bodyFontSizePx: it.bodyFontSizePx || 11,
-          creditFontSizePx: it.creditFontSizePx || 8.5,
-          assignedColumnNumber: it.gridColStart || curCol,
-        }
-        curCol += span
-        return placed
-      })
-      return { ...base, items: mapped }
+          gridColStart: undefined,
+          gridRowStart: undefined,
+        })),
+        cols
+      )
+      return {
+        ...ensureGridDefaults(pg, cols, rowsUsed),
+        items: packed,
+      }
     })
     onSyncReferences()
   }
 
-  // কার্ডের কোণা টেনে কলাম ও সারি রিসাইজ
   function startGridSpanResize(e: React.PointerEvent, item: EpaperArticleItem) {
     e.stopPropagation()
     e.preventDefault()
@@ -362,7 +362,6 @@ export function EpaperEditableStudio({
     window.addEventListener('pointerup', onUp)
   }
 
-  // ছবির কোণায় টেনে ছবির প্রস্থ (Width %) ও দৈর্ঘ্য/উচ্চতা (Height px) একসাথে রিসাইজ
   function startImageDimensionDrag(
     e: React.PointerEvent,
     item: EpaperArticleItem,
@@ -410,7 +409,6 @@ export function EpaperEditableStudio({
 
   return (
     <div className="space-y-3 bg-white border border-cyan-300 rounded-xl p-3">
-      {/* ১. শীর্ষ কন্ট্রোল টুলবার */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
         <div>
           <h4 className="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-1.5">
@@ -447,12 +445,11 @@ export function EpaperEditableStudio({
             className="inline-flex items-center gap-1 rounded-lg border border-cyan-600 text-cyan-800 bg-cyan-50 hover:bg-cyan-100 px-2.5 py-1.5 font-bold cursor-pointer"
           >
             <RefreshCw className="size-3.5" />
-            <span>অটো সাজান ও কলাম রিফ্রেশ</span>
+            <span>ফাঁকা ছাড়া অটো সাজান</span>
           </button>
         </div>
       </div>
 
-      {/* ২. কলাম ও সারি সংখ্যা কন্ট্রোল */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs">
         <div className="flex items-center justify-between gap-2">
           <span className="font-bold text-slate-700 inline-flex items-center gap-1">
@@ -513,7 +510,7 @@ export function EpaperEditableStudio({
             <button
               type="button"
               onClick={() => changeRowCount(1)}
-              disabled={rows >= 16}
+              disabled={rows >= 20}
               className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border bg-rose-600 text-white font-bold cursor-pointer"
             >
               <Plus className="size-3" />
@@ -523,7 +520,6 @@ export function EpaperEditableStudio({
         </div>
       </div>
 
-      {/* নিউজ পিকার ড্রয়ার */}
       {postPickerOpen && (
         <div className="rounded-xl border border-emerald-300 bg-emerald-50/30 p-3 space-y-2 shadow-sm">
           <div className="flex items-center justify-between gap-2">
@@ -573,7 +569,7 @@ export function EpaperEditableStudio({
         </div>
       )}
 
-      {/* ৩. ইন্টারঅ্যাক্টিভ ড্র্যাগ-রিসাইজ গ্রিড ক্যানভাস */}
+      {/* ৩. সিঙ্গেল-লেয়ার নন-ওভারল্যাপিং ক্যানভাস */}
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <span className="font-bold text-slate-600">
@@ -592,7 +588,7 @@ export function EpaperEditableStudio({
               <Move className="size-3" />
               <span>
                 {moveMode
-                  ? 'যেকোনো ঘরে ট্যাপ করে এই নিউজটি সরান'
+                  ? 'খালি ঘর বা অন্য কার্ডে ট্যাপ করে অদলবদল করুন'
                   : 'অন্য কলাম/সারিতে সরান'}
               </span>
             </button>
@@ -601,7 +597,6 @@ export function EpaperEditableStudio({
 
         <div className="overflow-x-auto border-2 border-slate-400 rounded-lg bg-[#FAF9F6] p-2">
           <div className="min-w-[760px] space-y-1.5">
-            {/* কলাম নাম্বার ও প্রস্থ কন্ট্রোল হেডার */}
             <div
               style={{ display: 'grid', gridTemplateColumns: colTemplate, gap: '8px' }}
               className="text-[10px] font-black text-center"
@@ -635,217 +630,231 @@ export function EpaperEditableStudio({
               })}
             </div>
 
-            {/* গ্রিড ক্যানভাস */}
-            <div className="relative">
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: colTemplate,
-                  gridTemplateRows: rowTemplate,
-                  gap: '8px',
-                }}
-              >
-                {Array.from({ length: rows }, (_, rIdx) =>
-                  Array.from({ length: cols }, (_, cIdx) => {
-                    const colNum = cIdx + 1
-                    const rowNum = rIdx + 1
-                    return (
-                      <button
-                        key={`slot-${rowNum}-${colNum}`}
-                        type="button"
-                        onClick={() => {
-                          if (moveMode && selectedItem) {
-                            updateItem(selectedItem.id, (it) => ({
-                              ...it,
-                              gridColStart: colNum,
-                              gridRowStart: rowNum,
-                              gridColSpan: Math.min(
-                                cols - colNum + 1,
-                                it.gridColSpan || 2
-                              ),
-                              assignedColumnNumber: colNum,
-                            }))
-                            setMoveMode(false)
-                            onSyncReferences()
-                          } else {
-                            setTargetSlot({ col: colNum, row: rowNum })
-                            setPostPickerOpen(true)
-                          }
-                        }}
-                        className={`min-h-[110px] border border-dashed rounded flex flex-col items-center justify-center text-[10px] font-bold transition cursor-pointer p-1 text-center ${
-                          moveMode
-                            ? 'border-amber-500 bg-amber-100/50 text-amber-900 hover:bg-amber-200/70'
-                            : 'border-slate-300 bg-white/40 text-slate-400 hover:border-cyan-500 hover:text-cyan-700 hover:bg-cyan-50/40'
-                        }`}
-                      >
-                        <span>
-                          সারি {toBnDigits(rowNum)} • কলাম {toBnDigits(colNum)}
-                        </span>
-                        <span className="text-[9px] mt-0.5">
-                          {moveMode ? 'এখানে বসান' : '+ যোগ'}
-                        </span>
-                      </button>
-                    )
-                  })
-                )}
-              </div>
+            {/* একই গ্রিডের ভেতরে নিউজ কার্ড ও খালি ঘর (কোনো ওভারল্যাপ সম্ভব নয়) */}
+            <div
+              ref={gridRef}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: colTemplate,
+                gridTemplateRows: rowTemplate,
+                gap: '8px',
+              }}
+            >
+              {page.items.map((item) => {
+                const isSel = item.id === selectedItemId
+                const colStart = Math.max(1, Math.min(cols, item.gridColStart || 1))
+                const colSpan = Math.max(1, Math.min(cols - colStart + 1, item.gridColSpan || 2))
+                const rowStart = Math.max(1, Math.min(rows, item.gridRowStart || 1))
+                const rowSpan = Math.max(1, Math.min(rows - rowStart + 1, item.gridRowSpan || 1))
+                const alignCls =
+                  item.imageAlign === 'left'
+                    ? 'mr-auto'
+                    : item.imageAlign === 'right'
+                      ? 'ml-auto'
+                      : 'mx-auto'
+                const fitCls = item.imageFit === 'contain' ? 'object-contain' : 'object-cover'
+                const approxCardWidthPx = (740 / cols) * colSpan
 
-              <div
-                ref={gridRef}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  display: 'grid',
-                  gridTemplateColumns: colTemplate,
-                  gridTemplateRows: rowTemplate,
-                  gap: '8px',
-                  pointerEvents: 'none',
-                }}
-              >
-                {page.items.map((item) => {
-                  const isSel = item.id === selectedItemId
-                  const colStart = Math.max(1, Math.min(cols, item.gridColStart || 1))
-                  const colSpan = Math.max(
-                    1,
-                    Math.min(cols - colStart + 1, item.gridColSpan || 2)
-                  )
-                  const rowStart = Math.max(1, Math.min(rows, item.gridRowStart || 1))
-                  const rowSpan = Math.max(
-                    1,
-                    Math.min(rows - rowStart + 1, item.gridRowSpan || 1)
-                  )
-                  const alignCls =
-                    item.imageAlign === 'left'
-                      ? 'mr-auto'
-                      : item.imageAlign === 'right'
-                        ? 'ml-auto'
-                        : 'mx-auto'
-                  const fitCls = item.imageFit === 'contain' ? 'object-contain' : 'object-cover'
-                  const approxCardWidthPx = (740 / cols) * colSpan
-
-                  return (
-                    <div
-                      key={item.id}
-                      onClick={(e) => {
-                        if (moveMode) return
-                        e.stopPropagation()
-                        setSelectedItemId(item.id)
-                      }}
-                      style={{
-                        gridColumn: `${colStart} / span ${colSpan}`,
-                        gridRow: `${rowStart} / span ${rowSpan}`,
-                        pointerEvents: moveMode ? 'none' : 'auto',
-                        opacity: moveMode && !isSel ? 0.45 : 1,
-                      }}
-                      className={`relative flex flex-col justify-between bg-white border p-2 overflow-hidden select-none cursor-pointer transition ${
-                        isSel
-                          ? 'border-2 border-cyan-600 ring-2 ring-cyan-400/40 z-20 shadow-md'
+                return (
+                  <div
+                    key={item.id}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (moveMode && selectedItem && selectedItem.id !== item.id) {
+                        // দুটি কার্ডের অবস্থান অদলবদল করা
+                        const selPos = {
+                          cs: selectedItem.gridColStart || 1,
+                          cspan: selectedItem.gridColSpan || 2,
+                          rs: selectedItem.gridRowStart || 1,
+                          rspan: selectedItem.gridRowSpan || 1,
+                        }
+                        const tgtPos = {
+                          cs: colStart,
+                          cspan: colSpan,
+                          rs: rowStart,
+                          rspan: rowSpan,
+                        }
+                        onUpdatePage((pg) => ({
+                          ...pg,
+                          items: pg.items.map((it) => {
+                            if (it.id === selectedItem.id) {
+                              return {
+                                ...it,
+                                gridColStart: tgtPos.cs,
+                                gridColSpan: tgtPos.cspan,
+                                gridRowStart: tgtPos.rs,
+                                gridRowSpan: tgtPos.rspan,
+                                assignedColumnNumber: tgtPos.cs,
+                              }
+                            }
+                            if (it.id === item.id) {
+                              return {
+                                ...it,
+                                gridColStart: selPos.cs,
+                                gridColSpan: selPos.cspan,
+                                gridRowStart: selPos.rs,
+                                gridRowSpan: selPos.rspan,
+                                assignedColumnNumber: selPos.cs,
+                              }
+                            }
+                            return it
+                          }),
+                        }))
+                        setMoveMode(false)
+                        onSyncReferences()
+                        return
+                      }
+                      setSelectedItemId(item.id)
+                    }}
+                    style={{
+                      gridColumn: `${colStart} / span ${colSpan}`,
+                      gridRow: `${rowStart} / span ${rowSpan}`,
+                    }}
+                    className={`relative flex flex-col justify-between bg-white border p-2 select-none cursor-pointer transition min-w-0 min-h-0 ${
+                      isSel
+                        ? 'border-2 border-cyan-600 ring-2 ring-cyan-400/40 z-20 shadow-md'
+                        : moveMode
+                          ? 'border-2 border-dashed border-amber-500 hover:bg-amber-50'
                           : 'border-slate-400 z-10 hover:border-slate-700'
-                      }`}
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1 text-[8.5px] font-black">
-                          <span className="text-rose-700 truncate">
-                            ▪ {item.category || 'সংবাদ'}
-                          </span>
-                          <span className="shrink-0 bg-slate-900 text-white px-1.5 py-0.5 rounded">
-                            পৃষ্ঠা {toBnDigits(page.pageNumber)} • কলাম {toBnDigits(colStart)}
-                            {colSpan > 1 ? `-${toBnDigits(colStart + colSpan - 1)}` : ''}
-                          </span>
-                        </div>
-
-                        <h5
-                          style={{
-                            fontSize: item.titleFontSizePx
-                              ? `${item.titleFontSizePx}px`
-                              : '14px',
-                            backgroundColor: item.titleBgColor || undefined,
-                            color: item.titleTextColor || '#1A1A1A',
-                            padding: item.titleBgColor ? '2px 5px' : undefined,
-                            borderRadius: item.titleBgColor ? '3px' : undefined,
-                          }}
-                          className="font-black leading-tight break-words"
-                        >
-                          {item.title}
-                        </h5>
-
-                        {item.imageUrl && (
-                          <div
-                            style={{ width: `${item.imageWidthPct || 100}%` }}
-                            className={`relative border border-slate-300 bg-slate-100 ${alignCls}`}
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={item.imageUrl}
-                              alt=""
-                              style={{
-                                height: `${item.imageHeightPx || 120}px`,
-                              }}
-                              className={`w-full block ${fitCls}`}
-                            />
-                            {item.photoCredit && (
-                              <span
-                                style={{
-                                  fontSize: `${item.creditFontSizePx || 8.5}px`,
-                                }}
-                                className="block text-right px-1 py-0.5 font-bold text-slate-600 bg-white/95 border-t border-slate-200 truncate"
-                              >
-                                {item.photoCredit}
-                              </span>
-                            )}
-                            {/* ছবির কোণায় টেনে প্রস্থ ও দৈর্ঘ্য দুই দিকেই ছোট-বড় করার হ্যান্ডেল */}
-                            {isSel && (
-                              <div
-                                onPointerDown={(e) =>
-                                  startImageDimensionDrag(e, item, approxCardWidthPx)
-                                }
-                                title="টেনে ছবির প্রস্থ ও দৈর্ঘ্য ছোট-বড় করুন"
-                                className="touch-none absolute bottom-0 right-0 bg-cyan-700 text-white text-[8px] font-bold px-1.5 py-0.5 flex items-center gap-0.5 cursor-nwse-resize rounded-tl shadow"
-                              >
-                                <Maximize2 className="size-2.5" />
-                                <span>ছবি</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        {!item.isHeadlineOnly && (item.excerpt || item.fullExcerpt) && (
-                          <p
-                            style={{
-                              fontSize: `${item.bodyFontSizePx || 10.5}px`,
-                              backgroundColor: item.bodyBgColor || undefined,
-                              padding: item.bodyBgColor ? '3px 5px' : undefined,
-                            }}
-                            className="text-slate-800 leading-snug line-clamp-3"
-                          >
-                            {item.excerpt || item.fullExcerpt}
-                          </p>
-                        )}
+                    }`}
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 text-[8.5px] font-black">
+                        <span className="text-rose-700 truncate">
+                          ▪ {item.category || 'সংবাদ'}
+                        </span>
+                        <span className="shrink-0 bg-slate-900 text-white px-1.5 py-0.5 rounded">
+                          পৃষ্ঠা {toBnDigits(page.pageNumber)} • কলাম {toBnDigits(colStart)}
+                          {colSpan > 1 ? `-${toBnDigits(colStart + colSpan - 1)}` : ''}
+                        </span>
                       </div>
 
-                      {item.jumpNote && (
-                        <p className="text-[8.5px] font-black text-rose-700 truncate border-t border-slate-200 pt-0.5 mt-1">
-                          {item.jumpNote}
-                        </p>
-                      )}
+                      <h5
+                        style={{
+                          fontSize: item.titleFontSizePx ? `${item.titleFontSizePx}px` : '14px',
+                          backgroundColor: item.titleBgColor || undefined,
+                          color: item.titleTextColor || '#1A1A1A',
+                          padding: item.titleBgColor ? '2px 5px' : undefined,
+                          borderRadius: item.titleBgColor ? '3px' : undefined,
+                        }}
+                        className="font-black leading-tight break-words"
+                      >
+                        {item.title}
+                      </h5>
 
-                      {/* কার্ডের কোণার ড্র্যাগ-রিসাইজ হ্যান্ডেল (কলাম ও সারি টেনে বড়/ছোট করুন) */}
-                      {isSel && (
+                      {item.imageUrl && (
                         <div
-                          onPointerDown={(e) => startGridSpanResize(e, item)}
-                          title="টেনে কলাম ও সারি সাইজ করুন"
-                          className="touch-none absolute bottom-0 right-0 size-6 bg-rose-600 text-white flex items-center justify-center cursor-nwse-resize rounded-tl-md shadow"
+                          style={{ width: `${item.imageWidthPct || 100}%` }}
+                          className={`relative border border-slate-300 bg-slate-100 ${alignCls}`}
                         >
-                          <Maximize2 className="size-3" />
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={item.imageUrl}
+                            alt=""
+                            style={{
+                              height: `${item.imageHeightPx || 120}px`,
+                            }}
+                            className={`w-full block ${fitCls}`}
+                          />
+                          {item.photoCredit && (
+                            <span
+                              style={{
+                                fontSize: `${item.creditFontSizePx || 8.5}px`,
+                              }}
+                              className="block text-right px-1 py-0.5 font-bold text-slate-600 bg-white/95 border-t border-slate-200 truncate"
+                            >
+                              {item.photoCredit}
+                            </span>
+                          )}
+                          {isSel && (
+                            <div
+                              onPointerDown={(e) =>
+                                startImageDimensionDrag(e, item, approxCardWidthPx)
+                              }
+                              title="টেনে ছবির প্রস্থ ও দৈর্ঘ্য ছোট-বড় করুন"
+                              className="touch-none absolute bottom-0 right-0 bg-cyan-700 text-white text-[8px] font-bold px-1.5 py-0.5 flex items-center gap-0.5 cursor-nwse-resize rounded-tl shadow"
+                            >
+                              <Maximize2 className="size-2.5" />
+                              <span>ছবি</span>
+                            </div>
+                          )}
                         </div>
                       )}
+
+                      {!item.isHeadlineOnly && (item.excerpt || item.fullExcerpt) && (
+                        <p
+                          style={{
+                            fontSize: `${item.bodyFontSizePx || 10.5}px`,
+                            backgroundColor: item.bodyBgColor || undefined,
+                            padding: item.bodyBgColor ? '3px 5px' : undefined,
+                          }}
+                          className="text-slate-800 leading-snug line-clamp-3"
+                        >
+                          {item.excerpt || item.fullExcerpt}
+                        </p>
+                      )}
                     </div>
-                  )
-                })}
-              </div>
+
+                    {item.jumpNote && (
+                      <p className="text-[8.5px] font-black text-rose-700 truncate border-t border-slate-200 pt-0.5 mt-1">
+                        {item.jumpNote}
+                      </p>
+                    )}
+
+                    {isSel && (
+                      <div
+                        onPointerDown={(e) => startGridSpanResize(e, item)}
+                        title="টেনে কলাম ও সারি সাইজ করুন"
+                        className="touch-none absolute bottom-0 right-0 size-6 bg-rose-600 text-white flex items-center justify-center cursor-nwse-resize rounded-tl-md shadow"
+                      >
+                        <Maximize2 className="size-3" />
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+
+              {/* শুধুমাত্র খালি ঘরগুলো */}
+              {emptyCells.map(({ row, col }) => (
+                <button
+                  key={`empty-${row}-${col}`}
+                  type="button"
+                  style={{
+                    gridColumn: `${col} / span 1`,
+                    gridRow: `${row} / span 1`,
+                  }}
+                  onClick={() => {
+                    if (moveMode && selectedItem) {
+                      updateItem(selectedItem.id, (it) => ({
+                        ...it,
+                        gridColStart: col,
+                        gridRowStart: row,
+                        gridColSpan: Math.min(cols - col + 1, it.gridColSpan || 2),
+                        assignedColumnNumber: col,
+                      }))
+                      setMoveMode(false)
+                      onSyncReferences()
+                    } else {
+                      setTargetSlot({ col, row })
+                      setPostPickerOpen(true)
+                    }
+                  }}
+                  className={`min-h-[110px] border border-dashed rounded flex flex-col items-center justify-center text-[10px] font-bold transition cursor-pointer p-1 text-center ${
+                    moveMode
+                      ? 'border-amber-500 bg-amber-100/60 text-amber-900 hover:bg-amber-200'
+                      : 'border-slate-300 bg-white/40 text-slate-400 hover:border-cyan-500 hover:text-cyan-700 hover:bg-cyan-50/40'
+                  }`}
+                >
+                  <span>
+                    সারি {toBnDigits(row)} • কলাম {toBnDigits(col)}
+                  </span>
+                  <span className="text-[9px] mt-0.5">
+                    {moveMode ? 'এখানে বসান' : '+ যোগ'}
+                  </span>
+                </button>
+              ))}
             </div>
 
-            {/* সারির উচ্চতা কন্ট্রোল স্ট্রিপ */}
             <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px] font-bold text-slate-700">
               <span>সারির উচ্চতা:</span>
               {Array.from({ length: rows }, (_, rIdx) => {
@@ -918,7 +927,6 @@ export function EpaperEditableStudio({
             </div>
           </div>
 
-          {/* অবস্থান ও কলাম/সারি স্প্যান */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="bg-white border rounded-lg p-2 space-y-1">
               <span className="font-bold text-slate-600 block">কলাম শুরু:</span>
@@ -1064,7 +1072,6 @@ export function EpaperEditableStudio({
             </div>
           </div>
 
-          {/* ছবির প্রস্থ + উচ্চতা + ফিট + অ্যালাইনমেন্ট কন্ট্রোল */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="bg-white border rounded-lg p-2 space-y-1">
               <div className="flex justify-between font-bold text-slate-700">
@@ -1180,7 +1187,6 @@ export function EpaperEditableStudio({
             </div>
           </div>
 
-          {/* শিরোনাম, ক্রেডিট ও মূল লেখার সাইজ স্লাইডার */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="bg-white border rounded-lg p-2 space-y-1">
               <div className="flex justify-between font-bold text-slate-700">
@@ -1244,7 +1250,6 @@ export function EpaperEditableStudio({
             </div>
           </div>
 
-          {/* টেক্সট ব্যাকগ্রাউন্ড কালার (শিরোনাম ও নির্দিষ্ট লেখা) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="bg-white border rounded-lg p-2 space-y-1.5">
               <span className="font-bold text-slate-700 inline-flex items-center gap-1">
@@ -1363,7 +1368,6 @@ export function EpaperEditableStudio({
             </div>
           </div>
 
-          {/* লেখা, শিরোনাম ও ক্রেডিট ইনলাইন এডিট */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input
               className={`${smallInp} sm:col-span-2`}
