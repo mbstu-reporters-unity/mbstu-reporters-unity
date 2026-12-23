@@ -70,7 +70,6 @@ export interface EpaperArticleItem {
   colSpan?: 1 | 2 | 3 | 4 | 5 | 6 | 8
   highlightColor?: EpaperHighlightColor
 
-  // এডিটেবল লেআউট স্টুডিও প্রপার্টিসমূহ (প্রস্থ + উচ্চতা + ফন্ট + কালার)
   gridColStart?: number | null
   gridColSpan?: number | null
   gridRowStart?: number | null
@@ -146,7 +145,6 @@ export interface EpaperTemplateMeta {
   badgeText: string
 }
 
-// শুধুমাত্র রঙ, বর্ডার ও লেআউট থিম — অন্য কোনো পত্রিকার নাম বা স্লোগান নয়
 export const EPAPER_TEMPLATES: EpaperTemplateMeta[] = [
   {
     id: 'prothom-alo',
@@ -285,10 +283,6 @@ function extractBulletHighlights(rawText: string, maxBullets = 3): string[] {
   return sentences.slice(0, maxBullets)
 }
 
-/**
- * মূল সংবাদ (Post) থেকে ছবির ক্রেডিট খুঁজে বের করে।
- * ডেটাবেজের সরাসরি ক্রেডিট/ক্যাপশন ফিল্ড এবং নিউজের টেক্সট—উভয় জায়গা থেকেই খুঁজবে।
- */
 export function detectPhotoCredit(post: Post): string | null {
   const extra = post as unknown as Record<string, unknown>
   const candidateFields = [
@@ -312,7 +306,6 @@ export function detectPhotoCredit(post: Post): string | null {
     }
   }
 
-  // HTML <figcaption> চেক করা
   const rawHtml = `${post.body || ''} ${post.summary || ''} ${post.heading || ''}`
   const figMatch = rawHtml.match(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/i)
   if (figMatch && figMatch[1]) {
@@ -322,7 +315,6 @@ export function detectPhotoCredit(post: Post): string | null {
     }
   }
 
-  // পরিষ্কার টেক্সটে ছবি/ফটো/Photo/Credit খোঁজা (ইংরেজি ':' ও বাংলা 'ঃ' ও '-' সহ)
   const cleanText = stripHtmlToCleanText(rawHtml)
   const creditMatch = cleanText.match(
     /(?:ছবির ক্রেডিট|ফটো ক্রেডিট|ছবি|ফটো|Photo Credit|Image Credit|Photo|Credit)\s*[:ঃ\-–]\s*([^\n।()]{2,45})/i
@@ -341,10 +333,6 @@ export function detectPhotoCredit(post: Post): string | null {
   return null
 }
 
-/**
- * লিস্ট API থেকে শুধু শিরোনাম/সংক্ষিপ্ত তথ্য এলে getPost(id) দিয়ে প্রতিটি নিউজের
- * সম্পূর্ণ মূল লেখা (body) ও ছবির ক্রেডিট (photo_credit) লোড করে নেয়।
- */
 export async function enrichPostsForEpaper(posts: Post[]): Promise<Post[]> {
   const visible = posts
     .filter((p) => !p.hidden)
@@ -363,7 +351,6 @@ export async function enrichPostsForEpaper(posts: Post[]): Promise<Post[]> {
     }
   }
 
-  // ১০টি করে ব্যাচে দ্রুত ফেচ করা
   const BATCH = 10
   for (let b = 0; b < needFetchIndices.length; b += BATCH) {
     const chunk = needFetchIndices.slice(b, b + BATCH)
@@ -512,6 +499,127 @@ export function postToEpaperArticleItem(
   }
 }
 
+/**
+ * ২ডি অকুপেন্সি গ্রিড ব্যবহার করে কাস্টম গ্রিডের কার্ডগুলোকে ওভারল্যাপ ও ফাঁকা ছাড়া বসায়
+ */
+export function packItemsIntoGrid(
+  items: EpaperArticleItem[],
+  cols = 8
+): { items: EpaperArticleItem[]; rowsUsed: number } {
+  const safeCols = Math.max(2, Math.min(12, cols))
+  const occupied: boolean[][] = []
+
+  const isFree = (r: number, c: number, cs: number, rs: number): boolean => {
+    if (c + cs - 1 > safeCols) return false
+    for (let rr = r; rr < r + rs; rr++) {
+      const rowArr = occupied[rr] || []
+      for (let cc = c; cc < c + cs; cc++) {
+        if (rowArr[cc]) return false
+      }
+    }
+    return true
+  }
+
+  const mark = (r: number, c: number, cs: number, rs: number) => {
+    for (let rr = r; rr < r + rs; rr++) {
+      if (!occupied[rr]) occupied[rr] = []
+      for (let cc = c; cc < c + cs; cc++) {
+        occupied[rr][cc] = true
+      }
+    }
+  }
+
+  let maxRow = 1
+  const placed: EpaperArticleItem[] = items.map((it, idx) => {
+    const isLead = idx === 0 || it.span === 'lead'
+    const wantedColSpan = Math.max(
+      1,
+      Math.min(
+        safeCols,
+        it.gridColSpan || (isLead ? Math.max(2, Math.ceil(safeCols / 2)) : Math.max(1, Math.floor(safeCols / 4) || 2))
+      )
+    )
+    const wantedRowSpan = Math.max(1, Math.min(4, it.gridRowSpan || (isLead ? 2 : 1)))
+
+    let placedRow = 1
+    let placedCol = 1
+    let found = false
+
+    for (let r = 1; r <= 30 && !found; r++) {
+      for (let c = 1; c <= safeCols - wantedColSpan + 1; c++) {
+        if (isFree(r, c, wantedColSpan, wantedRowSpan)) {
+          placedRow = r
+          placedCol = c
+          found = true
+          break
+        }
+      }
+    }
+
+    mark(placedRow, placedCol, wantedColSpan, wantedRowSpan)
+    maxRow = Math.max(maxRow, placedRow + wantedRowSpan - 1)
+
+    return {
+      ...it,
+      gridColStart: placedCol,
+      gridColSpan: wantedColSpan,
+      gridRowStart: placedRow,
+      gridRowSpan: wantedRowSpan,
+      imageWidthPct: it.imageWidthPct || 100,
+      imageHeightPx: it.imageHeightPx || (isLead ? 210 : 120),
+      imageFit: it.imageFit || 'cover',
+      imageAlign: it.imageAlign || 'center',
+      titleFontSizePx: it.titleFontSizePx || (isLead ? 24 : 15),
+      bodyFontSizePx: it.bodyFontSizePx || 11,
+      creditFontSizePx: it.creditFontSizePx || 8.5,
+      assignedColumnNumber: placedCol,
+    }
+  })
+
+  // কোনো সারির ডান পাশে খালি কলাম পড়ে থাকলে সেই সারির শেষ কার্ডটি প্রসারিত করে ফাঁকা বন্ধ করা
+  for (let r = 1; r <= maxRow; r++) {
+    const rowItems = placed
+      .filter((it) => {
+        const rs = it.gridRowStart || 1
+        const rspan = it.gridRowSpan || 1
+        return r >= rs && r < rs + rspan
+      })
+      .sort((a, b) => (a.gridColStart || 1) - (b.gridColStart || 1))
+
+    if (rowItems.length === 0) continue
+    const last = rowItems[rowItems.length - 1]
+    const lastStart = last.gridColStart || 1
+    const lastSpan = last.gridColSpan || 1
+    const lastEnd = lastStart + lastSpan - 1
+
+    if (lastEnd < safeCols) {
+      let canExpandTo = safeCols
+      const lRowStart = last.gridRowStart || 1
+      const lRowSpan = last.gridRowSpan || 1
+      for (let c = lastEnd + 1; c <= safeCols; c++) {
+        let blocked = false
+        for (let rr = lRowStart; rr < lRowStart + lRowSpan; rr++) {
+          if (occupied[rr]?.[c]) {
+            blocked = true
+            break
+          }
+        }
+        if (blocked) {
+          canExpandTo = c - 1
+          break
+        }
+      }
+      if (canExpandTo > lastEnd) {
+        const newSpan = canExpandTo - lastStart + 1
+        mark(lRowStart, lastEnd + 1, newSpan - lastSpan, lRowSpan)
+        last.gridColSpan = newSpan
+      }
+    }
+  }
+
+  return { items: placed, rowsUsed: Math.max(1, maxRow) }
+}
+
 function computePageColumnForItem(pg: EpaperPage, itemIdx: number): number {
   const item = pg.items[itemIdx]
   if (!item) return 1
@@ -539,7 +647,7 @@ function computePageColumnForItem(pg: EpaperPage, itemIdx: number): number {
   const regIdx = regularItems.findIndex((it) => it.id === item.id)
   if (regIdx < 0) return 1
 
-  const colCount = pg.layout === 'editorial' ? 2 : 4
+  const colCount = pg.layout === 'editorial' ? 2 : Math.min(4, Math.max(1, regularItems.length))
   const colIdx = Math.min(colCount - 1, Math.floor((regIdx / Math.max(1, regularItems.length)) * colCount))
   return colIdx + 1
 }
@@ -620,7 +728,7 @@ export function autoGenerateEpaperEdition(
 
   let pool: Post[] = []
   if (frequency === 'daily') {
-    pool = inWindow.length >= 14 ? inWindow : visible.slice(0, 28)
+    pool = inWindow.length >= 12 ? inWindow : visible.slice(0, 26)
   } else if (frequency === 'weekly') {
     pool = inWindow.length >= 10 ? inWindow : visible.slice(0, 45)
   } else {
@@ -630,10 +738,10 @@ export function autoGenerateEpaperEdition(
   const explicitMax = options.maxPages
   const autoDetailCap =
     frequency === 'monthly'
-      ? Math.max(4, Math.min(22, Math.ceil(pool.length / 5)))
+      ? Math.max(3, Math.min(22, Math.ceil(pool.length / 6)))
       : frequency === 'weekly'
-        ? Math.max(3, Math.min(14, Math.ceil(pool.length / 5)))
-        : Math.max(4, Math.min(8, Math.ceil(pool.length / 5)))
+        ? Math.max(2, Math.min(14, Math.ceil(pool.length / 6)))
+        : Math.max(2, Math.min(6, Math.ceil(pool.length / 6)))
 
   const maxTotalPages =
     explicitMax && explicitMax > 0
@@ -707,18 +815,23 @@ export function autoGenerateEpaperEdition(
     if (idx === 1 || idx === 2) return 6
     const flowCount = Math.max(1, totalCount - 3)
     const flowIdx = idx - 3
-    return Math.min(4, Math.floor((flowIdx / flowCount) * 4) + 1)
+    const cols = Math.min(4, flowCount)
+    return Math.min(cols, Math.floor((flowIdx / flowCount) * cols) + 1)
   }
 
   const addDetailPage = (
     title: string,
     layout: EpaperPageLayout,
     predicate: (p: Post) => boolean,
-    targetBudget = 6200,
-    hardCapBudget = 7300
+    targetBudget = 6500,
+    hardCapBudget = 7600
   ) => {
     if (detailPages.length >= maxTotalPages - 2) return
-    const chunk = takeByStrictBudget(predicate, targetBudget, hardCapBudget, 3, 9, false)
+    const remainingCount = pool.filter((p) => !usedIds.has(p.id)).length
+    // যদি খুব কম পোস্ট বাকি থাকে, তবে খালি পাতা না বানিয়ে আগের পাতায় না নিয়ে অন্তত ৩টি নিশ্চিত করলে তবেই নতুন পাতা বানানো
+    if (detailPages.length >= 1 && remainingCount < 3) return
+
+    const chunk = takeByStrictBudget(predicate, targetBudget, hardCapBudget, 4, 9, false)
     if (chunk.length === 0) return
 
     const assignedPageNum = detailPages.length + 3
@@ -753,7 +866,6 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // পাতা ৩: ক্যাম্পাস ও শিক্ষাঙ্গন বিস্তারিত
   addDetailPage(
     'ক্যাম্পাস ও বিস্তারিত সংবাদ',
     'news',
@@ -761,8 +873,8 @@ export function autoGenerateEpaperEdition(
       /ক্যাম্পাস|শিক্ষা|একাডেমিক|গবেষণা|প্রশাসন|ছাত্র|বিশ্ববিদ্যালয়|চাকরি|স্কলারশিপ/i.test(
         p.category || ''
       ),
-    6000,
-    7000
+    6400,
+    7500
   )
 
   if (maxTotalPages >= 4) {
@@ -779,8 +891,8 @@ export function autoGenerateEpaperEdition(
         /সম্পাদক|মতামত|বিশ্লেষণ|অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|কলাম|সাক্ষাৎকার/i.test(
           p.category || ''
         ),
-      5800,
-      6900
+      6200,
+      7400
     )
   }
 
@@ -811,13 +923,13 @@ export function autoGenerateEpaperEdition(
   let cIdx = 0
   while (detailPages.length < maxTotalPages - 2) {
     const remainingCount = pool.filter((p) => !usedIds.has(p.id)).length
-    if (remainingCount === 0 && detailPages.length >= 1) break
+    if (remainingCount < 3 && detailPages.length >= 1) break
 
     const chunk = takeByStrictBudget(
       () => true,
-      6200,
-      7200,
-      3,
+      6400,
+      7500,
+      4,
       9,
       detailPages.length === 0
     )
@@ -866,6 +978,25 @@ export function autoGenerateEpaperEdition(
     })
   }
 
+  // যদি ১-২টি বাড়তি পোস্ট অবশিষ্ট থাকে, শেষ বিস্তারিত পাতায় জুড়ে দেওয়া যাতে কোনো সংবাদ বাদ না যায়
+  const leftover = pool.filter((p) => !usedIds.has(p.id))
+  if (leftover.length > 0 && leftover.length < 3 && detailPages.length > 0) {
+    const lastPg = detailPages[detailPages.length - 1]
+    leftover.forEach((p) => {
+      usedIds.add(p.id)
+      const col = Math.min(4, (lastPg.items.length % 4) + 1)
+      postToDetailLoc.set(p.id, { page: lastPg.pageNumber, col })
+      lastPg.items.push(
+        postToEpaperArticleItem(p, {
+          span: 'normal',
+          colSpan: 2,
+          isHeadlineOnly: false,
+          assignedColumnNumber: col,
+        })
+      )
+    })
+  }
+
   if (detailPages.length === 0 && pool.length > 0) {
     const fallbackChunk = pool.slice(0, 6)
     fallbackChunk.forEach((p, idx) => {
@@ -904,7 +1035,8 @@ export function autoGenerateEpaperEdition(
     }
   }
 
-  // পাতা ১ ও ২-এ শুধুমাত্র সেই নিউজগুলোই দেখানো হবে যেগুলোর বিস্তারিত পাতা ৩+ এ আছে
+  // ==================== পাতা ১ ও পাতা ২: শুধু ছবি, ক্রেডিট, ক্যাটাগরি, শিরোনাম ও পৃষ্ঠা/কলাম সূচি ====================
+  // ১ লিড + ২টি ডান কলাম + ৮টি নিচের কলাম = ১১টি (কোনো সারিতে ফাঁকা ঘর ছাড়াই পূর্ণ হয়)
   const detailedPool = pool.filter((p) => postToDetailLoc.has(p.id))
   const visualSource = detailedPool.length >= 4 ? detailedPool : pool
 
@@ -914,17 +1046,19 @@ export function autoGenerateEpaperEdition(
   const restWithoutImg = restPool.filter((p) => !p.image_url)
   const orderedVisualRest = [...restWithImg, ...restWithoutImg]
 
+  // ডুপ্লিকেট এড়িয়ে প্রথম ও দ্বিতীয় পেজ ভাগ করা
+  const p1Count = visualSource.length >= 16 ? 11 : Math.max(5, Math.ceil(visualSource.length / 2))
   const page1Posts = latestLead
-    ? [latestLead, ...orderedVisualRest.slice(0, 11)]
-    : orderedVisualRest.slice(0, 12)
+    ? [latestLead, ...orderedVisualRest.slice(0, p1Count - 1)]
+    : orderedVisualRest.slice(0, p1Count)
 
   const page1Ids = new Set(page1Posts.map((p) => p.id))
   const remainingForPage2 = orderedVisualRest.filter((p) => !page1Ids.has(p.id))
 
   const page2Posts =
     remainingForPage2.length >= 4
-      ? remainingForPage2.slice(0, 12)
-      : [...remainingForPage2, ...orderedVisualRest].slice(0, Math.min(8, visualSource.length))
+      ? remainingForPage2.slice(0, 11)
+      : [...remainingForPage2, ...orderedVisualRest].slice(0, Math.min(7, visualSource.length))
 
   const toVisualShowcaseItem = (
     p: Post,
@@ -944,6 +1078,7 @@ export function autoGenerateEpaperEdition(
     })
   }
 
+  // ডান কলামে ২টি কার্ড (second-lead + ১টি box), যাতে লিডের সমান উচ্চতা থাকে এবং নিচে সাদা ফাঁকা না থাকে
   const frontPage1: EpaperPage = {
     id: `page-1-${Date.now()}`,
     pageNumber: 1,
@@ -954,7 +1089,6 @@ export function autoGenerateEpaperEdition(
       if (idx === 0) return toVisualShowcaseItem(p, 'lead', 5)
       if (idx === 1) return toVisualShowcaseItem(p, 'second-lead', 3)
       if (idx === 2) return toVisualShowcaseItem(p, 'box', 3, 'sky')
-      if (idx === 3) return toVisualShowcaseItem(p, 'box', 3, 'amber')
       return toVisualShowcaseItem(p, 'normal', 2)
     }),
   }
@@ -969,7 +1103,6 @@ export function autoGenerateEpaperEdition(
       if (idx === 0) return toVisualShowcaseItem(p, 'lead', 5)
       if (idx === 1) return toVisualShowcaseItem(p, 'second-lead', 3)
       if (idx === 2) return toVisualShowcaseItem(p, 'box', 3, 'emerald')
-      if (idx === 3) return toVisualShowcaseItem(p, 'box', 3, 'rose')
       return toVisualShowcaseItem(p, 'normal', 2)
     }),
   }
