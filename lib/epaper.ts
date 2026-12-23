@@ -499,9 +499,6 @@ export function postToEpaperArticleItem(
   }
 }
 
-/**
- * ২ডি অকুপেন্সি গ্রিড ব্যবহার করে কাস্টম গ্রিডের কার্ডগুলোকে ওভারল্যাপ ও ফাঁকা ছাড়া বসায়
- */
 export function packItemsIntoGrid(
   items: EpaperArticleItem[],
   cols = 8
@@ -576,7 +573,6 @@ export function packItemsIntoGrid(
     }
   })
 
-  // কোনো সারির ডান পাশে খালি কলাম পড়ে থাকলে সেই সারির শেষ কার্ডটি প্রসারিত করে ফাঁকা বন্ধ করা
   for (let r = 1; r <= maxRow; r++) {
     const rowItems = placed
       .filter((it) => {
@@ -726,22 +722,24 @@ export function autoGenerateEpaperEdition(
     return !isNaN(t) && t <= targetMs && t >= minMs
   })
 
+  // পাতা ১ ও পাতা ২ উভয়ই পূর্ণ ১১টি করে (২২টি) করার জন্য যথেষ্ট নিউজ রাখা
   let pool: Post[] = []
   if (frequency === 'daily') {
-    pool = inWindow.length >= 12 ? inWindow : visible.slice(0, 26)
+    pool = inWindow.length >= 22 ? inWindow : visible.slice(0, 26)
   } else if (frequency === 'weekly') {
-    pool = inWindow.length >= 10 ? inWindow : visible.slice(0, 45)
+    pool = inWindow.length >= 18 ? inWindow : visible.slice(0, 45)
   } else {
-    pool = inWindow.length >= 12 ? inWindow : visible.slice(0, 120)
+    pool = inWindow.length >= 22 ? inWindow : visible.slice(0, 120)
   }
 
+  const getCost = (p: Post) =>
+    stripHtmlToCleanText(p.body || p.summary || p.heading || '').length + (p.image_url ? 240 : 0)
+
+  const totalPoolChars = pool.reduce((sum, p) => sum + getCost(p), 0)
+
+  // প্রতি বিস্তারিত পাতায় সর্বোচ্চ ~৫,৫০০ অক্ষরের মধ্যে রাখলে ১টি A4 PDF পাতায় নিখুঁত বসে
   const explicitMax = options.maxPages
-  const autoDetailCap =
-    frequency === 'monthly'
-      ? Math.max(3, Math.min(22, Math.ceil(pool.length / 6)))
-      : frequency === 'weekly'
-        ? Math.max(2, Math.min(14, Math.ceil(pool.length / 6)))
-        : Math.max(2, Math.min(6, Math.ceil(pool.length / 6)))
+  const autoDetailCap = Math.max(4, Math.min(24, Math.ceil(totalPoolChars / 5200)))
 
   const maxTotalPages =
     explicitMax && explicitMax > 0
@@ -753,15 +751,13 @@ export function autoGenerateEpaperEdition(
   const usedTitles = new Set<string>()
   const postToDetailLoc = new Map<string, { page: number; col: number }>()
 
-  const getCost = (p: Post) =>
-    stripHtmlToCleanText(p.body || p.summary || p.heading || '').length + (p.image_url ? 240 : 0)
-
+  // কঠোর A4 প্রিন্ট বাজেট: ১টি A4 পাতার বেশি যেন কোনো বিস্তারিত পাতা ছিটকে না যায়
   const takeByStrictBudget = (
     predicate: (p: Post) => boolean,
-    targetBudget: number,
-    hardCapBudget: number,
-    minCount: number,
-    maxCount: number,
+    targetBudget = 4900,
+    hardCapBudget = 5700,
+    minCount = 2,
+    maxCount = 6,
     allowReuseFallback = false
   ): Post[] => {
     const chosen: Post[] = []
@@ -769,6 +765,10 @@ export function autoGenerateEpaperEdition(
 
     const tryAdd = (p: Post): boolean => {
       const cost = getCost(p)
+      // প্রথমটিই যদি ৪,৩০০+ অক্ষরের বিশাল নিউজ হয়, তবে সর্বোচ্চ ২টিতেই থামবে
+      if (chosen.length >= 1 && chars + cost > hardCapBudget + 900) {
+        return false
+      }
       if (chosen.length >= minCount && chars + cost > hardCapBudget) {
         return false
       }
@@ -796,14 +796,14 @@ export function autoGenerateEpaperEdition(
       }
     }
 
-    if (allowReuseFallback && chosen.length < minCount && pool.length > 0) {
+    if (allowReuseFallback && chosen.length === 0 && pool.length > 0) {
       for (const p of pool) {
         if (chosen.some((c) => c.id === p.id)) continue
         const cost = getCost(p)
         if (chosen.length >= 2 && chars + cost > hardCapBudget) continue
         chosen.push(p)
         chars += cost
-        if (chosen.length >= minCount) break
+        if (chosen.length >= 3 || chars >= targetBudget) break
       }
     }
 
@@ -823,15 +823,14 @@ export function autoGenerateEpaperEdition(
     title: string,
     layout: EpaperPageLayout,
     predicate: (p: Post) => boolean,
-    targetBudget = 6500,
-    hardCapBudget = 7600
+    targetBudget = 4900,
+    hardCapBudget = 5700
   ) => {
     if (detailPages.length >= maxTotalPages - 2) return
     const remainingCount = pool.filter((p) => !usedIds.has(p.id)).length
-    // যদি খুব কম পোস্ট বাকি থাকে, তবে খালি পাতা না বানিয়ে আগের পাতায় না নিয়ে অন্তত ৩টি নিশ্চিত করলে তবেই নতুন পাতা বানানো
-    if (detailPages.length >= 1 && remainingCount < 3) return
+    if (detailPages.length >= 1 && remainingCount === 0) return
 
-    const chunk = takeByStrictBudget(predicate, targetBudget, hardCapBudget, 4, 9, false)
+    const chunk = takeByStrictBudget(predicate, targetBudget, hardCapBudget, 2, 6, detailPages.length === 0)
     if (chunk.length === 0) return
 
     const assignedPageNum = detailPages.length + 3
@@ -872,9 +871,7 @@ export function autoGenerateEpaperEdition(
     (p) =>
       /ক্যাম্পাস|শিক্ষা|একাডেমিক|গবেষণা|প্রশাসন|ছাত্র|বিশ্ববিদ্যালয়|চাকরি|স্কলারশিপ/i.test(
         p.category || ''
-      ),
-    6400,
-    7500
+      )
   )
 
   if (maxTotalPages >= 4) {
@@ -884,15 +881,10 @@ export function autoGenerateEpaperEdition(
   }
 
   if (maxTotalPages >= 5) {
-    addDetailPage(
-      'সম্পাদকীয় ও মতামত',
-      'editorial',
-      (p) =>
-        /সম্পাদক|মতামত|বিশ্লেষণ|অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|কলাম|সাক্ষাৎকার/i.test(
-          p.category || ''
-        ),
-      6200,
-      7400
+    addDetailPage('সম্পাদকীয় ও মতামত', 'editorial', (p) =>
+      /সম্পাদক|মতামত|বিশ্লেষণ|অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|কলাম|সাক্ষাৎকার/i.test(
+        p.category || ''
+      )
     )
   }
 
@@ -923,16 +915,9 @@ export function autoGenerateEpaperEdition(
   let cIdx = 0
   while (detailPages.length < maxTotalPages - 2) {
     const remainingCount = pool.filter((p) => !usedIds.has(p.id)).length
-    if (remainingCount < 3 && detailPages.length >= 1) break
+    if (remainingCount === 0 && detailPages.length >= 1) break
 
-    const chunk = takeByStrictBudget(
-      () => true,
-      6400,
-      7500,
-      4,
-      9,
-      detailPages.length === 0
-    )
+    const chunk = takeByStrictBudget(() => true, 4900, 5700, 2, 6, detailPages.length === 0)
     if (chunk.length === 0) break
 
     let sectionTitle = ''
@@ -978,27 +963,8 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // যদি ১-২টি বাড়তি পোস্ট অবশিষ্ট থাকে, শেষ বিস্তারিত পাতায় জুড়ে দেওয়া যাতে কোনো সংবাদ বাদ না যায়
-  const leftover = pool.filter((p) => !usedIds.has(p.id))
-  if (leftover.length > 0 && leftover.length < 3 && detailPages.length > 0) {
-    const lastPg = detailPages[detailPages.length - 1]
-    leftover.forEach((p) => {
-      usedIds.add(p.id)
-      const col = Math.min(4, (lastPg.items.length % 4) + 1)
-      postToDetailLoc.set(p.id, { page: lastPg.pageNumber, col })
-      lastPg.items.push(
-        postToEpaperArticleItem(p, {
-          span: 'normal',
-          colSpan: 2,
-          isHeadlineOnly: false,
-          assignedColumnNumber: col,
-        })
-      )
-    })
-  }
-
   if (detailPages.length === 0 && pool.length > 0) {
-    const fallbackChunk = pool.slice(0, 6)
+    const fallbackChunk = pool.slice(0, 4)
     fallbackChunk.forEach((p, idx) => {
       postToDetailLoc.set(p.id, {
         page: 3,
@@ -1035,10 +1001,9 @@ export function autoGenerateEpaperEdition(
     }
   }
 
-  // ==================== পাতা ১ ও পাতা ২: শুধু ছবি, ক্রেডিট, ক্যাটাগরি, শিরোনাম ও পৃষ্ঠা/কলাম সূচি ====================
-  // ১ লিড + ২টি ডান কলাম + ৮টি নিচের কলাম = ১১টি (কোনো সারিতে ফাঁকা ঘর ছাড়াই পূর্ণ হয়)
+  // ==================== পাতা ১ ও পাতা ২: উভয় পাতায় পূর্ণ ১১টি করে সংবাদ সূচি ====================
   const detailedPool = pool.filter((p) => postToDetailLoc.has(p.id))
-  const visualSource = detailedPool.length >= 4 ? detailedPool : pool
+  const visualSource = detailedPool.length >= 6 ? detailedPool : pool
 
   const latestLead = visualSource[0]
   const restPool = visualSource.slice(1)
@@ -1046,19 +1011,24 @@ export function autoGenerateEpaperEdition(
   const restWithoutImg = restPool.filter((p) => !p.image_url)
   const orderedVisualRest = [...restWithImg, ...restWithoutImg]
 
-  // ডুপ্লিকেট এড়িয়ে প্রথম ও দ্বিতীয় পেজ ভাগ করা
-  const p1Count = visualSource.length >= 16 ? 11 : Math.max(5, Math.ceil(visualSource.length / 2))
+  // পাতা ১-এ সর্বদা ১১টি (১ লিড + ২ ডান কলাম + ৮ নিচের কলাম)
   const page1Posts = latestLead
-    ? [latestLead, ...orderedVisualRest.slice(0, p1Count - 1)]
-    : orderedVisualRest.slice(0, p1Count)
+    ? [latestLead, ...orderedVisualRest.slice(0, 10)]
+    : orderedVisualRest.slice(0, 11)
 
   const page1Ids = new Set(page1Posts.map((p) => p.id))
   const remainingForPage2 = orderedVisualRest.filter((p) => !page1Ids.has(p.id))
 
-  const page2Posts =
-    remainingForPage2.length >= 4
-      ? remainingForPage2.slice(0, 11)
-      : [...remainingForPage2, ...orderedVisualRest].slice(0, Math.min(7, visualSource.length))
+  // পাতা ২-এ বাকি নতুন নিউজগুলো আগে বসবে, আর ১১টি পূর্ণ হতে কম থাকলে নিচের সারিতে বাকিগুলো দিয়ে পাতা ভরাট করবে
+  const page2Posts: Post[] = [...remainingForPage2.slice(0, 11)]
+  if (page2Posts.length < 11) {
+    for (const p of orderedVisualRest) {
+      if (page2Posts.length >= 11) break
+      if (!page2Posts.some((existing) => existing.id === p.id)) {
+        page2Posts.push(p)
+      }
+    }
+  }
 
   const toVisualShowcaseItem = (
     p: Post,
@@ -1078,7 +1048,6 @@ export function autoGenerateEpaperEdition(
     })
   }
 
-  // ডান কলামে ২টি কার্ড (second-lead + ১টি box), যাতে লিডের সমান উচ্চতা থাকে এবং নিচে সাদা ফাঁকা না থাকে
   const frontPage1: EpaperPage = {
     id: `page-1-${Date.now()}`,
     pageNumber: 1,
