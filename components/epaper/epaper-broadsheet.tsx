@@ -136,7 +136,7 @@ function hasGridCollision(items: EpaperArticleItem[]): boolean {
     const rs = it.gridRowStart
     const rspan = it.gridRowSpan || 1
     for (let r = rs; r < rs + rspan; r++) {
-      for (let c = cs; c < c + cspan; c++) {
+      for (let c = cs; c < cs + cspan; c++) {
         const key = `${r}-${c}`
         if (occupied.has(key)) return true
         occupied.add(key)
@@ -742,7 +742,6 @@ function ArticleCell({
 }) {
   const tpl = getTemplateMeta(activeTemplate)
   const isLead = forceLeadLook || item.span === 'lead'
-  const isSecondLead = !forceLeadLook && item.span === 'second-lead'
   const isBox = !forceLeadLook && item.span === 'box'
 
   const headlineColor = getHeadlineColor(activeTemplate, isLead ? 'lead' : item.span, isBox)
@@ -776,86 +775,19 @@ function ArticleCell({
     )
   }
 
-  if (horizontalFull && !isMobileReader) {
-    const useMultiCol = bodyText.length > 750
-    return (
-      <article
-        onClick={() => onSelectArticle?.({ ...item, excerpt: bodyText })}
-        className={`border-t border-slate-300 pt-2.5 ${
-          onSelectArticle
-            ? 'cursor-pointer hover:bg-amber-50/45 transition p-1 -m-1'
-            : ''
-        }`}
-      >
-        <div className="flex items-center justify-between gap-2 mb-1">
-          {(item.kicker || item.category) ? (
-            <span style={{ color: tpl.accentHex }} className="text-[10px] font-black">
-              ■ {item.kicker || item.category}
-            </span>
-          ) : (
-            <span />
-          )}
-          {item.assignedColumnNumber && (
-            <span className="text-[9px] font-bold text-slate-500">
-              কলাম {toBnDigits(item.assignedColumnNumber)}
-            </span>
-          )}
-        </div>
-        <h3 style={titleStyle} className="font-black text-[22px] leading-[1.16] mb-1.5">
-          {item.title}
-        </h3>
-        {item.author && (
-          <p className="text-[10px] font-bold text-slate-700 mb-1.5">{item.author}</p>
-        )}
-        <div
-          style={
-            useMultiCol
-              ? { columnCount: 3, columnGap: '20px', columnRule: '1px solid #d1d5db' }
-              : undefined
-          }
-          className="text-[11px] leading-[1.42] text-justify text-[#1A1A1A] whitespace-pre-line"
-        >
-          {item.imageUrl && (
-            <figure
-              style={{
-                breakInside: 'avoid',
-                width: item.imageWidthPct ? `${item.imageWidthPct}%` : undefined,
-              }}
-              className="float-left w-[260px] mr-3 mb-1.5 border border-slate-400 overflow-hidden bg-slate-50"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={item.imageUrl}
-                alt={item.title}
-                style={{ height: item.imageHeightPx ? `${item.imageHeightPx}px` : '155px' }}
-                className={`block w-full ${fitCls}`}
-              />
-              {item.photoCredit && (
-                <figcaption className="text-right px-1.5 py-0.5 text-[8.5px] font-bold text-slate-600 bg-slate-100 border-t border-slate-300">
-                  {item.photoCredit}
-                </figcaption>
-              )}
-            </figure>
-          )}
-          {bodyText}
-        </div>
-        {renderJumpLink('clear-both')}
-      </article>
-    )
-  }
-
+  // পুরো প্রস্থ জুড়ে ব্যালেন্সড লিড নিউজ (কখনোই একপাশে খালি জায়গা রাখবে না)
   if (isLead && !isMobileReader) {
-    const hasRightMedia = Boolean(item.imageUrl || (item.highlights && item.highlights.length > 0))
     const [firstChar, restExcerpt] = getFirstBengaliGrapheme(bodyText)
+    const leadCols = bodyText.length > 2100 ? 3 : bodyText.length > 550 ? 2 : 1
 
     return (
       <article
         onClick={() => onSelectArticle?.({ ...item, excerpt: bodyText })}
-        className={
+        className={`pb-2.5 ${
           onSelectArticle
             ? 'cursor-pointer hover:bg-amber-50/45 hover:outline hover:outline-1 hover:outline-slate-400 transition p-0.5 -m-0.5'
             : ''
-        }
+        }`}
       >
         <div className="flex items-center justify-between gap-2 mb-0.5 border-b border-slate-300 pb-0.5">
           {(item.kicker || item.category) ? (
@@ -868,11 +800,9 @@ function ArticleCell({
           ) : (
             <span />
           )}
-          {item.assignedColumnNumber && (
-            <span className="text-[9px] font-bold text-slate-500">
-              কলাম {toBnDigits(item.assignedColumnNumber)}
-            </span>
-          )}
+          <span className="text-[9px] font-bold text-slate-500">
+            কলাম {toBnDigits(item.assignedColumnNumber || 1)}
+          </span>
         </div>
 
         <h3
@@ -899,64 +829,68 @@ function ArticleCell({
 
         <div
           style={{
+            columnCount: leadCols,
+            columnGap: '22px',
+            columnRule: '1px solid #d1d5db',
+            columnFill: 'balance',
             fontSize: item.bodyFontSizePx ? `${item.bodyFontSizePx}px` : undefined,
             backgroundColor: item.bodyBgColor || undefined,
             padding: item.bodyBgColor ? '6px 8px' : undefined,
           }}
-          className="font-normal text-justify text-[11.5px] leading-[1.38] text-[#1A1A1A]"
+          className="font-normal text-justify text-[11.5px] leading-[1.4] text-[#1A1A1A]"
         >
-          {hasRightMedia && (
-            <div className="float-right w-[55%] ml-3 mb-1.5 space-y-1.5">
-              {item.imageUrl && (
-                <figure
-                  style={{ width: item.imageWidthPct ? `${item.imageWidthPct}%` : '100%' }}
-                  className="relative border border-slate-400 ml-auto overflow-hidden bg-slate-50"
+          {item.imageUrl && (
+            <figure
+              style={{
+                breakInside: 'avoid',
+                width: item.imageWidthPct ? `${item.imageWidthPct}%` : '100%',
+              }}
+              className="relative border border-slate-400 mb-2 overflow-hidden bg-slate-50"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={item.imageUrl}
+                alt={item.title}
+                style={{
+                  height: item.imageHeightPx ? `${item.imageHeightPx}px` : undefined,
+                  maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : '235px',
+                }}
+                className={`block w-full h-auto ${fitCls}`}
+              />
+              {item.photoCredit && (
+                <figcaption
+                  style={{
+                    fontSize: item.creditFontSizePx ? `${item.creditFontSizePx}px` : '8.5px',
+                  }}
+                  className="block text-right px-1.5 py-0.5 font-bold text-slate-600 bg-slate-100 border-t border-slate-300"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={item.imageUrl}
-                    alt={item.title}
-                    style={{
-                      height: item.imageHeightPx ? `${item.imageHeightPx}px` : undefined,
-                      maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : '220px',
-                    }}
-                    className={`block w-full h-auto ${fitCls}`}
-                  />
-                  {item.photoCredit && (
-                    <figcaption
-                      style={{
-                        fontSize: item.creditFontSizePx ? `${item.creditFontSizePx}px` : '8.5px',
-                      }}
-                      className="block text-right px-1.5 py-0.5 font-bold text-slate-600 bg-slate-100 border-t border-slate-300"
-                    >
-                      {item.photoCredit}
-                    </figcaption>
-                  )}
-                </figure>
+                  {item.photoCredit}
+                </figcaption>
               )}
+            </figure>
+          )}
 
-              {item.highlights && item.highlights.length > 0 && (
-                <ul
-                  className={`border p-2 space-y-0.5 text-[10.5px] font-bold leading-snug text-left ${
-                    activeTemplate === 'jugantor'
-                      ? 'bg-[#e0f2fe]/85 border-[#38bdf8] text-[#1A1A1A]'
-                      : 'bg-[#fef2f2]/90 border-rose-300 text-[#1A1A1A]'
-                  }`}
-                >
-                  {item.highlights.map((pt, i) => (
-                    <li key={i} className="flex items-start gap-1.5">
-                      <span
-                        style={{ color: tpl.accentHex }}
-                        className="shrink-0 leading-none mt-0.5"
-                      >
-                        ■
-                      </span>
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          {item.highlights && item.highlights.length > 0 && (
+            <ul
+              style={{ breakInside: 'avoid' }}
+              className={`border p-2 mb-2 space-y-0.5 text-[10.5px] font-bold leading-snug text-left ${
+                activeTemplate === 'jugantor'
+                  ? 'bg-[#e0f2fe]/85 border-[#38bdf8] text-[#1A1A1A]'
+                  : 'bg-[#fef2f2]/90 border-rose-300 text-[#1A1A1A]'
+              }`}
+            >
+              {item.highlights.map((pt, i) => (
+                <li key={i} className="flex items-start gap-1.5">
+                  <span
+                    style={{ color: tpl.accentHex }}
+                    className="shrink-0 leading-none mt-0.5"
+                  >
+                    ■
+                  </span>
+                  <span>{pt}</span>
+                </li>
+              ))}
+            </ul>
           )}
 
           {item.author && (
@@ -991,12 +925,86 @@ function ArticleCell({
     )
   }
 
-  const useFloatedThumb = !isMobileReader && !isSecondLead && !isBox && Boolean(inColumnFlow)
+  // একক বাকি আর্টিকেল পুরো প্রস্থ জুড়ে (যাতে শেষের অংশ ফাঁকা না থাকে)
+  if (horizontalFull && !isMobileReader) {
+    const useMultiCol = bodyText.length > 650
+    return (
+      <article
+        onClick={() => onSelectArticle?.({ ...item, excerpt: bodyText })}
+        className={`pt-2 ${
+          onSelectArticle
+            ? 'cursor-pointer hover:bg-amber-50/45 transition p-1 -m-1'
+            : ''
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2 mb-1">
+          {(item.kicker || item.category) ? (
+            <span style={{ color: tpl.accentHex }} className="text-[10px] font-black">
+              ■ {item.kicker || item.category}
+            </span>
+          ) : (
+            <span />
+          )}
+          {item.assignedColumnNumber && (
+            <span className="text-[9px] font-bold text-slate-500">
+              কলাম {toBnDigits(item.assignedColumnNumber)}
+            </span>
+          )}
+        </div>
+        <h3 style={titleStyle} className="font-black text-[22px] leading-[1.16] mb-1.5">
+          {item.title}
+        </h3>
+        {item.author && (
+          <p className="text-[10px] font-bold text-slate-700 mb-1.5">{item.author}</p>
+        )}
+        <div
+          style={
+            useMultiCol
+              ? {
+                  columnCount: bodyText.length > 1600 ? 3 : 2,
+                  columnGap: '22px',
+                  columnRule: '1px solid #d1d5db',
+                  columnFill: 'balance',
+                }
+              : undefined
+          }
+          className="text-[11px] leading-[1.42] text-justify text-[#1A1A1A] whitespace-pre-line"
+        >
+          {item.imageUrl && (
+            <figure
+              style={{
+                breakInside: 'avoid',
+                width: item.imageWidthPct ? `${item.imageWidthPct}%` : undefined,
+              }}
+              className="float-left w-[250px] mr-3 mb-1.5 border border-slate-400 overflow-hidden bg-slate-50"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={item.imageUrl}
+                alt={item.title}
+                style={{ height: item.imageHeightPx ? `${item.imageHeightPx}px` : '155px' }}
+                className={`block w-full ${fitCls}`}
+              />
+              {item.photoCredit && (
+                <figcaption className="text-right px-1.5 py-0.5 text-[8.5px] font-bold text-slate-600 bg-slate-100 border-t border-slate-300">
+                  {item.photoCredit}
+                </figcaption>
+              )}
+            </figure>
+          )}
+          {bodyText}
+        </div>
+        {renderJumpLink('clear-both')}
+      </article>
+    )
+  }
+
+  // সাধারণ কলাম ফ্লো আর্টিকেল (কোনো অপ্রয়োজনীয় breakInside:avoid নেই যাতে কলামগুলো সমানভাবে ব্যালেন্স হয়)
+  const useFloatedThumb = !isMobileReader && !isBox && Boolean(inColumnFlow) && bodyText.length > 500
 
   return (
     <article
       onClick={() => onSelectArticle?.({ ...item, excerpt: bodyText })}
-      style={isBox ? { breakInside: 'avoid' } : undefined}
       className={`${
         isBox
           ? `border p-2.5 ${highlightBoxClasses(item.highlightColor, activeTemplate)}`
@@ -1032,13 +1040,9 @@ function ArticleCell({
             !item.titleFontSizePx
               ? isLead
                 ? 'text-[24px] sm:text-[30px]'
-                : isSecondLead
-                  ? isMobileReader
-                    ? 'text-[19px] sm:text-[22px]'
-                    : 'text-[20px]'
-                  : isBox
-                    ? 'text-[15.5px]'
-                    : 'text-[15px]'
+                : isBox
+                  ? 'text-[16px]'
+                  : 'text-[16.5px]'
               : ''
           }`}
         >
@@ -1083,13 +1087,7 @@ function ArticleCell({
             alt={item.title}
             style={{
               height: item.imageHeightPx ? `${item.imageHeightPx}px` : undefined,
-              maxHeight: item.imageHeightPx
-                ? `${item.imageHeightPx}px`
-                : isLead
-                  ? '220px'
-                  : isSecondLead
-                    ? '155px'
-                    : '135px',
+              maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : '145px',
             }}
             className={`block w-full h-auto ${fitCls}`}
           />
@@ -1142,12 +1140,12 @@ function ArticleCell({
           !item.bodyFontSizePx
             ? isMobileReader
               ? 'text-[13.5px] leading-[1.68] text-left'
-              : 'text-[11px] leading-[1.36] text-justify'
+              : 'text-[11px] leading-[1.38] text-justify'
             : 'leading-[1.45] text-justify'
         }`}
       >
         {useFloatedThumb && item.imageUrl && (
-          <div className="float-left w-[96px] mr-2 mb-1 border border-slate-400 overflow-hidden bg-slate-50">
+          <div className="float-left w-[112px] mr-2.5 mb-1 border border-slate-400 overflow-hidden bg-slate-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={item.imageUrl}
@@ -1471,37 +1469,20 @@ function BroadsheetPaperInner({
     return rows
   }, [allRegularItems])
 
-  const shouldTuckUnderLead =
-    !isVisualIndexPage &&
-    !isCustomGridMode &&
-    !isMobileReader &&
-    !isEditorial &&
-    Boolean(effectiveLead) &&
-    ((effectiveLead?.excerpt || effectiveLead?.fullExcerpt || '').length < 1100) &&
-    Boolean(secondLeadItem && boxItems.length > 0) &&
-    allRegularItems.length >= 6
-
-  const tuckedUnderLeadItem = shouldTuckUnderLead
-    ? allRegularItems[allRegularItems.length - 1]
-    : null
-  const flowItems = tuckedUnderLeadItem
-    ? allRegularItems.slice(0, allRegularItems.length - 1)
-    : allRegularItems
-
-  const flowChars = flowItems.reduce(
+  // বিস্তারিত পাতার জন্য (পৃষ্ঠা ৩+): লিডের পর বাকি সব নিউজ একসাথে সমান উচ্চতার কলাম ফ্লোতে
+  const detailRestItems = page.items.filter((it) => it.id !== effectiveLead?.id)
+  const detailRestChars = detailRestItems.reduce(
     (sum, it) => sum + (it.excerpt || it.fullExcerpt || '').length,
     0
   )
-  const dynamicFlowCols =
-    flowItems.length <= 1
+  const detailRestCols =
+    detailRestItems.length <= 1
       ? 1
-      : flowItems.length === 2
-        ? flowChars > 2200
+      : detailRestItems.length === 2
+        ? detailRestChars > 2000
           ? 3
           : 2
-        : flowItems.length === 3
-          ? 3
-          : 4
+        : Math.min(3, detailRestItems.length)
 
   const otherPagesIndex = edition.pages.filter((p) => p.pageNumber !== 1).slice(0, 7)
 
@@ -1740,231 +1721,49 @@ function BroadsheetPaperInner({
           {(isFrontPage || (isPageTwo && allRegularItems.length <= 6)) &&
             renderBottomThreeBoxes('ভেতরের পাতায় কী থাকছে')}
         </div>
-      ) : isEditorial ? (
-        <div className="space-y-2.5">
-          <aside className="bg-amber-50/85 border border-amber-400 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
-            <span
-              style={{ fontFamily: SERIF_STACK, color: tpl.accentHex }}
-              className="text-sm font-black shrink-0"
-            >
-              ■ সম্পাদকীয় ও মতামত বিভাগ
-            </span>
-            <span className="text-[#1A1A1A] font-normal">
-              প্রকাশিত সকল নিবন্ধ লেখকের নিজস্ব চিন্তাধারা।
-            </span>
-            <span className="font-bold text-[10px] text-slate-700">
-              ইমেইল: mbstureportersunity@gmail.com
-            </span>
-          </aside>
-
-          <div
-            className={`grid gap-0 border-b border-slate-500 pb-2.5 items-start ${
-              isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-8'
-            }`}
-          >
-            {effectiveLead && (
-              <div
-                className={
-                  isMobileReader
-                    ? 'col-span-1 border-b border-[#d1d5db] pb-2.5'
-                    : `${
-                        secondLeadItem || boxItems.length > 0
-                          ? 'col-span-5 border-r border-[#d1d5db] pr-2.5'
-                          : 'col-span-8'
-                      }`
-                }
+      ) : (
+        /* ==================== বিস্তারিত পাতা (পৃষ্ঠা ৩+) : সমান উচ্চতার কলাম, কোনো সাদা ফাঁকা নেই ==================== */
+        <div className="space-y-3">
+          {isEditorial && (
+            <aside className="bg-amber-50/85 border border-amber-400 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+              <span
+                style={{ fontFamily: SERIF_STACK, color: tpl.accentHex }}
+                className="text-sm font-black shrink-0"
               >
-                <ArticleCell
-                  item={effectiveLead}
-                  activeTemplate={activeTemplate}
-                  isEditorial
-                  isMobileReader={isMobileReader}
-                  forceLeadLook
-                  onSelectArticle={onSelectArticle}
-                  onJumpToPage={onJumpToPage}
-                />
-              </div>
-            )}
+                ■ সম্পাদকীয় ও মতামত বিভাগ
+              </span>
+              <span className="text-[#1A1A1A] font-normal">
+                প্রকাশিত সকল নিবন্ধ লেখকের নিজস্ব চিন্তাধারা।
+              </span>
+              <span className="font-bold text-[10px] text-slate-700">
+                ইমেইল: mbstureportersunity@gmail.com
+              </span>
+            </aside>
+          )}
 
-            {(secondLeadItem || boxItems.length > 0) && (
-              <div
-                className={
-                  isMobileReader
-                    ? 'col-span-1 space-y-2.5'
-                    : `${effectiveLead ? 'col-span-3 pl-2.5' : 'col-span-8'} flex flex-col gap-2.5`
-                }
-              >
-                {secondLeadItem && (
-                  <div className={boxItems.length > 0 ? 'border-b border-[#d1d5db] pb-2' : ''}>
-                    <ArticleCell
-                      item={secondLeadItem}
-                      activeTemplate={activeTemplate}
-                      isEditorial
-                      isMobileReader={isMobileReader}
-                      onSelectArticle={onSelectArticle}
-                      onJumpToPage={onJumpToPage}
-                    />
-                  </div>
-                )}
-
-                {boxItems.map((box) => (
-                  <ArticleCell
-                    key={box.id}
-                    item={box}
-                    activeTemplate={activeTemplate}
-                    isEditorial
-                    isMobileReader={isMobileReader}
-                    onSelectArticle={onSelectArticle}
-                    onJumpToPage={onJumpToPage}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-
-          {flowItems.length > 0 &&
-            (isMobileReader ? (
-              <div className="space-y-3">
-                {flowItems.map((item) => (
-                  <div key={item.id} className="border-b border-[#d1d5db] pb-3 last:border-0">
-                    <ArticleCell
-                      item={item}
-                      activeTemplate={activeTemplate}
-                      isEditorial
-                      isMobileReader
-                      onSelectArticle={onSelectArticle}
-                      onJumpToPage={onJumpToPage}
-                    />
-                  </div>
-                ))}
-              </div>
-            ) : flowItems.length === 1 ? (
+          {effectiveLead && (
+            <div className={detailRestItems.length > 0 ? 'border-b-2 border-slate-800 pb-2' : ''}>
               <ArticleCell
-                item={flowItems[0]}
+                item={effectiveLead}
                 activeTemplate={activeTemplate}
-                isEditorial
-                isMobileReader={false}
-                horizontalFull
+                isEditorial={isEditorial}
+                isMobileReader={isMobileReader}
+                forceLeadLook
                 onSelectArticle={onSelectArticle}
                 onJumpToPage={onJumpToPage}
               />
-            ) : (
-              <div
-                style={{
-                  columnCount: Math.min(3, flowItems.length),
-                  columnGap: '24px',
-                  columnRule: '1px solid #d1d5db',
-                  columnFill: 'balance',
-                }}
-              >
-                {flowItems.map((item) => (
-                  <div key={item.id} className="border-b border-[#d1d5db] pb-2.5 mb-2.5">
-                    <ArticleCell
-                      item={item}
-                      activeTemplate={activeTemplate}
-                      isEditorial
-                      isMobileReader={false}
-                      inColumnFlow
-                      onSelectArticle={onSelectArticle}
-                      onJumpToPage={onJumpToPage}
-                    />
-                  </div>
-                ))}
-              </div>
-            ))}
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {(effectiveLead || secondLeadItem || boxItems.length > 0) && (
-            <div
-              className={`grid gap-0 border-b border-slate-500 pb-2.5 ${
-                isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-8'
-              }`}
-            >
-              {effectiveLead && (
-                <div
-                  className={
-                    isMobileReader
-                      ? 'col-span-1 border-b border-[#d1d5db] pb-2.5'
-                      : `${
-                          secondLeadItem || boxItems.length > 0
-                            ? 'col-span-5 border-r border-[#d1d5db] pr-2.5'
-                            : 'col-span-8'
-                        } space-y-2.5`
-                  }
-                >
-                  <ArticleCell
-                    item={effectiveLead}
-                    activeTemplate={activeTemplate}
-                    isEditorial={false}
-                    isMobileReader={isMobileReader}
-                    forceLeadLook
-                    onSelectArticle={onSelectArticle}
-                    onJumpToPage={onJumpToPage}
-                  />
-
-                  {tuckedUnderLeadItem && (
-                    <div className="border-t border-[#d1d5db] pt-2">
-                      <ArticleCell
-                        item={tuckedUnderLeadItem}
-                        activeTemplate={activeTemplate}
-                        isEditorial={false}
-                        isMobileReader={false}
-                        inColumnFlow
-                        onSelectArticle={onSelectArticle}
-                        onJumpToPage={onJumpToPage}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {(secondLeadItem || boxItems.length > 0) && (
-                <div
-                  className={
-                    isMobileReader
-                      ? 'col-span-1 flex flex-col gap-2.5'
-                      : `${effectiveLead ? 'col-span-3 pl-2.5' : 'col-span-8'} flex flex-col gap-2.5`
-                  }
-                >
-                  {secondLeadItem && (
-                    <div className={boxItems.length > 0 ? 'border-b border-[#d1d5db] pb-2' : ''}>
-                      <ArticleCell
-                        item={secondLeadItem}
-                        activeTemplate={activeTemplate}
-                        isEditorial={false}
-                        isMobileReader={isMobileReader}
-                        onSelectArticle={onSelectArticle}
-                        onJumpToPage={onJumpToPage}
-                      />
-                    </div>
-                  )}
-
-                  {boxItems.map((box) => (
-                    <ArticleCell
-                      key={box.id}
-                      item={box}
-                      activeTemplate={activeTemplate}
-                      isEditorial={false}
-                      isMobileReader={isMobileReader}
-                      onSelectArticle={onSelectArticle}
-                      onJumpToPage={onJumpToPage}
-                    />
-                  ))}
-                </div>
-              )}
             </div>
           )}
 
-          {flowItems.length > 0 &&
+          {detailRestItems.length > 0 &&
             (isMobileReader ? (
               <div className="space-y-3">
-                {flowItems.map((item) => (
+                {detailRestItems.map((item) => (
                   <div key={item.id} className="border-b border-[#d1d5db] pb-3 last:border-0">
                     <ArticleCell
                       item={item}
                       activeTemplate={activeTemplate}
-                      isEditorial={false}
+                      isEditorial={isEditorial}
                       isMobileReader
                       onSelectArticle={onSelectArticle}
                       onJumpToPage={onJumpToPage}
@@ -1972,11 +1771,11 @@ function BroadsheetPaperInner({
                   </div>
                 ))}
               </div>
-            ) : flowItems.length === 1 ? (
+            ) : detailRestItems.length === 1 ? (
               <ArticleCell
-                item={flowItems[0]}
+                item={detailRestItems[0]}
                 activeTemplate={activeTemplate}
-                isEditorial={false}
+                isEditorial={isEditorial}
                 isMobileReader={false}
                 horizontalFull
                 onSelectArticle={onSelectArticle}
@@ -1985,18 +1784,18 @@ function BroadsheetPaperInner({
             ) : (
               <div
                 style={{
-                  columnCount: dynamicFlowCols,
-                  columnGap: '20px',
+                  columnCount: detailRestCols,
+                  columnGap: '22px',
                   columnRule: '1px solid #d1d5db',
                   columnFill: 'balance',
                 }}
               >
-                {flowItems.map((item) => (
+                {detailRestItems.map((item) => (
                   <div key={item.id} className="border-b border-[#d1d5db] pb-2.5 mb-2.5">
                     <ArticleCell
                       item={item}
                       activeTemplate={activeTemplate}
-                      isEditorial={false}
+                      isEditorial={isEditorial}
                       isMobileReader={false}
                       inColumnFlow
                       onSelectArticle={onSelectArticle}
@@ -2059,7 +1858,6 @@ export function EpaperBroadsheet({
   const shouldScale = !forPrint && (compact || readMode === 'broadsheet')
   const effectiveZoom = compact ? 1 : Math.max(1, Math.min(2.5, zoomLevel))
 
-  // প্রিন্ট / PDF-এ প্রতিটি পাতাকে ১টি পূর্ণ A4 পাতায় নিখুঁতভাবে ফিট করা
   useEffect(() => {
     if (!forPrint) return
     const updatePrintZoom = () => {
