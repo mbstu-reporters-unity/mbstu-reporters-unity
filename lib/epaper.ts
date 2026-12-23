@@ -30,7 +30,7 @@ export type EpaperPageLayout =
 
 export type EpaperHighlightColor = 'none' | 'sky' | 'amber' | 'rose' | 'emerald' | 'slate'
 
-export type EpaperPageMode = 'dynamic' | 'image'
+export type EpaperPageMode = 'dynamic' | 'image' | 'custom-grid'
 
 export interface EpaperHotspot {
   id: string
@@ -61,6 +61,7 @@ export interface EpaperArticleItem {
   highlights?: string[] | null
   jumpNote?: string | null
   jumpTargetPage?: number | null
+  jumpTargetColumn?: number | null
   imageUrl?: string | null
   imageCaption?: string | null
   photoCredit?: string | null
@@ -68,6 +69,20 @@ export interface EpaperArticleItem {
   span?: 'lead' | 'second-lead' | 'wide' | 'normal' | 'box' | 'anchor'
   colSpan?: 1 | 2 | 3 | 4 | 5 | 6 | 8
   highlightColor?: EpaperHighlightColor
+
+  // নতুন এডিটেবল লেআউট স্টুডিও প্রপার্টিসমূহ
+  gridColStart?: number | null
+  gridColSpan?: number | null
+  gridRowStart?: number | null
+  gridRowSpan?: number | null
+  imageHeightPx?: number | null
+  titleFontSizePx?: number | null
+  bodyFontSizePx?: number | null
+  creditFontSizePx?: number | null
+  titleBgColor?: string | null
+  titleTextColor?: string | null
+  bodyBgColor?: string | null
+  assignedColumnNumber?: number | null
 }
 
 export interface EpaperPage {
@@ -80,6 +95,12 @@ export interface EpaperPage {
   pageImageUrl?: string | null
   hotspots?: EpaperHotspot[]
   items: EpaperArticleItem[]
+
+  // কাস্টম গ্রিড (এডিটেবল ট্যাব) কনফিগারেশন
+  gridColumns?: number
+  gridRows?: number
+  colWidths?: number[]
+  rowHeights?: number[]
 }
 
 export interface EpaperEdition {
@@ -203,12 +224,12 @@ export const FREQUENCY_LABELS: Record<EpaperFrequency, string> = {
 }
 
 export const LAYOUT_LABELS: Record<EpaperPageLayout, string> = {
-  front: 'প্রথম পাতা (শিরোনাম ও ছবির সূচি)',
+  front: 'প্রথম/দ্বিতীয় পাতা (শিরোনাম ও ছবির সূচি)',
   news: 'সংবাদ পাতা (বিস্তারিত কলাম)',
   editorial: 'সম্পাদকীয় ও মতামত',
   feature: 'ফিচার ও ম্যাগাজিন',
   sports: 'খেলা ও সংস্কৃতি',
-  back: 'শেষ পাতা (শেষ দৃশ্য)',
+  back: 'শেষ পাতা (বিস্তারিত)',
 }
 
 const KEY_EPAPER_INDEX = 'epaper_editions_index_v1'
@@ -229,7 +250,7 @@ export function stripHtmlToCleanText(raw?: string | null): string {
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
-    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/https?:\/\/\S+/g, '')
     .replace(/\bwww\.\S+/gi, '')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
@@ -260,9 +281,20 @@ function extractBulletHighlights(rawText: string, maxBullets = 3): string[] {
   return sentences.slice(0, maxBullets)
 }
 
-function detectPhotoCredit(post: Post): string {
+export function detectPhotoCredit(post: Post): string {
+  const extra = post as unknown as Record<string, unknown>
+  const directCredit =
+    (typeof extra.photo_credit === 'string' && extra.photo_credit.trim()) ||
+    (typeof extra.image_credit === 'string' && extra.image_credit.trim()) ||
+    (typeof extra.photoCredit === 'string' && extra.photoCredit.trim()) ||
+    ''
+
+  if (directCredit) {
+    return directCredit.startsWith('ছবি:') ? directCredit : `ছবি: ${directCredit}`
+  }
+
   const sourceText = `${post.heading || ''} ${post.body || ''} ${post.summary || ''}`
-  const creditMatch = sourceText.match(/(?:ছবি|ফটো|Photo)\s*:\s*([^\n।,()]{2,30})/i)
+  const creditMatch = sourceText.match(/(?:ছবি|ফটো|Photo)\s*:\s*([^\n।,()]{2,35})/i)
   if (creditMatch && creditMatch[1]) {
     const raw = creditMatch[1].trim()
     return raw.startsWith('ছবি:') ? raw : `ছবি: ${raw}`
@@ -326,7 +358,7 @@ export function getTemplateMeta(id?: EpaperTemplateId): EpaperTemplateMeta {
   return EPAPER_TEMPLATES.find((t) => t.id === id) || EPAPER_TEMPLATES[0]
 }
 
-function postToArticleItem(
+export function postToEpaperArticleItem(
   post: Post,
   options: {
     span?: EpaperArticleItem['span']
@@ -335,11 +367,13 @@ function postToArticleItem(
     includeHighlights?: boolean
     jumpNote?: string | null
     jumpTargetPage?: number | null
+    jumpTargetColumn?: number | null
     kicker?: string | null
     customBody?: string | null
     isHeadlineOnly?: boolean
     hasDropCap?: boolean
     omitImage?: boolean
+    assignedColumnNumber?: number | null
   } = {}
 ): EpaperArticleItem {
   const rawBody = options.customBody ?? (post.body || post.summary || post.heading || '')
@@ -394,12 +428,101 @@ function postToArticleItem(
         : null,
     jumpNote: options.jumpNote ?? null,
     jumpTargetPage: options.jumpTargetPage ?? null,
+    jumpTargetColumn: options.jumpTargetColumn ?? null,
     imageUrl: options.omitImage ? null : post.image_url || null,
     imageCaption: null,
     photoCredit: assignedPhotoCredit,
     span: options.span || 'normal',
     colSpan: options.colSpan,
     highlightColor: dynamicHighlightColor,
+    assignedColumnNumber: options.assignedColumnNumber ?? null,
+  }
+}
+
+function computePageColumnForItem(pg: EpaperPage, itemIdx: number): number {
+  const item = pg.items[itemIdx]
+  if (!item) return 1
+
+  if (pg.pageMode === 'custom-grid' && item.gridColStart && item.gridColStart > 0) {
+    return item.gridColStart
+  }
+
+  if (pg.layout === 'front' || pg.items.every((it) => Boolean(it.isHeadlineOnly))) {
+    if (item.span === 'lead') return 1
+    if (item.span === 'second-lead' || item.span === 'box') return 6
+    const regIndex = pg.items
+      .filter((it) => it.span !== 'lead' && it.span !== 'second-lead' && it.span !== 'box')
+      .findIndex((it) => it.id === item.id)
+    if (regIndex >= 0) return (regIndex % 4) * 2 + 1
+    return 1
+  }
+
+  // বিস্তারিত পাতা (পৃষ্ঠা ৩+)
+  if (item.span === 'lead') return 1
+  if (item.span === 'second-lead' || item.span === 'box') return 6
+
+  const regularItems = pg.items.filter(
+    (it) => it.span !== 'lead' && it.span !== 'second-lead' && it.span !== 'box'
+  )
+  const regIdx = regularItems.findIndex((it) => it.id === item.id)
+  if (regIdx < 0) return 1
+
+  const colCount = pg.layout === 'editorial' ? 2 : 4
+  const colIdx = Math.min(colCount - 1, Math.floor((regIdx / Math.max(1, regularItems.length)) * colCount))
+  return colIdx + 1
+}
+
+/**
+ * স্বয়ংক্রিয়ভাবে সব পাতার পৃষ্ঠা নম্বর, কলাম নম্বর এবং ১ম/২য় পাতার জাম্প লিংক হালনাগাদ করে
+ */
+export function recalculateEditionReferences(edition: EpaperEdition): EpaperEdition {
+  const normalizedPages: EpaperPage[] = edition.pages.map((pg, idx) => ({
+    ...pg,
+    pageNumber: idx + 1,
+    items: pg.items.map((it, itemIdx) => ({
+      ...it,
+      assignedColumnNumber: computePageColumnForItem(pg, itemIdx),
+    })),
+  }))
+
+  // বিস্তারিত পাতা (পৃষ্ঠা ৩ বা তার পরের, অথবা যেগুলোতে পুরো লেখা আছে) থেকে পোস্টের অবস্থান সংগ্রহ
+  const detailLocMap = new Map<string, { page: number; col: number }>()
+  for (const pg of normalizedPages) {
+    const isIndexShowcase = pg.pageNumber <= 2 && pg.items.every((it) => Boolean(it.isHeadlineOnly))
+    if (isIndexShowcase) continue
+
+    for (const it of pg.items) {
+      if (it.postId && !detailLocMap.has(it.postId)) {
+        detailLocMap.set(it.postId, {
+          page: pg.pageNumber,
+          col: it.assignedColumnNumber || 1,
+        })
+      }
+    }
+  }
+
+  // প্রথম ও দ্বিতীয় পাতার নিউজগুলোর নিচে পৃষ্ঠা ও কলামের তথ্য আপডেট করা
+  const syncedPages = normalizedPages.map((pg) => {
+    const updatedItems = pg.items.map((it) => {
+      if (it.postId && it.isHeadlineOnly) {
+        const loc = detailLocMap.get(it.postId)
+        if (loc) {
+          return {
+            ...it,
+            jumpTargetPage: loc.page,
+            jumpTargetColumn: loc.col,
+            jumpNote: `বিস্তারিত: পৃষ্ঠা ${toBnDigits(loc.page)}, কলাম ${toBnDigits(loc.col)} →`,
+          }
+        }
+      }
+      return it
+    })
+    return { ...pg, items: updatedItems }
+  })
+
+  return {
+    ...edition,
+    pages: syncedPages,
   }
 }
 
@@ -416,7 +539,7 @@ export function autoGenerateEpaperEdition(
 ): EpaperEdition {
   const { date, frequency, templateId } = options
   const targetMs = Date.parse(`${date}T23:59:59+06:00`) || Date.now()
-  const windowDays = frequency === 'daily' ? 2 : frequency === 'weekly' ? 8 : 32
+  const windowDays = frequency === 'daily' ? 2 : frequency === 'weekly' ? 7 : 30
   const minMs = targetMs - windowDays * 86400 * 1000
 
   const visible = allPosts
@@ -428,8 +551,31 @@ export function autoGenerateEpaperEdition(
     return !isNaN(t) && t <= targetMs && t >= minMs
   })
 
-  const pool = inWindow.length >= 24 ? inWindow : visible.slice(0, 140)
-  const requestedPages = Math.max(2, Math.min(16, options.maxPages || 6))
+  // দৈনিকে শুধু আপডেট নিউজ; সাপ্তাহিকে বিগত ৭ দিনের; মাসিকে ৩০ দিনের সকল নিউজ
+  // কোনো দিনে পোস্ট কম থাকলে যেন পত্রিকা খালি না থাকে সেজন্য সর্বনিম্ন ফ্লোর রাখা হয়েছে
+  let pool: Post[] = []
+  if (frequency === 'daily') {
+    pool = inWindow.length >= 14 ? inWindow : visible.slice(0, 28)
+  } else if (frequency === 'weekly') {
+    pool = inWindow.length >= 10 ? inWindow : visible.slice(0, 45)
+  } else {
+    pool = inWindow.length >= 12 ? inWindow : visible.slice(0, 120)
+  }
+
+  // বিস্তারিত পাতার সংখ্যা নির্ধারণ:
+  // maxPages === 0 হলে অটো মোড (৭/৩০ দিনের সব নিউজ কাভার করবে)
+  const explicitMax = options.maxPages
+  const autoDetailCap =
+    frequency === 'monthly'
+      ? Math.max(4, Math.min(22, Math.ceil(pool.length / 5)))
+      : frequency === 'weekly'
+        ? Math.max(3, Math.min(12, Math.ceil(pool.length / 5)))
+        : 4
+
+  const maxTotalPages =
+    explicitMax && explicitMax > 0
+      ? Math.max(3, Math.min(24, explicitMax))
+      : 2 + autoDetailCap
 
   const detailPages: EpaperPage[] = []
   const usedIds = new Set<string>()
@@ -438,14 +584,15 @@ export function autoGenerateEpaperEdition(
   const pageBuckets: Post[][] = []
 
   const getCost = (p: Post) =>
-    stripHtmlToCleanText(p.body || p.summary || p.heading || '').length + (p.image_url ? 260 : 0)
+    stripHtmlToCleanText(p.body || p.summary || p.heading || '').length + (p.image_url ? 240 : 0)
 
   const takeByStrictBudget = (
     predicate: (p: Post) => boolean,
     targetBudget: number,
     hardCapBudget: number,
     minCount: number,
-    maxCount: number
+    maxCount: number,
+    allowReuseFallback = false
   ): Post[] => {
     const chosen: Post[] = []
     let chars = 0
@@ -479,25 +626,25 @@ export function autoGenerateEpaperEdition(
       }
     }
 
-    if (chosen.length < minCount && pool.length > 0) {
+    if (allowReuseFallback && chosen.length < minCount && pool.length > 0) {
       for (const p of pool) {
         if (chosen.some((c) => c.id === p.id)) continue
         const cost = getCost(p)
-        if (chosen.length >= 3 && chars + cost > hardCapBudget) continue
+        if (chosen.length >= 2 && chars + cost > hardCapBudget) continue
         chosen.push(p)
         chars += cost
-        if (chosen.length >= minCount || (chosen.length >= 3 && chars >= targetBudget)) break
+        if (chosen.length >= minCount) break
       }
     }
 
     return chosen
   }
 
-  const estimateColumn = (idx: number, totalCount: number): number => {
+  const estimateDetailColumn = (idx: number, totalCount: number): number => {
     if (idx === 0) return 1
-    if (idx === 1) return 6
-    const flowCount = Math.max(1, totalCount - 2)
-    const flowIdx = idx - 2
+    if (idx === 1 || idx === 2) return 6
+    const flowCount = Math.max(1, totalCount - 3)
+    const flowIdx = idx - 3
     return Math.min(4, Math.floor((flowIdx / flowCount) * 4) + 1)
   }
 
@@ -505,14 +652,15 @@ export function autoGenerateEpaperEdition(
     title: string,
     layout: EpaperPageLayout,
     predicate: (p: Post) => boolean,
-    targetBudget = 6400,
-    hardCapBudget = 7400
+    targetBudget = 6200,
+    hardCapBudget = 7300
   ) => {
-    if (detailPages.length >= requestedPages - 2) return
-    const chunk = takeByStrictBudget(predicate, targetBudget, hardCapBudget, 3, 9)
+    if (detailPages.length >= maxTotalPages - 2) return
+    const chunk = takeByStrictBudget(predicate, targetBudget, hardCapBudget, 3, 9, false)
     if (chunk.length === 0) return
 
-    const assignedPageNum = detailPages.length + 2
+    // পাতা ৩ থেকে বিস্তারিত নিউজ শুরু হবে (কারণ পাতা ১ ও ২ ভিজ্যুয়াল সূচি)
+    const assignedPageNum = detailPages.length + 3
     usedTitles.add(title)
     pageBuckets.push(chunk)
 
@@ -520,29 +668,31 @@ export function autoGenerateEpaperEdition(
       if (!postToDetailLoc.has(p.id)) {
         postToDetailLoc.set(p.id, {
           page: assignedPageNum,
-          col: estimateColumn(idx, chunk.length),
+          col: estimateDetailColumn(idx, chunk.length),
         })
       }
     })
 
     detailPages.push({
-      id: `page-${assignedPageNum}-${Date.now()}`,
+      id: `page-${assignedPageNum}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       pageNumber: assignedPageNum,
       sectionTitle: title,
       layout,
       pageMode: 'dynamic',
-      items: chunk.map((p, idx) =>
-        postToArticleItem(p, {
-          span: idx === 0 ? 'lead' : idx === 1 ? 'box' : 'normal',
-          colSpan: idx === 0 ? 5 : idx === 1 ? 3 : 2,
-          highlightColor: idx === 1 ? (layout === 'editorial' ? 'amber' : 'sky') : 'none',
+      items: chunk.map((p, idx) => {
+        const col = estimateDetailColumn(idx, chunk.length)
+        return postToEpaperArticleItem(p, {
+          span: idx === 0 ? 'lead' : idx === 1 ? 'second-lead' : idx === 2 ? 'box' : 'normal',
+          colSpan: idx === 0 ? 5 : idx === 1 || idx === 2 ? 3 : 2,
+          highlightColor: idx === 2 ? (layout === 'editorial' ? 'amber' : 'sky') : 'none',
           includeHighlights: idx === 0,
+          assignedColumnNumber: col,
         })
-      ),
+      }),
     })
   }
 
-  // পাতা ২: ক্যাম্পাস ও বিস্তারিত সংবাদ
+  // পাতা ৩: ক্যাম্পাস ও শিক্ষাঙ্গন বিস্তারিত
   addDetailPage(
     'ক্যাম্পাস ও বিস্তারিত সংবাদ',
     'news',
@@ -550,47 +700,35 @@ export function autoGenerateEpaperEdition(
       /ক্যাম্পাস|শিক্ষা|একাডেমিক|গবেষণা|প্রশাসন|ছাত্র|বিশ্ববিদ্যালয়|চাকরি|স্কলারশিপ/i.test(
         p.category || ''
       ),
-    5800,
-    6800
+    6000,
+    7000
   )
 
-  if (requestedPages >= 4) {
+  // পাতা ৪: জাতীয় ও রাজনীতি
+  if (maxTotalPages >= 4) {
     addDetailPage('জাতীয় ও রাজনীতি', 'news', (p) =>
       /জাতীয়|রাজনীতি|সারাদেশ|আইন|আদালত|পরিবহন|নির্বাচন/i.test(p.category || '')
     )
   }
 
-  if (requestedPages >= 5) {
-    if (requestedPages <= 6) {
-      addDetailPage(
-        'সম্পাদকীয় ও অর্থনীতি',
-        'editorial',
-        (p) =>
-          /সম্পাদক|মতামত|বিশ্লেষণ|অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|কলাম|সাক্ষাৎকার/i.test(
-            p.category || ''
-          ),
-        5800,
-        6900
-      )
-    } else {
-      addDetailPage(
-        'সম্পাদকীয় ও মতামত',
-        'editorial',
-        (p) => /সম্পাদক|মতামত|বিশ্লেষণ|কলাম|সাক্ষাৎকার|সাহিত্য/i.test(p.category || ''),
-        5800,
-        6900
-      )
-      addDetailPage('দেশ-বিদেশ ও অর্থনীতি', 'news', (p) =>
-        /অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|বিজ্ঞান|প্রযুক্তি|প্রবাস|সোশ্যাল/i.test(
+  // পাতা ৫: সম্পাদকীয় ও অর্থনীতি
+  if (maxTotalPages >= 5) {
+    addDetailPage(
+      'সম্পাদকীয় ও মতামত',
+      'editorial',
+      (p) =>
+        /সম্পাদক|মতামত|বিশ্লেষণ|অর্থনীতি|বাণিজ্য|আন্তর্জাতিক|বিশ্ব|কলাম|সাক্ষাৎকার/i.test(
           p.category || ''
-        )
-      )
-    }
+        ),
+      5800,
+      6900
+    )
   }
 
-  if (requestedPages >= 6) {
+  // পাতা ৬: খেলা, সংস্কৃতি ও ফিচার
+  if (maxTotalPages >= 6) {
     addDetailPage(
-      requestedPages <= 6 ? 'খেলা, সংস্কৃতি ও ফিচার' : 'খেলা ও সংস্কৃতি',
+      'খেলা, সংস্কৃতি ও ফিচার',
       templateId === 'magazine-color' ? 'feature' : 'sports',
       (p) =>
         /খেলা|ক্রীড়া|সংস্কৃতি|বিনোদন|ফিল্ম|ফিচার|বিজ্ঞান|প্রযুক্তি|সাহিত্য|লাইফ|ধর্ম|পরিবেশ/i.test(
@@ -599,147 +737,200 @@ export function autoGenerateEpaperEdition(
     )
   }
 
-  const candidateTitles = [
+  // বাকি সব নিউজ (বিশেষত সাপ্তাহিক ৭ দিন ও মাসিক ৩০ দিনের সব নিউজ কাভার করতে)
+  const extraSectionTitles = [
     'বাংলার মুখ / সারাদেশ',
     'বিশেষ প্রতিবেদন',
     'ক্যাম্পাস পরিক্রমা',
+    'দেশ-বিদেশ ও অর্থনীতি',
+    'তথ্য ও প্রযুক্তি',
     'সাহিত্য ও জীবন',
     'অনুসন্ধানী সংবাদ',
-    'তথ্য ও প্রযুক্তি',
     'নগর মহানগর',
     'শিল্প ও বাণিজ্য',
+    'শিক্ষা ও গবেষণা',
+    'সংবাদ পরিক্রমা',
   ]
   let cIdx = 0
-  while (detailPages.length < requestedPages - 2) {
-    const chunk = takeByStrictBudget(() => true, 6300, 7300, 3, 9)
+  while (detailPages.length < maxTotalPages - 2) {
+    const remainingCount = pool.filter((p) => !usedIds.has(p.id)).length
+    if (remainingCount === 0 && detailPages.length >= 1) break
+
+    const chunk = takeByStrictBudget(
+      () => true,
+      6200,
+      7200,
+      3,
+      9,
+      detailPages.length === 0
+    )
     if (chunk.length === 0) break
 
     let sectionTitle = ''
-    while (cIdx < candidateTitles.length) {
-      const candidate = candidateTitles[cIdx++]
+    while (cIdx < extraSectionTitles.length) {
+      const candidate = extraSectionTitles[cIdx++]
       if (!usedTitles.has(candidate)) {
         sectionTitle = candidate
         break
       }
     }
     if (!sectionTitle) {
-      sectionTitle = `সংবাদ পরিক্রমা (${toBnDigits(detailPages.length + 2)})`
+      sectionTitle = `সংবাদ পরিক্রমা (${toBnDigits(detailPages.length + 3)})`
     }
     usedTitles.add(sectionTitle)
 
-    const assignedPageNum = detailPages.length + 2
+    const assignedPageNum = detailPages.length + 3
     pageBuckets.push(chunk)
     chunk.forEach((p, idx) => {
       if (!postToDetailLoc.has(p.id)) {
         postToDetailLoc.set(p.id, {
           page: assignedPageNum,
-          col: estimateColumn(idx, chunk.length),
+          col: estimateDetailColumn(idx, chunk.length),
         })
       }
     })
 
     detailPages.push({
-      id: `page-extra-${assignedPageNum}-${Date.now()}`,
+      id: `page-detail-${assignedPageNum}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       pageNumber: assignedPageNum,
       sectionTitle,
       layout: 'news',
       pageMode: 'dynamic',
-      items: chunk.map((p, idx) =>
-        postToArticleItem(p, {
-          span: idx === 0 ? 'lead' : idx === 1 ? 'box' : 'normal',
-          colSpan: idx === 0 ? 5 : idx === 1 ? 3 : 2,
-          highlightColor: idx === 1 ? 'rose' : 'none',
+      items: chunk.map((p, idx) => {
+        const col = estimateDetailColumn(idx, chunk.length)
+        return postToEpaperArticleItem(p, {
+          span: idx === 0 ? 'lead' : idx === 1 ? 'second-lead' : idx === 2 ? 'box' : 'normal',
+          colSpan: idx === 0 ? 5 : idx === 1 || idx === 2 ? 3 : 2,
+          highlightColor: idx === 2 ? 'rose' : 'none',
           includeHighlights: idx === 0,
+          assignedColumnNumber: col,
+        })
+      }),
+    })
+  }
+
+  // যদি বিস্তারিত পাতা একদমই কম থাকে, অন্তত পাতা ৩ নিশ্চিত করা
+  if (detailPages.length === 0 && pool.length > 0) {
+    const fallbackChunk = pool.slice(0, 6)
+    pageBuckets.push(fallbackChunk)
+    fallbackChunk.forEach((p, idx) => {
+      postToDetailLoc.set(p.id, {
+        page: 3,
+        col: estimateDetailColumn(idx, fallbackChunk.length),
+      })
+    })
+    detailPages.push({
+      id: `page-detail-3-${Date.now()}`,
+      pageNumber: 3,
+      sectionTitle: 'বিস্তারিত সংবাদ',
+      layout: 'news',
+      pageMode: 'dynamic',
+      items: fallbackChunk.map((p, idx) =>
+        postToEpaperArticleItem(p, {
+          span: idx === 0 ? 'lead' : idx === 1 ? 'second-lead' : 'normal',
+          colSpan: idx === 0 ? 5 : idx === 1 ? 3 : 2,
+          includeHighlights: idx === 0,
+          assignedColumnNumber: estimateDetailColumn(idx, fallbackChunk.length),
         })
       ),
     })
   }
 
-  // শেষ পৃষ্ঠা
-  const backPosts = takeByStrictBudget(() => true, 6000, 7000, 3, 8)
-  const backPageNum = detailPages.length + 2
-  pageBuckets.push(backPosts)
-  backPosts.forEach((p, idx) => {
-    if (!postToDetailLoc.has(p.id)) {
-      postToDetailLoc.set(p.id, {
-        page: backPageNum,
-        col: estimateColumn(idx, backPosts.length),
-      })
-    }
-  })
-
-  detailPages.push({
-    id: `page-back-${Date.now()}`,
-    pageNumber: backPageNum,
-    sectionTitle: 'শেষ পৃষ্ঠা',
-    layout: 'back',
-    pageMode: 'dynamic',
-    items: backPosts.map((p, idx) =>
-      postToArticleItem(p, {
-        span: idx === 0 ? 'lead' : idx === 1 ? 'box' : 'normal',
-        colSpan: idx === 0 ? 5 : idx === 1 ? 3 : 2,
-        highlightColor: idx === 1 ? 'emerald' : 'none',
-        includeHighlights: idx === 0,
-      })
-    ),
-  })
-
-  // পাতা ১-এ বৈচিত্র্যময় মিক্সিং
-  const interleaved: Post[] = []
-  const seenShowcase = new Set<string>()
-  const maxBucketLen = Math.max(0, ...pageBuckets.map((b) => b.length))
-  for (let r = 0; r < maxBucketLen; r++) {
-    for (const bucket of pageBuckets) {
-      const p = bucket[r]
-      if (p && !seenShowcase.has(p.id)) {
-        seenShowcase.add(p.id)
-        interleaved.push(p)
-      }
+  // শেষ বিস্তারিত পাতাকে 'back' লেআউট হিসেবে চিহ্নিত করা
+  if (detailPages.length > 1) {
+    const lastIdx = detailPages.length - 1
+    detailPages[lastIdx] = {
+      ...detailPages[lastIdx],
+      layout: 'back',
+      sectionTitle:
+        detailPages[lastIdx].sectionTitle === 'সংবাদ পরিক্রমা'
+          ? 'শেষ পৃষ্ঠা (বিস্তারিত)'
+          : detailPages[lastIdx].sectionTitle,
     }
   }
 
-  const withImg = interleaved.filter((p) => Boolean(p.image_url))
-  const withoutImg = interleaved.filter((p) => !p.image_url)
-  const showcasePool = [...withImg, ...withoutImg]
-  const frontShowcase = showcasePool.slice(0, 11)
+  // ==================== পাতা ১ ও পাতা ২: শুধু ছবি, ছবির ক্রেডিট, ক্যাটাগরি, মূল শিরোনাম ও পৃষ্ঠা/কলাম সূচি ====================
+  // সবচেয়ে আপডেট নিউজটি প্রথম পেজের লিড হিসেবে প্রথমেই থাকবে
+  const latestLead = pool[0]
+  const restPool = pool.slice(1)
+  const restWithImg = restPool.filter((p) => Boolean(p.image_url))
+  const restWithoutImg = restPool.filter((p) => !p.image_url)
+  const orderedVisualRest = [...restWithImg, ...restWithoutImg]
 
-  const toFrontShowcaseItem = (
+  // পাতা ১-এর জন্য: ১টি বড় লিড + ৩টি সাইড কার্ড + ৮টি গ্রিড কার্ড (মোট ১২টি, যা সম্পূর্ণ সারিতে বসে ফাঁকা জায়গা ছাড়াই)
+  const page1Posts = latestLead
+    ? [latestLead, ...orderedVisualRest.slice(0, 11)]
+    : orderedVisualRest.slice(0, 12)
+
+  const page1Ids = new Set(page1Posts.map((p) => p.id))
+  const remainingForPage2 = orderedVisualRest.filter((p) => !page1Ids.has(p.id))
+
+  // পাতা ২-এর জন্য: পরবর্তী ১২টি (অথবা ৮টি) নিউজ — একইভাবে ফাঁকা জায়গাবিহীন কলাম/সারি প্লটে
+  const page2Posts =
+    remainingForPage2.length >= 4
+      ? remainingForPage2.slice(0, 12)
+      : [...remainingForPage2, ...orderedVisualRest].slice(0, Math.min(8, pool.length))
+
+  const toVisualShowcaseItem = (
     p: Post,
     span: EpaperArticleItem['span'],
     colSpan: EpaperArticleItem['colSpan'],
     highlightColor: EpaperHighlightColor = 'none'
   ): EpaperArticleItem => {
-    const loc = postToDetailLoc.get(p.id) || { page: 2, col: 1 }
-    return postToArticleItem(p, {
+    const loc = postToDetailLoc.get(p.id) || { page: 3, col: 1 }
+    return postToEpaperArticleItem(p, {
       span,
       colSpan,
       highlightColor,
       isHeadlineOnly: true,
-      jumpNote: `পৃষ্ঠা ${toBnDigits(loc.page)}, কলাম ${toBnDigits(loc.col)} →`,
       jumpTargetPage: loc.page,
+      jumpTargetColumn: loc.col,
+      jumpNote: `বিস্তারিত: পৃষ্ঠা ${toBnDigits(loc.page)}, কলাম ${toBnDigits(loc.col)} →`,
     })
   }
 
-  const frontPage: EpaperPage = {
+  const frontPage1: EpaperPage = {
     id: `page-1-${Date.now()}`,
     pageNumber: 1,
     sectionTitle: 'প্রথম পাতা',
     layout: 'front',
     pageMode: 'dynamic',
-    items: frontShowcase.map((p, idx) => {
-      if (idx === 0) return toFrontShowcaseItem(p, 'lead', 5)
-      if (idx === 1) return toFrontShowcaseItem(p, 'second-lead', 3)
-      if (idx === 2) return toFrontShowcaseItem(p, 'box', 3, 'sky')
-      return toFrontShowcaseItem(p, 'normal', 2)
+    items: page1Posts.map((p, idx) => {
+      if (idx === 0) return toVisualShowcaseItem(p, 'lead', 5)
+      if (idx === 1) return toVisualShowcaseItem(p, 'second-lead', 3)
+      if (idx === 2) return toVisualShowcaseItem(p, 'box', 3, 'sky')
+      if (idx === 3) return toVisualShowcaseItem(p, 'box', 3, 'amber')
+      return toVisualShowcaseItem(p, 'normal', 2)
     }),
   }
 
-  const allPages = [frontPage, ...detailPages].slice(0, requestedPages)
+  const frontPage2: EpaperPage = {
+    id: `page-2-${Date.now() + 1}`,
+    pageNumber: 2,
+    sectionTitle: 'দ্বিতীয় পাতা (প্রথম পাতার পর)',
+    layout: 'front',
+    pageMode: 'dynamic',
+    items: page2Posts.map((p, idx) => {
+      if (idx === 0) return toVisualShowcaseItem(p, 'lead', 5)
+      if (idx === 1) return toVisualShowcaseItem(p, 'second-lead', 3)
+      if (idx === 2) return toVisualShowcaseItem(p, 'box', 3, 'emerald')
+      if (idx === 3) return toVisualShowcaseItem(p, 'box', 3, 'rose')
+      return toVisualShowcaseItem(p, 'normal', 2)
+    }),
+  }
+
+  const allPages = [frontPage1, frontPage2, ...detailPages]
 
   const nowIso = new Date().toISOString()
-  const defaultEdLabel = options.editionLabel?.trim() || 'ক্যাম্পাস ও জাতীয় সংস্করণ'
+  const defaultEdLabel =
+    options.editionLabel?.trim() ||
+    (frequency === 'daily'
+      ? 'দৈনিক সংস্করণ'
+      : frequency === 'weekly'
+        ? 'সাপ্তাহিক সংখ্যা (৭ দিন)'
+        : 'মাসিক সংখ্যা (৩০ দিন)')
 
-  return {
+  const rawEdition: EpaperEdition = {
     id: buildEpaperEditionId(frequency, date),
     date,
     frequency,
@@ -752,6 +943,8 @@ export function autoGenerateEpaperEdition(
     createdAt: nowIso,
     updatedAt: nowIso,
   }
+
+  return recalculateEditionReferences(rawEdition)
 }
 
 /* ==================== Supabase epaper_editions & app_config Sync ==================== */
@@ -787,7 +980,7 @@ async function writeAppConfigValue(token: string, key: string, valueObj: unknown
 export async function getEpaperDefaultSettings(): Promise<EpaperDefaultSettings> {
   return await readAppConfigValue<EpaperDefaultSettings>(KEY_EPAPER_DEFAULTS, {
     defaultTemplateId: 'prothom-alo',
-    defaultMaxPages: 6,
+    defaultMaxPages: 0,
   })
 }
 
@@ -799,7 +992,14 @@ export async function saveEpaperDefaultSettings(
 }
 
 export async function getEpaperIndex(includeDrafts = false): Promise<EpaperIndexEntry[]> {
-  // ১. প্রথমে নতুন সুপাবেজ টেবিল 'epaper_editions' থেকে লোড করার চেষ্টা করা
+  const configRows = await readAppConfigValue<EpaperIndexEntry[]>(KEY_EPAPER_INDEX, [])
+  const configMap = new Map<string, EpaperIndexEntry>()
+  if (Array.isArray(configRows)) {
+    for (const item of configRows) {
+      configMap.set(item.id, item)
+    }
+  }
+
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/epaper_editions?select=id,date,edition_name,page_count,created_at&order=date.desc`,
@@ -808,31 +1008,37 @@ export async function getEpaperIndex(includeDrafts = false): Promise<EpaperIndex
     if (res.ok) {
       const rows: any[] = await res.json()
       if (Array.isArray(rows) && rows.length > 0) {
-        return rows.map((r) => ({
-          id: r.id,
-          date: r.date,
-          frequency: r.id.startsWith('weekly') ? 'weekly' : r.id.startsWith('monthly') ? 'monthly' : 'daily',
-          editionLabel: r.edition_name || 'প্রথম সংস্করণ',
-          templateId: 'prothom-alo',
-          pageCount: r.page_count || 6,
-          isPublished: true,
-          updatedAt: r.created_at,
-        }))
+        return rows.map((r) => {
+          const meta = configMap.get(r.id)
+          return {
+            id: r.id,
+            date: r.date,
+            frequency: r.id.startsWith('weekly')
+              ? 'weekly'
+              : r.id.startsWith('monthly')
+                ? 'monthly'
+                : 'daily',
+            editionLabel: r.edition_name || meta?.editionLabel || 'প্রথম সংস্করণ',
+            templateId: meta?.templateId || 'prothom-alo',
+            pageCount: r.page_count || meta?.pageCount || 6,
+            isPublished: meta?.isPublished ?? true,
+            updatedAt: r.created_at,
+          }
+        })
       }
     }
   } catch {}
 
-  // ২. ফলব্যাক: অ্যাপ কনফিগ আর্কাইভ ইনডেক্স
-  const rows = await readAppConfigValue<EpaperIndexEntry[]>(KEY_EPAPER_INDEX, [])
-  if (!Array.isArray(rows)) return []
-  const filtered = includeDrafts ? rows : rows.filter((r) => r.isPublished !== false)
+  if (!Array.isArray(configRows)) return []
+  const filtered = includeDrafts ? configRows : configRows.filter((r) => r.isPublished !== false)
   return filtered.sort((a, b) => b.date.localeCompare(a.date))
 }
 
 export async function getEpaperEdition(id: string): Promise<EpaperEdition | null> {
   if (!id) return null
 
-  // ১. প্রথমে নতুন টেবিল 'epaper_editions' চেক করা
+  const backup = await readAppConfigValue<EpaperEdition | null>(`${KEY_EPAPER_PREFIX}${id}`, null)
+
   try {
     const res = await fetch(
       `${SB_URL}/rest/v1/epaper_editions?select=*&id=eq.${encodeURIComponent(id)}`,
@@ -846,11 +1052,15 @@ export async function getEpaperEdition(id: string): Promise<EpaperEdition | null
         return {
           id: r.id,
           date: r.date,
-          frequency: r.id.startsWith('weekly') ? 'weekly' : r.id.startsWith('monthly') ? 'monthly' : 'daily',
-          editionLabel: r.edition_name || 'প্রথম সংস্করণ',
-          volumeLabel: 'বর্ষ ১ • সংখ্যা ১',
-          templateId: r.template_id || 'prothom-alo',
-          tagline: 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা',
+          frequency: r.id.startsWith('weekly')
+            ? 'weekly'
+            : r.id.startsWith('monthly')
+              ? 'monthly'
+              : 'daily',
+          editionLabel: r.edition_name || backup?.editionLabel || 'প্রথম সংস্করণ',
+          volumeLabel: backup?.volumeLabel || 'বর্ষ ১ • সংখ্যা ১',
+          templateId: r.template_id || backup?.templateId || 'prothom-alo',
+          tagline: backup?.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা',
           pages: rawPages,
           isPublished: true,
           createdAt: r.created_at || new Date().toISOString(),
@@ -860,20 +1070,17 @@ export async function getEpaperEdition(id: string): Promise<EpaperEdition | null
     }
   } catch {}
 
-  // ২. ফলব্যাক: কনফিগ ভ্যালু
-  return await readAppConfigValue<EpaperEdition | null>(`${KEY_EPAPER_PREFIX}${id}`, null)
+  return backup
 }
 
 export async function saveEpaperEdition(token: string, edition: EpaperEdition): Promise<EpaperEdition> {
   const resolvedId = buildEpaperEditionId(edition.frequency, edition.date)
-  const normalized: EpaperEdition = {
+  const synced = recalculateEditionReferences({
     ...edition,
     id: resolvedId,
-    pages: edition.pages.map((pg, idx) => ({ ...pg, pageNumber: idx + 1 })),
     updatedAt: new Date().toISOString(),
-  }
+  })
 
-  // ১. নতুন সুপাবেজ টেবিল 'epaper_editions'-এ সেভ করা
   try {
     await fetch(`${SB_URL}/rest/v1/epaper_editions`, {
       method: 'POST',
@@ -884,39 +1091,37 @@ export async function saveEpaperEdition(token: string, edition: EpaperEdition): 
         Prefer: 'resolution=merge-duplicates,return=minimal',
       },
       body: JSON.stringify({
-        id: normalized.id,
-        date: normalized.date,
-        edition_name: normalized.editionLabel,
-        page_count: normalized.pages.length,
-        pages: normalized.pages,
+        id: synced.id,
+        date: synced.date,
+        edition_name: synced.editionLabel,
+        page_count: synced.pages.length,
+        pages: synced.pages,
       }),
     })
   } catch {}
 
-  // ২. ব্যাকআপ হিসেবে app_config-এও রাখা
-  await writeAppConfigValue(token, `${KEY_EPAPER_PREFIX}${normalized.id}`, normalized)
+  await writeAppConfigValue(token, `${KEY_EPAPER_PREFIX}${synced.id}`, synced)
 
   const currentIdx = await getEpaperIndex(true)
   const entry: EpaperIndexEntry = {
-    id: normalized.id,
-    date: normalized.date,
-    frequency: normalized.frequency,
-    editionLabel: normalized.editionLabel,
-    templateId: normalized.templateId,
-    pageCount: normalized.pages.length,
-    isPublished: normalized.isPublished,
-    updatedAt: normalized.updatedAt,
+    id: synced.id,
+    date: synced.date,
+    frequency: synced.frequency,
+    editionLabel: synced.editionLabel,
+    templateId: synced.templateId,
+    pageCount: synced.pages.length,
+    isPublished: synced.isPublished,
+    updatedAt: synced.updatedAt,
   }
 
-  const nextIdx = [entry, ...currentIdx.filter((item) => item.id !== normalized.id)].sort((a, b) =>
+  const nextIdx = [entry, ...currentIdx.filter((item) => item.id !== synced.id)].sort((a, b) =>
     b.date.localeCompare(a.date)
   )
   await writeAppConfigValue(token, KEY_EPAPER_INDEX, nextIdx)
-  return normalized
+  return synced
 }
 
 export async function deleteEpaperEdition(token: string, id: string): Promise<void> {
-  // নতুন টেবিল থেকে ডিলিট
   await fetch(
     `${SB_URL}/rest/v1/epaper_editions?id=eq.${encodeURIComponent(id)}`,
     {
@@ -928,7 +1133,6 @@ export async function deleteEpaperEdition(token: string, id: string): Promise<vo
     }
   ).catch(() => {})
 
-  // ব্যাকআপ টেবিল থেকে ডিলিট
   const currentIdx = await getEpaperIndex(true)
   const nextIdx = currentIdx.filter((item) => item.id !== id)
   await writeAppConfigValue(token, KEY_EPAPER_INDEX, nextIdx)
