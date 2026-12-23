@@ -635,17 +635,11 @@ function computePageColumnForItem(pg: EpaperPage, itemIdx: number): number {
   }
 
   if (item.span === 'lead') return 1
-  if (item.span === 'second-lead' || item.span === 'box') return 6
-
-  const regularItems = pg.items.filter(
-    (it) => it.span !== 'lead' && it.span !== 'second-lead' && it.span !== 'box'
-  )
-  const regIdx = regularItems.findIndex((it) => it.id === item.id)
-  if (regIdx < 0) return 1
-
-  const colCount = pg.layout === 'editorial' ? 2 : Math.min(4, Math.max(1, regularItems.length))
-  const colIdx = Math.min(colCount - 1, Math.floor((regIdx / Math.max(1, regularItems.length)) * colCount))
-  return colIdx + 1
+  const restItems = pg.items.slice(1)
+  const restIdx = restItems.findIndex((it) => it.id === item.id)
+  if (restIdx < 0) return 1
+  const cols = Math.min(3, Math.max(1, restItems.length))
+  return (restIdx % cols) + 1
 }
 
 export function recalculateEditionReferences(edition: EpaperEdition): EpaperEdition {
@@ -722,7 +716,6 @@ export function autoGenerateEpaperEdition(
     return !isNaN(t) && t <= targetMs && t >= minMs
   })
 
-  // পাতা ১ ও পাতা ২ উভয়ই পূর্ণ ১১টি করে (২২টি) করার জন্য যথেষ্ট নিউজ রাখা
   let pool: Post[] = []
   if (frequency === 'daily') {
     pool = inWindow.length >= 22 ? inWindow : visible.slice(0, 26)
@@ -737,7 +730,6 @@ export function autoGenerateEpaperEdition(
 
   const totalPoolChars = pool.reduce((sum, p) => sum + getCost(p), 0)
 
-  // প্রতি বিস্তারিত পাতায় সর্বোচ্চ ~৫,৫০০ অক্ষরের মধ্যে রাখলে ১টি A4 PDF পাতায় নিখুঁত বসে
   const explicitMax = options.maxPages
   const autoDetailCap = Math.max(4, Math.min(24, Math.ceil(totalPoolChars / 5200)))
 
@@ -751,7 +743,6 @@ export function autoGenerateEpaperEdition(
   const usedTitles = new Set<string>()
   const postToDetailLoc = new Map<string, { page: number; col: number }>()
 
-  // কঠোর A4 প্রিন্ট বাজেট: ১টি A4 পাতার বেশি যেন কোনো বিস্তারিত পাতা ছিটকে না যায়
   const takeByStrictBudget = (
     predicate: (p: Post) => boolean,
     targetBudget = 4900,
@@ -765,7 +756,6 @@ export function autoGenerateEpaperEdition(
 
     const tryAdd = (p: Post): boolean => {
       const cost = getCost(p)
-      // প্রথমটিই যদি ৪,৩০০+ অক্ষরের বিশাল নিউজ হয়, তবে সর্বোচ্চ ২টিতেই থামবে
       if (chosen.length >= 1 && chars + cost > hardCapBudget + 900) {
         return false
       }
@@ -812,11 +802,9 @@ export function autoGenerateEpaperEdition(
 
   const estimateDetailColumn = (idx: number, totalCount: number): number => {
     if (idx === 0) return 1
-    if (idx === 1 || idx === 2) return 6
-    const flowCount = Math.max(1, totalCount - 3)
-    const flowIdx = idx - 3
-    const cols = Math.min(4, flowCount)
-    return Math.min(cols, Math.floor((flowIdx / flowCount) * cols) + 1)
+    const restCount = Math.max(1, totalCount - 1)
+    const cols = Math.min(3, restCount)
+    return ((idx - 1) % cols) + 1
   }
 
   const addDetailPage = (
@@ -854,9 +842,9 @@ export function autoGenerateEpaperEdition(
       items: chunk.map((p, idx) => {
         const col = estimateDetailColumn(idx, chunk.length)
         return postToEpaperArticleItem(p, {
-          span: idx === 0 ? 'lead' : idx === 1 ? 'second-lead' : idx === 2 ? 'box' : 'normal',
-          colSpan: idx === 0 ? 5 : idx === 1 || idx === 2 ? 3 : 2,
-          highlightColor: idx === 2 ? (layout === 'editorial' ? 'amber' : 'sky') : 'none',
+          span: idx === 0 ? 'lead' : 'normal',
+          colSpan: idx === 0 ? 8 : 2,
+          highlightColor: 'none',
           includeHighlights: idx === 0,
           isHeadlineOnly: false,
           assignedColumnNumber: col,
@@ -952,9 +940,9 @@ export function autoGenerateEpaperEdition(
       items: chunk.map((p, idx) => {
         const col = estimateDetailColumn(idx, chunk.length)
         return postToEpaperArticleItem(p, {
-          span: idx === 0 ? 'lead' : idx === 1 ? 'second-lead' : idx === 2 ? 'box' : 'normal',
-          colSpan: idx === 0 ? 5 : idx === 1 || idx === 2 ? 3 : 2,
-          highlightColor: idx === 2 ? 'rose' : 'none',
+          span: idx === 0 ? 'lead' : 'normal',
+          colSpan: idx === 0 ? 8 : 2,
+          highlightColor: 'none',
           includeHighlights: idx === 0,
           isHeadlineOnly: false,
           assignedColumnNumber: col,
@@ -979,8 +967,8 @@ export function autoGenerateEpaperEdition(
       pageMode: 'dynamic',
       items: fallbackChunk.map((p, idx) =>
         postToEpaperArticleItem(p, {
-          span: idx === 0 ? 'lead' : idx === 1 ? 'second-lead' : 'normal',
-          colSpan: idx === 0 ? 5 : idx === 1 ? 3 : 2,
+          span: idx === 0 ? 'lead' : 'normal',
+          colSpan: idx === 0 ? 8 : 2,
           includeHighlights: idx === 0,
           isHeadlineOnly: false,
           assignedColumnNumber: estimateDetailColumn(idx, fallbackChunk.length),
@@ -1001,7 +989,7 @@ export function autoGenerateEpaperEdition(
     }
   }
 
-  // ==================== পাতা ১ ও পাতা ২: উভয় পাতায় পূর্ণ ১১টি করে সংবাদ সূচি ====================
+  // ==================== পাতা ১ ও পাতা ২: কোনো ডুপ্লিকেট ছাড়াই সুষম বণ্টন ====================
   const detailedPool = pool.filter((p) => postToDetailLoc.has(p.id))
   const visualSource = detailedPool.length >= 6 ? detailedPool : pool
 
@@ -1011,19 +999,23 @@ export function autoGenerateEpaperEdition(
   const restWithoutImg = restPool.filter((p) => !p.image_url)
   const orderedVisualRest = [...restWithImg, ...restWithoutImg]
 
-  // পাতা ১-এ সর্বদা ১১টি (১ লিড + ২ ডান কলাম + ৮ নিচের কলাম)
+  // ২০+ নিউজ থাকলে উভয় পাতায় ১১টি করে; আর ১০–১৯টি নিউজ থাকলে পাতা ১-এ ৭টি ও পাতা ২-এ বাকি সব (যাতে রিপিট না হয়)
+  let p1Target = 11
+  if (visualSource.length < 20) {
+    p1Target = Math.max(5, Math.min(7, Math.ceil(visualSource.length * 0.55)))
+  }
+
   const page1Posts = latestLead
-    ? [latestLead, ...orderedVisualRest.slice(0, 10)]
-    : orderedVisualRest.slice(0, 11)
+    ? [latestLead, ...orderedVisualRest.slice(0, p1Target - 1)]
+    : orderedVisualRest.slice(0, p1Target)
 
   const page1Ids = new Set(page1Posts.map((p) => p.id))
   const remainingForPage2 = orderedVisualRest.filter((p) => !page1Ids.has(p.id))
 
-  // পাতা ২-এ বাকি নতুন নিউজগুলো আগে বসবে, আর ১১টি পূর্ণ হতে কম থাকলে নিচের সারিতে বাকিগুলো দিয়ে পাতা ভরাট করবে
   const page2Posts: Post[] = [...remainingForPage2.slice(0, 11)]
-  if (page2Posts.length < 11) {
+  if (page2Posts.length < 4 && orderedVisualRest.length > 0) {
     for (const p of orderedVisualRest) {
-      if (page2Posts.length >= 11) break
+      if (page2Posts.length >= 5) break
       if (!page2Posts.some((existing) => existing.id === p.id)) {
         page2Posts.push(p)
       }
