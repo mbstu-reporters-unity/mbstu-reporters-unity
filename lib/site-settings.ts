@@ -80,6 +80,109 @@ export interface SiteCustomMenuLink {
   visible: boolean
 }
 
+export interface MenuIconOverride {
+  url: string
+  hideBg?: boolean
+}
+
+export interface MenuIconCatalogEntry {
+  id: string
+  label: string
+  group: string
+}
+
+export const MENU_ICON_CATALOG: MenuIconCatalogEntry[] = [
+  // ১. প্রধান মেনু
+  { id: "home", label: "হোম", group: "প্রধান মেনু" },
+  { id: "epaper-main", label: "ই-পেপার", group: "প্রধান মেনু" },
+  { id: "digital-calendar", label: "ডিজিটাল ক্যালেন্ডার ও সময়সূচি", group: "প্রধান মেনু" },
+  { id: "all-newspapers", label: "সকল নিউজপেপার", group: "প্রধান মেনু" },
+  { id: "tangail-newspapers", label: "টাঙ্গাইল নিউজপেপার", group: "প্রধান মেনু" },
+  { id: "all-categories", label: "সকল ক্যাটাগরি", group: "প্রধান মেনু" },
+  { id: "official-posts", label: "দাপ্তরিক পোস্ট / Official post", group: "প্রধান মেনু" },
+  { id: "epaper-publications", label: "প্রকাশনা ও সংরক্ষণাগার", group: "প্রধান মেনু" },
+  { id: "global-search", label: "সংবাদ অনুসন্ধান", group: "প্রধান মেনু" },
+  { id: "saved-bookmarks", label: "সংরক্ষিত সংবাদ", group: "প্রধান মেনু" },
+  { id: "submit-campus-tip", label: "সংবাদ-তথ্য পাঠান", group: "প্রধান মেনু" },
+  { id: "membership-apply", label: "সদস্যপদের আবেদন", group: "প্রধান মেনু" },
+  { id: "editorial", label: "সম্পাদকীয় ও মতামত", group: "প্রধান মেনু" },
+  { id: "university", label: "বিশ্ববিদ্যালয়", group: "প্রধান মেনু" },
+  { id: "news-media", label: "সংবাদ ও মিডিয়া", group: "প্রধান মেনু" },
+  { id: "menu-education", label: "শিক্ষা ও রিসোর্স", group: "প্রধান মেনু" },
+  { id: "community-clubs", label: "কমিউনিটি ও ক্লাব", group: "প্রধান মেনু" },
+  { id: "council-about", label: "পরিষদ ও পরিচিতি", group: "প্রধান মেনু" },
+  { id: "emergency-services", label: "জরুরি সেবা", group: "প্রধান মেনু" },
+  { id: "install-pwa-app", label: "অ্যাপ ইনস্টল করুন", group: "প্রধান মেনু" },
+  { id: "my-profile", label: "আমার প্রোফাইল ও প্রেস কার্ড", group: "প্রধান মেনু" },
+  { id: "my-dashboard", label: "ড্যাশবোর্ড", group: "প্রধান মেনু" },
+  { id: "my-logout", label: "লগআউট", group: "প্রধান মেনু" },
+  { id: "login-register", label: "লগইন / নিবন্ধন", group: "প্রধান মেনু" },
+
+  // ২. বিশ্ববিদ্যালয় সাব-মেনু
+  { id: "univ-website", label: "মাভাবিপ্রবি অফিশিয়াল ওয়েবসাইট", group: "বিশ্ববিদ্যালয়" },
+  { id: "univ-admin", label: "প্রশাসন ও দপ্তর", group: "বিশ্ববিদ্যালয়" },
+  { id: "univ-faculties", label: "অনুষদ ও বিভাগ", group: "বিশ্ববিদ্যালয়" },
+  { id: "univ-social", label: "সোশ্যাল সাইট", group: "বিশ্ববিদ্যালয়" },
+  { id: "admin-all", label: "বিশ্ববিদ্যালয়ের কর্মকর্তা তালিকা", group: "বিশ্ববিদ্যালয়" },
+  { id: "social-all", label: "সামাজিক যোগাযোগমাধ্যম ও গ্রুপসমূহ", group: "বিশ্ববিদ্যালয়" },
+
+  // ৩. পরিষদ ও পরিচিতি সাব-মেনু
+  { id: "about-unity", label: "আমাদের সম্পর্কে / সংগঠন পরিচিতি", group: "পরিষদ ও পরিচিতি" },
+  { id: "about-leadership", label: "কার্যনির্বাহী পরিষদ", group: "পরিষদ ও পরিচিতি" },
+  { id: "about-advisors", label: "উপদেষ্টা পরিষদ", group: "পরিষদ ও পরিচিতি" },
+  { id: "about-members", label: "সদস্য ডিরেক্টরি / তালিকা", group: "পরিষদ ও পরিচিতি" },
+  { id: "about-constitution", label: "গঠনতন্ত্র ও আচরণবিধি", group: "পরিষদ ও পরিচিতি" },
+  { id: "about-archive", label: "প্রাক্তন কমিটি আর্কাইভ", group: "পরিষদ ও পরিচিতি" },
+  { id: "about-council", label: "ডিরেক্টর প্যানেল / পরিচালনা পর্ষদ", group: "পরিষদ ও পরিচিতি" },
+  { id: "about-contact", label: "যোগাযোগ ও অভিযোগ ডেস্ক", group: "পরিষদ ও পরিচিতি" },
+  { id: "about-policies", label: "নীতি ও স্বচ্ছতা", group: "পরিষদ ও পরিচিতি" },
+
+  // ৪. সংবাদ ও মিডিয়া সাব-মেনু
+  { id: "news-epaper", label: "ই-পেপার (ডিজিটাল পত্রিকা)", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-campus", label: "ক্যাম্পাস সংবাদ", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-official-posts", label: "দাপ্তরিক পোস্ট (সাব-মেনু)", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-notices", label: "ডিজিটাল নোটিশ", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-gallery", label: "ফটো ও ভিডিও গ্যালারি", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-timeline", label: "ক্যাম্পাস টাইমলাইন", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-factcheck", label: "ফ্যাক্ট-চেক ডেস্ক", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-publications", label: "প্রকাশনা ও সংরক্ষণাগার (সাব-মেনু)", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-reels", label: "রিলস ও ভিডিও হাব", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-stories", label: "ক্যাম্পাস স্টোরিজ", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-polls", label: "ক্যাম্পাস জরিপ", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-podcast", label: "পডকাস্ট ও ভিডিও সিরিজ", group: "সংবাদ ও মিডিয়া" },
+  { id: "news-categories", label: "সংবাদের ক্যাটাগরি", group: "সংবাদ ও মিডিয়া" },
+
+  // ৫. কমিউনিটি ও ক্লাব সাব-মেনু
+  { id: "comm-clubs", label: "ক্যাম্পাস ক্লাবসমূহ", group: "কমিউনিটি ও ক্লাব" },
+  { id: "comm-pages", label: "ক্যাম্পাস পেজসমূহ", group: "কমিউনিটি ও ক্লাব" },
+  { id: "comm-student", label: "শিক্ষার্থী বিভাগ / স্টুডেন্ট কর্নার", group: "কমিউনিটি ও ক্লাব" },
+  { id: "comm-associations", label: "অন্যান্য সাংবাদিক সমিতি", group: "কমিউনিটি ও ক্লাব" },
+  { id: "clubs-section", label: "ক্যাম্পাস ক্লাবসমূহ দেখুন", group: "কমিউনিটি ও ক্লাব" },
+  { id: "pages-section", label: "কমিউনিটি পেজসমূহ দেখুন", group: "কমিউনিটি ও ক্লাব" },
+  { id: "assoc-all", label: "সাংবাদিক সমিতিসমূহ দেখুন", group: "কমিউনিটি ও ক্লাব" },
+
+  // ৬. শিক্ষা ও রিসোর্স সাব-মেনু
+  { id: "res-center", label: "তথ্য-উপকরণ", group: "শিক্ষা ও রিসোর্স" },
+  { id: "res-opp", label: "কর্মশালা ও শিক্ষানবিশি", group: "শিক্ষা ও রিসোর্স" },
+  { id: "res-alumni", label: "অ্যালামনাই নেটওয়ার্ক", group: "শিক্ষা ও রিসোর্স" },
+  { id: "res-events", label: "অনুষ্ঠানসূচি", group: "শিক্ষা ও রিসোর্স" },
+
+  // ৭. ডিজিটাল ক্যালেন্ডার সাব-মেনু
+  { id: "cal-home", label: "আজকের সময়সূচি ও ড্যাশবোর্ড", group: "ডিজিটাল ক্যালেন্ডার" },
+  { id: "cal-mbstu", label: "মাভাবিপ্রবি ক্যালেন্ডার", group: "ডিজিটাল ক্যালেন্ডার" },
+  { id: "cal-namaz", label: "নামাজের চিরস্থায়ী সময়সূচি", group: "ডিজিটাল ক্যালেন্ডার" },
+  { id: "cal-ramadan", label: "রমজান ক্যালেন্ডার ও দোয়া", group: "ডিজিটাল ক্যালেন্ডার" },
+  { id: "cal-hijri", label: "হিজরি ও বাংলা ক্যালেন্ডার", group: "ডিজিটাল ক্যালেন্ডার" },
+  { id: "cal-days", label: "জাতীয় ও বিশেষ দিবস", group: "ডিজিটাল ক্যালেন্ডার" },
+  { id: "cal-qibla", label: "কিবলা কম্পাস", group: "ডিজিটাল ক্যালেন্ডার" },
+  { id: "cal-tasbih", label: "ডিজিটাল তাসবিহ", group: "ডিজিটাল ক্যালেন্ডার" },
+  { id: "cal-tracker", label: "নামাজ ট্র্যাকার ও কাজা", group: "ডিজিটাল ক্যালেন্ডার" },
+
+  // ৮. অন্যান্য সাব-মেনু
+  { id: "all-categories-page", label: "সব ক্যাটাগরি একসাথে দেখুন", group: "অন্যান্য" },
+  { id: "emergency-all", label: "সব জরুরি সেবা দেখুন", group: "অন্যান্য" },
+]
+
 export interface HomeSectionConfig {
   key: HomeSectionKey
   name: string
@@ -200,6 +303,7 @@ export interface SiteSettings {
   menu: {
     items: SiteMenuControlItem[]
     customLinks: SiteCustomMenuLink[]
+    iconImages?: Record<string, MenuIconOverride>
   }
   homeSections: {
     sections: HomeSectionConfig[]
@@ -308,6 +412,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       { id: "emergency-services", defaultLabel: "জরুরি সেবা", labelBn: "জরুরি সেবা", labelEn: "Emergency Services", visible: true },
     ],
     customLinks: [],
+    iconImages: {},
   },
   homeSections: {
     layoutVersion: HOME_LAYOUT_VERSION,
@@ -710,6 +815,7 @@ function mergeSiteSettings(
     menu: {
       items: mergedMenuItems,
       customLinks: parsed.menu?.customLinks || DEFAULT_SITE_SETTINGS.menu.customLinks,
+      iconImages: parsed.menu?.iconImages || DEFAULT_SITE_SETTINGS.menu.iconImages || {},
     },
     homeSections: {
       sections: mergedSections,
@@ -832,4 +938,8 @@ export async function saveSiteSettings(token: string, settings: SiteSettings): P
     const err = await res.json().catch(() => ({}))
     throw new Error(err.message || "সাইট সেটিংস সংরক্ষণ করা যায়নি")
   }
+
+  try {
+    localStorage.setItem("mbstu_site_settings_cache_v1", JSON.stringify(settings))
+  } catch {}
 }
