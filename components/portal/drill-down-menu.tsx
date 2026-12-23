@@ -17,6 +17,7 @@ import {
 import { THEMES, type ThemeId } from './theme-switcher'
 import { LangSwitcher } from './lang-switcher'
 import { FontSizeSwitcher } from './font-size-switcher'
+import { useSiteSettings } from './site-settings-context'
 import { useLang } from '@/lib/i18n'
 
 const useIsomorphicLayoutEffect =
@@ -248,6 +249,8 @@ export function DrillDownMenu({
   const pathname = usePathname() || '/'
   const router = useRouter()
   const { pick } = useLang()
+  const settings = useSiteSettings()
+  const customIconImages = settings.menu.iconImages || {}
   const prevPathRef = useRef(pathname)
 
   const [restoredOpen, setRestoredOpen] = useState(false)
@@ -1025,7 +1028,6 @@ export function DrillDownMenu({
               (visible ? 'translate-x-0' : 'translate-x-full')
         }`}
       >
-        {/* হেডার */}
         <div className="shrink-0 border-b border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-3.5 py-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -1101,7 +1103,6 @@ export function DrillDownMenu({
           )}
         </div>
 
-        {/* মেনু আইটেম তালিকা */}
         <div className="relative flex-1 overflow-hidden touch-pan-y overscroll-contain">
           {panels.map((panel) => {
             const isActive = panel.depth === safeActiveDepth
@@ -1153,7 +1154,6 @@ export function DrillDownMenu({
               >
                 {panel.depth === 0 && (
                   <div className="mb-2.5 space-y-2">
-                    {/* সেটিংস ও থিম কন্ট্রোল */}
                     <div
                       data-no-swipe="true"
                       className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] px-3 py-2.5 space-y-2.5"
@@ -1207,7 +1207,6 @@ export function DrillDownMenu({
                       </div>
                     </div>
 
-                    {/* ইউজার প্রোফাইল ব্যানার */}
                     {userBanner && (
                       <Link
                         href={userBanner.href || '/admin'}
@@ -1250,6 +1249,11 @@ export function DrillDownMenu({
                       ? 'bg-[var(--theme-brand-soft)] text-[var(--theme-brand)] border border-[var(--theme-card-border)]'
                       : item.iconClass
 
+                    const customIcon = customIconImages[item.id]
+                    const resolvedImageUrl =
+                      (customIcon && customIcon.url ? customIcon.url : item.imageUrl) || null
+                    const hideIconBg = customIcon ? customIcon.hideBg !== false : false
+
                     const rowClass = `group flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-all active:scale-[0.98] cursor-pointer ${
                       active
                         ? 'border-[var(--theme-brand)] bg-[var(--theme-brand-soft)] text-[var(--theme-text-title)] shadow-2xs'
@@ -1259,14 +1263,20 @@ export function DrillDownMenu({
                     const content = (
                       <>
                         <span
-                          className={`flex size-9 shrink-0 items-center justify-center rounded-xl shadow-2xs overflow-hidden ${resolvedIconCls}`}
+                          className={`flex size-9 shrink-0 items-center justify-center rounded-xl overflow-hidden ${
+                            resolvedImageUrl && hideIconBg
+                              ? 'bg-transparent border-0 shadow-none'
+                              : `shadow-2xs ${resolvedIconCls}`
+                          }`}
                         >
-                          {item.imageUrl ? (
+                          {resolvedImageUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={item.imageUrl}
+                              src={resolvedImageUrl}
                               alt=""
-                              className="size-full rounded-xl object-cover bg-white"
+                              className={`size-full rounded-xl ${
+                                hideIconBg ? 'object-contain bg-transparent' : 'object-cover bg-white'
+                              }`}
                             />
                           ) : item.emoji ? (
                             <span className="text-lg leading-none" aria-hidden="true">
