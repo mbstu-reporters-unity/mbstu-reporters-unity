@@ -2,12 +2,14 @@
 
 import React, { useMemo, useRef, useState } from 'react'
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   Columns3,
-  GripHorizontal,
   Image as ImageIcon,
   Maximize2,
   Minus,
@@ -22,7 +24,7 @@ import {
   Type,
   X,
 } from 'lucide-react'
-import type { Post } from '../../lib/sb'
+import { getPost, type Post } from '../../lib/sb'
 import {
   postToEpaperArticleItem,
   truncateNewspaperText,
@@ -77,6 +79,7 @@ export function EpaperEditableStudio({
   const [postSearch, setPostSearch] = useState<string>('')
   const [targetSlot, setTargetSlot] = useState<{ col: number; row: number } | null>(null)
   const [moveMode, setMoveMode] = useState<boolean>(false)
+  const [addingPostId, setAddingPostId] = useState<string | null>(null)
 
   const gridRef = useRef<HTMLDivElement>(null)
 
@@ -164,7 +167,7 @@ export function EpaperEditableStudio({
   }
 
   function updateRowHeight(rowIndex: number, nextHeight: number) {
-    const safeH = Math.max(90, Math.min(520, Math.round(nextHeight)))
+    const safeH = Math.max(90, Math.min(560, Math.round(nextHeight)))
     onUpdatePage((pg) => {
       const base = ensureGridDefaults(pg, cols, rows)
       const next = [...(base.rowHeights || [])]
@@ -195,10 +198,20 @@ export function EpaperEditableStudio({
     return { col: 1, row: Math.min(rows, page.items.length + 1) }
   }
 
-  function addPostToGrid(post: Post) {
+  async function addPostToGrid(post: Post) {
+    setAddingPostId(post.id)
+    let fullPost = post
+    if (!post.body || post.body.trim().length < 80) {
+      try {
+        const fetched = await getPost(post.id)
+        if (fetched) fullPost = { ...post, ...fetched }
+      } catch {}
+    }
+    setAddingPostId(null)
+
     const slot = findNextFreeSlot()
     const defaultSpan = Math.min(2, cols - slot.col + 1)
-    const item = postToEpaperArticleItem(post, {
+    const item = postToEpaperArticleItem(fullPost, {
       span: page.items.length === 0 ? 'lead' : 'normal',
       isHeadlineOnly: page.pageNumber <= 2,
       assignedColumnNumber: slot.col,
@@ -206,12 +219,15 @@ export function EpaperEditableStudio({
 
     const configured: EpaperArticleItem = {
       ...item,
-      id: `grid-${post.id}-${Date.now()}`,
+      id: `grid-${fullPost.id}-${Date.now()}`,
       gridColStart: slot.col,
       gridColSpan: defaultSpan,
       gridRowStart: slot.row,
       gridRowSpan: 1,
+      imageWidthPct: 100,
       imageHeightPx: page.items.length === 0 ? 190 : 125,
+      imageFit: 'cover',
+      imageAlign: 'center',
       titleFontSizePx: page.items.length === 0 ? 22 : 15,
       bodyFontSizePx: 11,
       creditFontSizePx: 8.5,
@@ -249,7 +265,10 @@ export function EpaperEditableStudio({
       gridColSpan: Math.min(2, cols - slot.col + 1),
       gridRowStart: slot.row,
       gridRowSpan: 1,
+      imageWidthPct: 100,
       imageHeightPx: 120,
+      imageFit: 'cover',
+      imageAlign: 'center',
       titleFontSizePx: 16,
       bodyFontSizePx: 11,
       creditFontSizePx: 8.5,
@@ -285,7 +304,10 @@ export function EpaperEditableStudio({
           gridColSpan: span,
           gridRowStart: it.gridRowStart || curRow,
           gridRowSpan: rowSpan,
+          imageWidthPct: it.imageWidthPct || 100,
           imageHeightPx: it.imageHeightPx || (idx === 0 ? 200 : 120),
+          imageFit: it.imageFit || 'cover',
+          imageAlign: it.imageAlign || 'center',
           titleFontSizePx: it.titleFontSizePx || (idx === 0 ? 24 : 15),
           bodyFontSizePx: it.bodyFontSizePx || 11,
           creditFontSizePx: it.creditFontSizePx || 8.5,
@@ -340,17 +362,31 @@ export function EpaperEditableStudio({
     window.addEventListener('pointerup', onUp)
   }
 
-  // ছবির নিচের এজ টেনে ছবির উচ্চতা ছোট-বড় করা
-  function startImageHeightDrag(e: React.PointerEvent, item: EpaperArticleItem) {
+  // ছবির কোণায় টেনে ছবির প্রস্থ (Width %) ও দৈর্ঘ্য/উচ্চতা (Height px) একসাথে রিসাইজ
+  function startImageDimensionDrag(
+    e: React.PointerEvent,
+    item: EpaperArticleItem,
+    cardWidthPx: number
+  ) {
     e.stopPropagation()
     e.preventDefault()
+    const startX = e.clientX
     const startY = e.clientY
+    const initW = item.imageWidthPct || 100
     const initH = item.imageHeightPx || 130
+    const baseW = Math.max(120, cardWidthPx)
 
     const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX
       const dy = ev.clientY - startY
-      const nextH = Math.max(55, Math.min(420, Math.round(initH + dy)))
-      updateItem(item.id, (it) => ({ ...it, imageHeightPx: nextH }))
+      const deltaPct = (dx / baseW) * 100
+      const nextW = Math.max(25, Math.min(100, Math.round(initW + deltaPct)))
+      const nextH = Math.max(55, Math.min(480, Math.round(initH + dy)))
+      updateItem(item.id, (it) => ({
+        ...it,
+        imageWidthPct: nextW,
+        imageHeightPx: nextH,
+      }))
     }
 
     const onUp = () => {
@@ -382,7 +418,7 @@ export function EpaperEditableStudio({
             <span>এডিটেবল লেআউট স্টুডিও (পৃষ্ঠা {toBnDigits(page.pageNumber)})</span>
           </h4>
           <p className="text-[11px] text-slate-500">
-            নিউজ সিলেক্ট করে কলাম ও সারিতে বসান, কোণা টেনে বা স্লাইডারে ছবি ও লেখার সাইজ ও কালার সেট করুন।
+            নিউজ সিলেক্ট করে কলাম ও সারিতে বসান, ছবি ও কার্ডের কোণায় টেনে দৈর্ঘ্য-প্রস্থ ও লেখার সাইজ/কালার সেট করুন।
           </p>
         </div>
 
@@ -462,7 +498,7 @@ export function EpaperEditableStudio({
         <div className="flex items-center justify-between gap-2">
           <span className="font-bold text-slate-700 inline-flex items-center gap-1">
             <Rows3 className="size-3.5 text-rose-600" />
-            <span>মোট সারি (Row): {toBnDigits(rows)}টি</span>
+            <span>মোট সারি: {toBnDigits(rows)}টি</span>
           </span>
           <div className="flex items-center gap-1">
             <button
@@ -523,12 +559,13 @@ export function EpaperEditableStudio({
               <button
                 key={p.id}
                 type="button"
-                onClick={() => addPostToGrid(p)}
-                className="w-full flex items-center justify-between gap-2 py-1.5 px-2 text-left text-xs hover:bg-emerald-50 rounded cursor-pointer"
+                disabled={addingPostId === p.id}
+                onClick={() => void addPostToGrid(p)}
+                className="w-full flex items-center justify-between gap-2 py-1.5 px-2 text-left text-xs hover:bg-emerald-50 rounded cursor-pointer disabled:opacity-50"
               >
                 <span className="truncate font-semibold text-slate-800">{p.title}</span>
                 <span className="shrink-0 text-[10px] font-bold text-emerald-700">
-                  + বসান ({p.category})
+                  {addingPostId === p.id ? 'লোড হচ্ছে...' : `+ বসান (${p.category})`}
                 </span>
               </button>
             ))}
@@ -563,7 +600,7 @@ export function EpaperEditableStudio({
         </div>
 
         <div className="overflow-x-auto border-2 border-slate-400 rounded-lg bg-[#FAF9F6] p-2">
-          <div className="min-w-[740px] space-y-1.5">
+          <div className="min-w-[760px] space-y-1.5">
             {/* কলাম নাম্বার ও প্রস্থ কন্ট্রোল হেডার */}
             <div
               style={{ display: 'grid', gridTemplateColumns: colTemplate, gap: '8px' }}
@@ -598,9 +635,8 @@ export function EpaperEditableStudio({
               })}
             </div>
 
-            {/* গ্রিড ক্যানভাস (ব্যাকগ্রাউন্ড স্লট + নিউজ কার্ড লেয়ার) */}
+            {/* গ্রিড ক্যানভাস */}
             <div className="relative">
-              {/* ব্যাকগ্রাউন্ড খালি ঘর (যাতে যেকোনো কলাম-সারিতে ক্লিক করে নিউজ বসানো বা সরানো যায়) */}
               <div
                 style={{
                   display: 'grid',
@@ -636,14 +672,14 @@ export function EpaperEditableStudio({
                             setPostPickerOpen(true)
                           }
                         }}
-                        className={`min-h-[110px] border border-dashed rounded flex flex-col items-center justify-center text-[10px] font-bold transition cursor-pointer ${
+                        className={`min-h-[110px] border border-dashed rounded flex flex-col items-center justify-center text-[10px] font-bold transition cursor-pointer p-1 text-center ${
                           moveMode
                             ? 'border-amber-500 bg-amber-100/50 text-amber-900 hover:bg-amber-200/70'
                             : 'border-slate-300 bg-white/40 text-slate-400 hover:border-cyan-500 hover:text-cyan-700 hover:bg-cyan-50/40'
                         }`}
                       >
                         <span>
-                          সা.{toBnDigits(rowNum)} • ক.{toBnDigits(colNum)}
+                          সারি {toBnDigits(rowNum)} • কলাম {toBnDigits(colNum)}
                         </span>
                         <span className="text-[9px] mt-0.5">
                           {moveMode ? 'এখানে বসান' : '+ যোগ'}
@@ -654,7 +690,6 @@ export function EpaperEditableStudio({
                 )}
               </div>
 
-              {/* অ্যাক্টিভ নিউজ কার্ডসমূহ */}
               <div
                 ref={gridRef}
                 style={{
@@ -679,6 +714,14 @@ export function EpaperEditableStudio({
                     1,
                     Math.min(rows - rowStart + 1, item.gridRowSpan || 1)
                   )
+                  const alignCls =
+                    item.imageAlign === 'left'
+                      ? 'mr-auto'
+                      : item.imageAlign === 'right'
+                        ? 'ml-auto'
+                        : 'mx-auto'
+                  const fitCls = item.imageFit === 'contain' ? 'object-contain' : 'object-cover'
+                  const approxCardWidthPx = (740 / cols) * colSpan
 
                   return (
                     <div
@@ -705,8 +748,8 @@ export function EpaperEditableStudio({
                           <span className="text-rose-700 truncate">
                             ▪ {item.category || 'সংবাদ'}
                           </span>
-                          <span className="shrink-0 bg-slate-900 text-white px-1 rounded">
-                            পৃ.{toBnDigits(page.pageNumber)} • ক.{toBnDigits(colStart)}
+                          <span className="shrink-0 bg-slate-900 text-white px-1.5 py-0.5 rounded">
+                            পৃষ্ঠা {toBnDigits(page.pageNumber)} • কলাম {toBnDigits(colStart)}
                             {colSpan > 1 ? `-${toBnDigits(colStart + colSpan - 1)}` : ''}
                           </span>
                         </div>
@@ -727,7 +770,10 @@ export function EpaperEditableStudio({
                         </h5>
 
                         {item.imageUrl && (
-                          <div className="relative border border-slate-300 bg-slate-100">
+                          <div
+                            style={{ width: `${item.imageWidthPct || 100}%` }}
+                            className={`relative border border-slate-300 bg-slate-100 ${alignCls}`}
+                          >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={item.imageUrl}
@@ -735,7 +781,7 @@ export function EpaperEditableStudio({
                               style={{
                                 height: `${item.imageHeightPx || 120}px`,
                               }}
-                              className="w-full object-cover block"
+                              className={`w-full block ${fitCls}`}
                             />
                             {item.photoCredit && (
                               <span
@@ -747,21 +793,23 @@ export function EpaperEditableStudio({
                                 {item.photoCredit}
                               </span>
                             )}
-                            {/* ছবির নিচের এজ টেনে উচ্চতা ছোট-বড় করার হ্যান্ডেল */}
+                            {/* ছবির কোণায় টেনে প্রস্থ ও দৈর্ঘ্য দুই দিকেই ছোট-বড় করার হ্যান্ডেল */}
                             {isSel && (
                               <div
-                                onPointerDown={(e) => startImageHeightDrag(e, item)}
-                                title="টেনে ছবির সাইজ ছোট-বড় করুন"
-                                className="touch-none cursor-ns-resize bg-cyan-600/90 text-white text-[8px] font-bold py-0.5 flex items-center justify-center gap-1"
+                                onPointerDown={(e) =>
+                                  startImageDimensionDrag(e, item, approxCardWidthPx)
+                                }
+                                title="টেনে ছবির প্রস্থ ও দৈর্ঘ্য ছোট-বড় করুন"
+                                className="touch-none absolute bottom-0 right-0 bg-cyan-700 text-white text-[8px] font-bold px-1.5 py-0.5 flex items-center gap-0.5 cursor-nwse-resize rounded-tl shadow"
                               >
-                                <GripHorizontal className="size-3" />
-                                <span>ছবি টেনে সাইজ করুন</span>
+                                <Maximize2 className="size-2.5" />
+                                <span>ছবি</span>
                               </div>
                             )}
                           </div>
                         )}
 
-                        {!item.isHeadlineOnly && item.excerpt && (
+                        {!item.isHeadlineOnly && (item.excerpt || item.fullExcerpt) && (
                           <p
                             style={{
                               fontSize: `${item.bodyFontSizePx || 10.5}px`,
@@ -770,7 +818,7 @@ export function EpaperEditableStudio({
                             }}
                             className="text-slate-800 leading-snug line-clamp-3"
                           >
-                            {item.excerpt}
+                            {item.excerpt || item.fullExcerpt}
                           </p>
                         )}
                       </div>
@@ -781,7 +829,7 @@ export function EpaperEditableStudio({
                         </p>
                       )}
 
-                      {/* কোণার ড্র্যাগ-রিসাইজ হ্যান্ডেল (কলাম ও সারি টেনে বড়/ছোট করুন) */}
+                      {/* কার্ডের কোণার ড্র্যাগ-রিসাইজ হ্যান্ডেল (কলাম ও সারি টেনে বড়/ছোট করুন) */}
                       {isSel && (
                         <div
                           onPointerDown={(e) => startGridSpanResize(e, item)}
@@ -807,7 +855,7 @@ export function EpaperEditableStudio({
                     key={`rh-${rIdx}`}
                     className="inline-flex items-center gap-1 bg-slate-200/80 border border-slate-300 rounded px-1.5 py-0.5"
                   >
-                    <span>সা.{toBnDigits(rIdx + 1)}:</span>
+                    <span>সারি {toBnDigits(rIdx + 1)}:</span>
                     <button
                       type="button"
                       onClick={() => updateRowHeight(rIdx, h - 25)}
@@ -831,7 +879,7 @@ export function EpaperEditableStudio({
         </div>
       </div>
 
-      {/* ৪. নির্বাচিত নিউজের ডাইনামিক সাইজ, অবস্থান ও কালার ইন্সপেক্টর (মোবাইল-বান্ধব) */}
+      {/* ৪. নির্বাচিত নিউজের ডাইনামিক সাইজ, অবস্থান ও কালার ইন্সপেক্টর */}
       {selectedItem ? (
         <div className="rounded-xl border border-cyan-300 bg-cyan-50/35 p-3 space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-200 pb-2">
@@ -913,7 +961,7 @@ export function EpaperEditableStudio({
             </div>
 
             <div className="bg-white border rounded-lg p-2 space-y-1">
-              <span className="font-bold text-slate-600 block">কলাম প্রস্থ (Span):</span>
+              <span className="font-bold text-slate-600 block">কলাম প্রস্থ:</span>
               <div className="flex items-center justify-between">
                 <button
                   type="button"
@@ -982,7 +1030,7 @@ export function EpaperEditableStudio({
             </div>
 
             <div className="bg-white border rounded-lg p-2 space-y-1">
-              <span className="font-bold text-slate-600 block">সারি উচ্চতা (Span):</span>
+              <span className="font-bold text-slate-600 block">সারি উচ্চতা:</span>
               <div className="flex items-center justify-between">
                 <button
                   type="button"
@@ -1016,20 +1064,43 @@ export function EpaperEditableStudio({
             </div>
           </div>
 
-          {/* ছবি, শিরোনাম, ক্রেডিট ও মূল লেখার সাইজ স্লাইডার */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          {/* ছবির প্রস্থ + উচ্চতা + ফিট + অ্যালাইনমেন্ট কন্ট্রোল */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="bg-white border rounded-lg p-2 space-y-1">
               <div className="flex justify-between font-bold text-slate-700">
                 <span className="inline-flex items-center gap-1">
                   <ImageIcon className="size-3 text-cyan-700" />
-                  <span>ছবির উচ্চতা</span>
+                  <span>ছবির প্রস্থ (Width)</span>
+                </span>
+                <span>{toBnDigits(selectedItem.imageWidthPct || 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={25}
+                max={100}
+                value={selectedItem.imageWidthPct || 100}
+                onChange={(e) =>
+                  updateItem(selectedItem.id, (it) => ({
+                    ...it,
+                    imageWidthPct: Number(e.target.value),
+                  }))
+                }
+                className="w-full accent-cyan-700 cursor-pointer"
+              />
+            </div>
+
+            <div className="bg-white border rounded-lg p-2 space-y-1">
+              <div className="flex justify-between font-bold text-slate-700">
+                <span className="inline-flex items-center gap-1">
+                  <ImageIcon className="size-3 text-rose-600" />
+                  <span>ছবির দৈর্ঘ্য/উচ্চতা (Height)</span>
                 </span>
                 <span>{toBnDigits(selectedItem.imageHeightPx || 130)}px</span>
               </div>
               <input
                 type="range"
                 min={55}
-                max={420}
+                max={480}
                 value={selectedItem.imageHeightPx || 130}
                 onChange={(e) =>
                   updateItem(selectedItem.id, (it) => ({
@@ -1037,10 +1108,80 @@ export function EpaperEditableStudio({
                     imageHeightPx: Number(e.target.value),
                   }))
                 }
-                className="w-full accent-cyan-700 cursor-pointer"
+                className="w-full accent-rose-600 cursor-pointer"
               />
             </div>
 
+            <div className="bg-white border rounded-lg p-2 flex flex-col justify-between gap-1.5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-bold text-slate-700">ছবির ফিট:</span>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateItem(selectedItem.id, (it) => ({ ...it, imageFit: 'cover' }))
+                    }
+                    className={`px-2 py-0.5 rounded border text-[10px] font-bold cursor-pointer ${
+                      (selectedItem.imageFit || 'cover') === 'cover'
+                        ? 'bg-cyan-700 text-white border-cyan-700'
+                        : 'bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    পূর্ণ ফ্রেম
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateItem(selectedItem.id, (it) => ({ ...it, imageFit: 'contain' }))
+                    }
+                    className={`px-2 py-0.5 rounded border text-[10px] font-bold cursor-pointer ${
+                      selectedItem.imageFit === 'contain'
+                        ? 'bg-cyan-700 text-white border-cyan-700'
+                        : 'bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    আসল মাপ
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-bold text-slate-700">অবস্থান:</span>
+                <div className="flex gap-1">
+                  {(
+                    [
+                      { id: 'left', icon: AlignLeft, label: 'বামে' },
+                      { id: 'center', icon: AlignCenter, label: 'মাঝে' },
+                      { id: 'right', icon: AlignRight, label: 'ডানে' },
+                    ] as const
+                  ).map((al) => {
+                    const Icon = al.icon
+                    const active = (selectedItem.imageAlign || 'center') === al.id
+                    return (
+                      <button
+                        key={al.id}
+                        type="button"
+                        onClick={() =>
+                          updateItem(selectedItem.id, (it) => ({ ...it, imageAlign: al.id }))
+                        }
+                        title={al.label}
+                        className={`p-1 rounded border cursor-pointer ${
+                          active
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <Icon className="size-3" />
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* শিরোনাম, ক্রেডিট ও মূল লেখার সাইজ স্লাইডার */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="bg-white border rounded-lg p-2 space-y-1">
               <div className="flex justify-between font-bold text-slate-700">
                 <span>শিরোনাম সাইজ</span>
@@ -1248,7 +1389,7 @@ export function EpaperEditableStudio({
           <textarea
             rows={2}
             className={smallInp}
-            value={selectedItem.excerpt}
+            value={selectedItem.excerpt || selectedItem.fullExcerpt || ''}
             onChange={(e) =>
               updateItem(selectedItem.id, (it) => ({
                 ...it,
