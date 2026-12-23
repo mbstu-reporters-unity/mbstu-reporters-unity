@@ -24,11 +24,12 @@ import {
   Wand2,
   X,
 } from 'lucide-react'
-import { getAllPosts, uploadImage, type Post } from '../../lib/sb'
+import { getAllPosts, getPost, uploadImage, type Post } from '../../lib/sb'
 import {
   autoGenerateEpaperEdition,
   buildEpaperEditionId,
   deleteEpaperEdition,
+  enrichPostsForEpaper,
   EPAPER_TEMPLATES,
   FREQUENCY_LABELS,
   getEpaperDefaultSettings,
@@ -75,7 +76,7 @@ export default function EpaperManager({ token }: { token: string }) {
 
   const [selectedDate, setSelectedDate] = useState<string>(getTodayDhakaIso)
   const [frequency, setFrequency] = useState<EpaperFrequency>('daily')
-  const [templateId, setTemplateId] = useState<EpaperTemplateId>('kaler-kantho')
+  const [templateId, setTemplateId] = useState<EpaperTemplateId>('prothom-alo')
   const [editionLabel, setEditionLabel] = useState('দৈনিক সংস্করণ')
   const [volumeLabel, setVolumeLabel] = useState('বর্ষ ১ • অনলাইন প্রিন্ট সংস্করণ')
   const [maxPages, setMaxPages] = useState<number>(0)
@@ -86,7 +87,6 @@ export default function EpaperManager({ token }: { token: string }) {
   const [postPickerOpen, setPostPickerOpen] = useState<boolean>(false)
   const [postSearch, setPostSearch] = useState<string>('')
 
-  // অপশন ২: ইমেজ আপলোড ও হটস্পট ম্যাপিং স্টেট
   const [uploadingPageImg, setUploadingPageImg] = useState<boolean>(false)
   const [drawMode, setDrawMode] = useState<boolean>(false)
   const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>(null)
@@ -110,7 +110,7 @@ export default function EpaperManager({ token }: { token: string }) {
     ])
     setPosts(allPosts.filter((p) => !p.hidden))
     setArchiveIndex(idx)
-    setTemplateId(defs.defaultTemplateId || 'kaler-kantho')
+    setTemplateId(defs.defaultTemplateId || 'prothom-alo')
     setMaxPages(defs.defaultMaxPages ?? 0)
   }
 
@@ -128,26 +128,36 @@ export default function EpaperManager({ token }: { token: string }) {
     return (activePage.hotspots || []).find((h) => h.id === selectedHotspotId) || null
   }, [activePage, selectedHotspotId])
 
-  function handleAutoGenerate() {
+  async function handleAutoGenerate() {
     if (posts.length === 0) {
       setMsg('❌ ওয়েবসাইটে এখনো কোনো প্রকাশিত সংবাদ নেই। আগে অন্তত ১টি সংবাদ প্রকাশ করুন।')
       return
     }
-    const generated = autoGenerateEpaperEdition(posts, {
-      date: selectedDate,
-      frequency,
-      templateId,
-      editionLabel,
-      volumeLabel,
-      maxPages,
-    })
-    setDraft(generated)
-    setActivePageIdx(0)
-    setSelectedHotspotId(null)
-    setDrawMode(false)
-    setMsg(
-      `✅ ${FREQUENCY_LABELS[frequency]} ই-পেপার (${toBnDigits(generated.pages.length)} পাতা) স্বয়ংক্রিয়ভাবে তৈরি হয়েছে! পাতা ১ ও ২-এ সূচি এবং পাতা ৩ থেকে বিস্তারিত নিউজ সাজানো হয়েছে।`
-    )
+    setBusy(true)
+    setMsg('⏳ মূল সংবাদ থেকে সম্পূর্ণ লেখা ও ছবির ক্রেডিট লোড হচ্ছে…')
+    try {
+      const enrichedPosts = await enrichPostsForEpaper(posts)
+      setPosts(enrichedPosts)
+
+      const generated = autoGenerateEpaperEdition(enrichedPosts, {
+        date: selectedDate,
+        frequency,
+        templateId,
+        editionLabel,
+        volumeLabel,
+        maxPages,
+      })
+      setDraft(generated)
+      setActivePageIdx(0)
+      setSelectedHotspotId(null)
+      setDrawMode(false)
+      setMsg(
+        `✅ ${FREQUENCY_LABELS[frequency]} ই-পেপার (${toBnDigits(generated.pages.length)} পাতা) স্বয়ংক্রিয়ভাবে তৈরি হয়েছে! পৃষ্ঠা ১ ও ২-এ সূচি এবং পৃষ্ঠা ৩ থেকে সব সংবাদের বিস্তারিত রয়েছে।`
+      )
+    } catch (e: any) {
+      setMsg('❌ ' + (e?.message || 'তৈরি করা যায়নি'))
+    }
+    setBusy(false)
   }
 
   async function handleSaveDefaults() {
@@ -158,7 +168,7 @@ export default function EpaperManager({ token }: { token: string }) {
         defaultTemplateId: templateId,
         defaultMaxPages: maxPages,
       })
-      setMsg('✅ লাইভ সাইটের জন্য ডিফল্ট টেমপ্লেট ও পাতা সংখ্যা সেভ হয়েছে!')
+      setMsg('✅ লাইভ সাইটের জন্য ডিফল্ট থিম ও পাতা সংখ্যা সেভ হয়েছে!')
     } catch (e: any) {
       setMsg('❌ ' + (e?.message || 'ডিফল্ট সেভ করা যায়নি'))
     }
@@ -265,7 +275,10 @@ export default function EpaperManager({ token }: { token: string }) {
           gridColSpan: span,
           gridRowStart: curRow,
           gridRowSpan: rowSpan,
+          imageWidthPct: it.imageWidthPct || 100,
           imageHeightPx: it.imageHeightPx || (idx === 0 ? 200 : 120),
+          imageFit: it.imageFit || 'cover',
+          imageAlign: it.imageAlign || 'center',
           titleFontSizePx: it.titleFontSizePx || (idx === 0 ? 24 : 15),
           bodyFontSizePx: it.bodyFontSizePx || 11,
           creditFontSizePx: it.creditFontSizePx || 8.5,
@@ -327,7 +340,7 @@ export default function EpaperManager({ token }: { token: string }) {
         {
           id: `page-${Date.now()}`,
           pageNumber: nextNum,
-          sectionTitle: `সংবাদ • পাতা ${toBnDigits(nextNum)}`,
+          sectionTitle: `সংবাদ • পৃষ্ঠা ${toBnDigits(nextNum)}`,
           layout: nextNum <= 2 ? 'front' : 'news',
           pageMode: initialMode,
           gridColumns: initialMode === 'custom-grid' ? 8 : undefined,
@@ -371,9 +384,17 @@ export default function EpaperManager({ token }: { token: string }) {
     setSelectedHotspotId(null)
   }
 
-  function addPostToActivePage(post: Post) {
+  async function addPostToActivePage(post: Post) {
     if (!activePage) return
-    const newItem = postToEpaperArticleItem(post, {
+    let fullPost = post
+    if (!post.body || post.body.trim().length < 80) {
+      try {
+        const fetched = await getPost(post.id)
+        if (fetched) fullPost = { ...post, ...fetched }
+      } catch {}
+    }
+
+    const newItem = postToEpaperArticleItem(fullPost, {
       span: activePage.items.length === 0 ? 'lead' : 'normal',
       isHeadlineOnly: activePage.pageNumber <= 2,
     })
@@ -383,7 +404,7 @@ export default function EpaperManager({ token }: { token: string }) {
     }))
     setPostPickerOpen(false)
     setTimeout(syncDraftReferences, 0)
-    setMsg(`✅ "${post.title}" পাতা ${toBnDigits(activePage.pageNumber)}-এ যুক্ত হয়েছে।`)
+    setMsg(`✅ "${fullPost.title}" পৃষ্ঠা ${toBnDigits(activePage.pageNumber)}-এ যুক্ত হয়েছে।`)
   }
 
   function addCustomBoxToActivePage() {
@@ -426,8 +447,6 @@ export default function EpaperManager({ token }: { token: string }) {
     setTimeout(syncDraftReferences, 0)
   }
 
-  /* ==================== অপশন ২: সুপাবেজে পূর্ণ পাতার ছবি আপলোড ও হটস্পট ড্রয়িং ==================== */
-
   async function handleUploadPageImage(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -445,7 +464,7 @@ export default function EpaperManager({ token }: { token: string }) {
         pageMode: 'image',
         pageImageUrl: url,
       }))
-      setMsg(`✅ পাতা ${toBnDigits(activePage.pageNumber)}-এর ছবি Supabase-এ আপলোড হয়েছে!`)
+      setMsg(`✅ পৃষ্ঠা ${toBnDigits(activePage.pageNumber)}-এর ছবি Supabase-এ আপলোড হয়েছে!`)
     } catch (err: any) {
       setMsg('❌ ছবি আপলোড ব্যর্থ: ' + (err?.message || 'Unknown error'))
     }
@@ -520,17 +539,25 @@ export default function EpaperManager({ token }: { token: string }) {
     }))
   }
 
-  function linkPostToHotspot(post: Post) {
+  async function linkPostToHotspot(post: Post) {
+    let fullPost = post
+    if (!post.body || post.body.trim().length < 80) {
+      try {
+        const fetched = await getPost(post.id)
+        if (fetched) fullPost = { ...post, ...fetched }
+      } catch {}
+    }
+
     updateSelectedHotspot((hs) => ({
       ...hs,
-      postId: post.id,
-      title: post.title,
-      category: post.category || hs.category,
-      author: post.author || hs.author,
-      body: truncateNewspaperText(post.body || post.summary || '', 4500),
+      postId: fullPost.id,
+      title: fullPost.title,
+      category: fullPost.category || hs.category,
+      author: fullPost.author || hs.author,
+      body: truncateNewspaperText(fullPost.body || fullPost.summary || '', 4500),
     }))
     setHotspotPostPickerOpen(false)
-    setMsg(`✅ "${post.title}" হটস্পট বক্সের সাথে লিংক হয়েছে।`)
+    setMsg(`✅ "${fullPost.title}" হটস্পট বক্সের সাথে লিংক হয়েছে।`)
   }
 
   const filteredPostsForPicker = useMemo(() => {
@@ -573,7 +600,6 @@ export default function EpaperManager({ token }: { token: string }) {
           </a>
         </div>
 
-        {/* দৈনিক / সাপ্তাহিক / মাসিক + তারিখ + সংস্করণ */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div>
             <label className="font-bold text-slate-700 block mb-1">ধরন নির্বাচন:</label>
@@ -641,12 +667,11 @@ export default function EpaperManager({ token }: { token: string }) {
           </div>
         </div>
 
-        {/* পত্রিকার ডিজাইন টেমপ্লেট বাছাই */}
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
               <LayoutTemplate className="size-4 text-cyan-700" />
-              <span>ই-পেপারের ডিজাইন টেমপ্লেট বাছাই করুন:</span>
+              <span>ই-পেপারের রঙ ও ডিজাইন থিম বাছাই করুন:</span>
             </label>
             <button
               type="button"
@@ -702,13 +727,13 @@ export default function EpaperManager({ token }: { token: string }) {
         <div className="flex flex-wrap gap-2 pt-1">
           <button
             type="button"
-            onClick={handleAutoGenerate}
+            onClick={() => void handleAutoGenerate()}
             disabled={busy}
             style={{ color: '#ffffff' }}
-            className="flex-1 min-w-[220px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2.5 text-xs sm:text-sm font-bold shadow cursor-pointer"
+            className="flex-1 min-w-[220px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2.5 text-xs sm:text-sm font-bold shadow cursor-pointer disabled:opacity-60"
           >
             <Wand2 className="size-4" />
-            <span>ওয়েবসাইটের নিউজ থেকে অটো ই-পেপার তৈরি করুন</span>
+            <span>{busy ? 'লোড হচ্ছে...' : 'ওয়েবসাইটের নিউজ থেকে অটো ই-পেপার তৈরি করুন'}</span>
           </button>
 
           <button
@@ -755,7 +780,7 @@ export default function EpaperManager({ token }: { token: string }) {
                 পাতা ও কনটেন্ট এডিটর ({FREQUENCY_LABELS[frequency]} • {selectedDate})
               </h3>
               <p className="text-[11px] text-slate-500">
-                পাতা ১ ও ২-এ সূচি এবং পাতা ৩+ বিস্তারিত সংবাদ, অথবা এডিটেবল ট্যাবে নিজেই গ্রিড সাজান।
+                পৃষ্ঠা ১ ও ২-এ সূচি এবং পৃষ্ঠা ৩ থেকে বিস্তারিত সংবাদ, অথবা এডিটেবল ট্যাবে নিজেই গ্রিড সাজান।
               </p>
             </div>
 
@@ -782,7 +807,6 @@ export default function EpaperManager({ token }: { token: string }) {
             </div>
           </div>
 
-          {/* পাতা নির্বাচন ট্যাব */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
             {draft.pages.map((pg, idx) => (
               <button
@@ -802,7 +826,7 @@ export default function EpaperManager({ token }: { token: string }) {
                 {pg.pageMode === 'image' && <ImageIcon className="size-3" />}
                 {pg.pageMode === 'custom-grid' && <LayoutGrid className="size-3" />}
                 <span>
-                  পাতা {toBnDigits(pg.pageNumber)} ({pg.sectionTitle})
+                  পৃষ্ঠা {toBnDigits(pg.pageNumber)} ({pg.sectionTitle})
                 </span>
               </button>
             ))}
@@ -810,7 +834,6 @@ export default function EpaperManager({ token }: { token: string }) {
 
           {activePage && (
             <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-              {/* পাতার সেটিংস + ৩টি মোড ট্যাব */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">পাতার শিরোনাম:</label>
@@ -847,7 +870,7 @@ export default function EpaperManager({ token }: { token: string }) {
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">এই পাতার টেমপ্লেট:</label>
+                  <label className="font-bold text-slate-700 block mb-1">এই পাতার থিম:</label>
                   <select
                     className={smallInp}
                     value={activePage.templateId || ''}
@@ -858,7 +881,7 @@ export default function EpaperManager({ token }: { token: string }) {
                       }))
                     }
                   >
-                    <option value="">মূল টেমপ্লেট অনুযায়ী</option>
+                    <option value="">মূল থিম অনুযায়ী</option>
                     {EPAPER_TEMPLATES.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.nameBn}
@@ -907,7 +930,6 @@ export default function EpaperManager({ token }: { token: string }) {
                 </div>
               </div>
 
-              {/* পাতা সরানো ও মোছা */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 text-xs">
                 <div className="flex items-center gap-1.5">
                   <button
@@ -942,7 +964,6 @@ export default function EpaperManager({ token }: { token: string }) {
                 )}
               </div>
 
-              {/* ==================== ট্যাব ১: নতুন এডিটেবল লেআউট স্টুডিও ==================== */}
               {activePage.pageMode === 'custom-grid' ? (
                 <EpaperEditableStudio
                   page={activePage}
@@ -951,7 +972,6 @@ export default function EpaperManager({ token }: { token: string }) {
                   onSyncReferences={syncDraftReferences}
                 />
               ) : activePage.pageMode === 'image' ? (
-                /* ==================== ট্যাব ২: ছবি আপলোড ও কালবেলা-স্টাইল হটস্পট ম্যাপার ==================== */
                 <div className="space-y-3 bg-white border border-rose-200 rounded-xl p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -1121,7 +1141,7 @@ export default function EpaperManager({ token }: { token: string }) {
                                   <button
                                     key={p.id}
                                     type="button"
-                                    onClick={() => linkPostToHotspot(p)}
+                                    onClick={() => void linkPostToHotspot(p)}
                                     className="w-full text-left py-1 px-2 hover:bg-emerald-50 font-semibold truncate cursor-pointer"
                                   >
                                     {p.title}
@@ -1181,7 +1201,7 @@ export default function EpaperManager({ token }: { token: string }) {
                                   .filter((pg) => pg.pageNumber !== activePage.pageNumber)
                                   .map((pg) => (
                                     <option key={pg.id} value={pg.pageNumber}>
-                                      পাতা {toBnDigits(pg.pageNumber)} ({pg.sectionTitle})
+                                      পৃষ্ঠা {toBnDigits(pg.pageNumber)} ({pg.sectionTitle})
                                     </option>
                                   ))}
                               </select>
@@ -1233,7 +1253,6 @@ export default function EpaperManager({ token }: { token: string }) {
                   )}
                 </div>
               ) : (
-                /* ==================== ট্যাব ৩: ৮-কলাম ডাইনামিক ব্রডশিট এডিটর ==================== */
                 <>
                   <div className="flex flex-wrap gap-2 pt-1">
                     <button
@@ -1279,7 +1298,7 @@ export default function EpaperManager({ token }: { token: string }) {
                           <button
                             key={p.id}
                             type="button"
-                            onClick={() => addPostToActivePage(p)}
+                            onClick={() => void addPostToActivePage(p)}
                             className="w-full flex items-center justify-between gap-2 py-1.5 px-2 text-left text-xs hover:bg-emerald-50 rounded cursor-pointer"
                           >
                             <span className="truncate font-semibold text-slate-800">{p.title}</span>
@@ -1465,7 +1484,7 @@ export default function EpaperManager({ token }: { token: string }) {
                           <textarea
                             rows={3}
                             className={smallInp}
-                            value={item.excerpt}
+                            value={item.excerpt || item.fullExcerpt || ''}
                             onChange={(e) =>
                               updateDraftPage(activePageIdx, (pg) => ({
                                 ...pg,
@@ -1480,7 +1499,7 @@ export default function EpaperManager({ token }: { token: string }) {
                                 ),
                               }))
                             }
-                            placeholder="কলামের মূল বিবরণ (পৃষ্ঠা ১ ও ২-এ শুধু শিরোনাম ও ছবি দেখাবে)"
+                            placeholder="কলামের মূল বিবরণ"
                           />
                           <div className="space-y-1.5">
                             <textarea
@@ -1526,11 +1545,10 @@ export default function EpaperManager({ token }: { token: string }) {
             </div>
           )}
 
-          {/* লাইভ ব্রডশিট প্রিভিউ */}
           {showPreview && activePage && (
             <div className="space-y-2 pt-2">
               <p className="text-xs font-bold text-slate-600">
-                লাইভ পাতা প্রিভিউ (পাতা {toBnDigits(activePage.pageNumber)}):
+                লাইভ পাতা প্রিভিউ (পৃষ্ঠা {toBnDigits(activePage.pageNumber)}):
               </p>
               <div className="overflow-x-auto border rounded-xl bg-slate-200 p-2 sm:p-4">
                 <div className="min-w-[320px] max-w-5xl mx-auto">
@@ -1584,7 +1602,7 @@ export default function EpaperManager({ token }: { token: string }) {
                     {FREQUENCY_LABELS[entry.frequency]} ই-পেপার • {entry.date} ({entry.editionLabel})
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    মোট {toBnDigits(entry.pageCount)} পাতা · টেমপ্লেট: {entry.templateId}
+                    মোট {toBnDigits(entry.pageCount)} পাতা · থিম: {entry.templateId}
                   </p>
                 </div>
 
