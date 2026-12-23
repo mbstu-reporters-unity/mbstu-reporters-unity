@@ -17,8 +17,170 @@ import {
 import { toBnDigits } from '@/lib/calendar-engine'
 
 const BROADSHEET_BASE_WIDTH = 1120
-const SAFE_A4_PRINT_HEIGHT_PX = 1015
 const SERIF_STACK = "'Noto Serif Bengali', 'SolaimanLipi', Georgia, serif"
+
+interface PageDensityProfile {
+  leadTitlePx: number
+  regTitlePx: number
+  boxTitlePx: number
+  bodyPx: number
+  leadBodyPx: number
+  bodyLineHeight: number
+  leadImgPx: number
+  secondImgPx: number
+  regImgPx: number
+  gridImgPx: number
+  showcaseLeadImgPx: number
+  showcaseSideImgPx: number
+  showcaseGridImgPx: number
+  printZoom: number
+}
+
+function computePageDensityProfile(
+  page: EpaperPage,
+  isVisualIndexPage: boolean
+): PageDensityProfile {
+  const items = page.items || []
+  const count = items.length
+  const totalChars = items.reduce(
+    (sum, it) => sum + (it.title?.length || 0) + (it.excerpt || it.fullExcerpt || '').length,
+    0
+  )
+  const imgCount = items.filter((it) => Boolean(it.imageUrl)).length
+  const densityScore = totalChars + imgCount * 280
+
+  if (isVisualIndexPage) {
+    // ১ম ও ২য় পাতার জন্য: আইটেম কম হলে ছবি ও শিরোনাম বড় করে পাতা পূর্ণ করবে
+    if (count <= 5) {
+      return {
+        leadTitlePx: 38,
+        regTitlePx: 18,
+        boxTitlePx: 18,
+        bodyPx: 12,
+        leadBodyPx: 12.5,
+        bodyLineHeight: 1.45,
+        leadImgPx: 390,
+        secondImgPx: 210,
+        regImgPx: 195,
+        gridImgPx: 195,
+        showcaseLeadImgPx: 410,
+        showcaseSideImgPx: 205,
+        showcaseGridImgPx: 195,
+        printZoom: 0.65,
+      }
+    }
+    if (count <= 8) {
+      return {
+        leadTitlePx: 35,
+        regTitlePx: 16,
+        boxTitlePx: 16.5,
+        bodyPx: 11.5,
+        leadBodyPx: 12,
+        bodyLineHeight: 1.42,
+        leadImgPx: 350,
+        secondImgPx: 175,
+        regImgPx: 165,
+        gridImgPx: 165,
+        showcaseLeadImgPx: 360,
+        showcaseSideImgPx: 175,
+        showcaseGridImgPx: 165,
+        printZoom: 0.65,
+      }
+    }
+    return {
+      leadTitlePx: 32,
+      regTitlePx: 14.5,
+      boxTitlePx: 15.5,
+      bodyPx: 11,
+      leadBodyPx: 11.5,
+      bodyLineHeight: 1.38,
+      leadImgPx: 320,
+      secondImgPx: 150,
+      regImgPx: 130,
+      gridImgPx: page.pageNumber === 2 ? 150 : 128,
+      showcaseLeadImgPx: 325,
+      showcaseSideImgPx: 150,
+      showcaseGridImgPx: page.pageNumber === 2 ? 150 : 128,
+      printZoom: 0.64,
+    }
+  }
+
+  // বিস্তারিত পাতা (পৃষ্ঠা ৩+): নিউজ কম হলে লেখা ও ছবি বড়; নিউজ বেশি হলে স্বয়ংক্রিয়ভাবে ছোট
+  if (densityScore < 3400) {
+    return {
+      leadTitlePx: 40,
+      regTitlePx: 20,
+      boxTitlePx: 18,
+      bodyPx: 13.8,
+      leadBodyPx: 14,
+      bodyLineHeight: 1.56,
+      leadImgPx: 300,
+      secondImgPx: 210,
+      regImgPx: 205,
+      gridImgPx: 205,
+      showcaseLeadImgPx: 340,
+      showcaseSideImgPx: 180,
+      showcaseGridImgPx: 170,
+      printZoom: 0.65,
+    }
+  }
+
+  if (densityScore < 4900) {
+    return {
+      leadTitlePx: 36,
+      regTitlePx: 18,
+      boxTitlePx: 16.5,
+      bodyPx: 12.6,
+      leadBodyPx: 12.8,
+      bodyLineHeight: 1.48,
+      leadImgPx: 265,
+      secondImgPx: 180,
+      regImgPx: 175,
+      gridImgPx: 175,
+      showcaseLeadImgPx: 320,
+      showcaseSideImgPx: 160,
+      showcaseGridImgPx: 150,
+      printZoom: 0.64,
+    }
+  }
+
+  if (densityScore <= 6400) {
+    return {
+      leadTitlePx: 33,
+      regTitlePx: 16,
+      boxTitlePx: 15.5,
+      bodyPx: 11.4,
+      leadBodyPx: 11.8,
+      bodyLineHeight: 1.4,
+      leadImgPx: 230,
+      secondImgPx: 150,
+      regImgPx: 145,
+      gridImgPx: 145,
+      showcaseLeadImgPx: 300,
+      showcaseSideImgPx: 145,
+      showcaseGridImgPx: 135,
+      printZoom: 0.61,
+    }
+  }
+
+  // অনেক বেশি নিউজ থাকলে স্বয়ংক্রিয়ভাবে সব ছোট হয়ে সুন্দরভাবে সেটআপ হবে
+  return {
+    leadTitlePx: 28,
+    regTitlePx: 14,
+    boxTitlePx: 14,
+    bodyPx: 10.2,
+    leadBodyPx: 10.5,
+    bodyLineHeight: 1.32,
+    leadImgPx: 180,
+    secondImgPx: 120,
+    regImgPx: 115,
+    gridImgPx: 115,
+    showcaseLeadImgPx: 260,
+    showcaseSideImgPx: 125,
+    showcaseGridImgPx: 115,
+    printZoom: 0.55,
+  }
+}
 
 function isDarkHexColor(hex?: string | null): boolean {
   if (!hex || !hex.startsWith('#')) return false
@@ -71,7 +233,9 @@ function highlightBoxClasses(color?: EpaperHighlightColor, templateId?: EpaperTe
         ? 'bg-[#fef9c3]/90 border-[#b45309] text-[#451a03]'
         : 'bg-[#FFFBEB] border-[#d97706] text-[#451a03]'
     case 'rose':
-      return 'bg-[#FFF1F2] border-[#e11d48] text-[#881337]'
+      return templateId === 'amar-desh'
+        ? 'bg-[#FFF1F2] border-[#e11d48] text-[#881337]'
+        : 'bg-[#FFF1F2] border-[#e11d48] text-[#881337]'
     case 'emerald':
       return templateId === 'amar-desh'
         ? 'bg-[#ECFDF5] border-[#065f46] text-[#064e3b]'
@@ -102,17 +266,20 @@ function getHeadlineColor(
 
 function buildTitleBoxStyle(
   item: EpaperArticleItem,
-  defaultColor: string
+  defaultColor: string,
+  fallbackPx?: number
 ): React.CSSProperties {
   const hasBg = Boolean(item.titleBgColor && item.titleBgColor !== 'transparent')
   const resolvedTextColor =
     item.titleTextColor ||
     (hasBg ? (isDarkHexColor(item.titleBgColor) ? '#ffffff' : '#1A1A1A') : defaultColor)
 
+  const resolvedFontSize = item.titleFontSizePx || fallbackPx
+
   return {
     fontFamily: SERIF_STACK,
     color: resolvedTextColor,
-    fontSize: item.titleFontSizePx ? `${item.titleFontSizePx}px` : undefined,
+    fontSize: resolvedFontSize ? `${resolvedFontSize}px` : undefined,
     backgroundColor: hasBg ? item.titleBgColor || undefined : undefined,
     padding: hasBg ? '4px 8px' : undefined,
     borderRadius: hasBg ? '3px' : undefined,
@@ -448,7 +615,7 @@ function VisualShowcaseCard({
   item,
   activeTemplate,
   variant,
-  isPageTwo = false,
+  density,
   horizontalBanner = false,
   onSelectArticle,
   onJumpToPage,
@@ -456,7 +623,7 @@ function VisualShowcaseCard({
   item: EpaperArticleItem
   activeTemplate: EpaperTemplateId
   variant: 'lead' | 'second-lead' | 'box' | 'grid'
-  isPageTwo?: boolean
+  density: PageDensityProfile
   horizontalBanner?: boolean
   onSelectArticle?: (item: EpaperArticleItem) => void
   onJumpToPage?: (pageIdx: number) => void
@@ -471,7 +638,14 @@ function VisualShowcaseCard({
     isBox
   )
   const jumpPageNum = parseJumpPageNumber(item)
-  const titleStyle = buildTitleBoxStyle(item, headlineColor)
+  const fallbackTitlePx = isLead
+    ? density.leadTitlePx
+    : isSecond
+      ? 20
+      : isBox
+        ? density.boxTitlePx
+        : density.regTitlePx
+  const titleStyle = buildTitleBoxStyle(item, headlineColor, fallbackTitlePx)
   const alignCls = getImageAlignClass(item.imageAlign)
   const fitCls = item.imageFit === 'contain' ? 'object-contain' : 'object-cover'
 
@@ -506,13 +680,15 @@ function VisualShowcaseCard({
         {item.imageUrl && (
           <figure
             style={{ width: item.imageWidthPct ? `${item.imageWidthPct}%` : undefined }}
-            className="relative border border-slate-400 w-full sm:w-56 shrink-0 overflow-hidden bg-slate-100 flex flex-col justify-between"
+            className="relative border border-slate-400 w-full sm:w-64 shrink-0 overflow-hidden bg-slate-100 flex flex-col justify-between"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={item.imageUrl}
               alt={item.title}
-              style={{ height: item.imageHeightPx ? `${item.imageHeightPx}px` : '145px' }}
+              style={{
+                height: item.imageHeightPx ? `${item.imageHeightPx}px` : `${density.showcaseGridImgPx}px`,
+              }}
               className={`block w-full ${fitCls}`}
             />
             {item.photoCredit && (
@@ -536,10 +712,7 @@ function VisualShowcaseCard({
                 ▪ {item.kicker || item.category}
               </span>
             )}
-            <h3
-              style={titleStyle}
-              className="font-black text-[18px] leading-[1.2] text-[#1A1A1A]"
-            >
+            <h3 style={titleStyle} className="font-black leading-[1.2] text-[#1A1A1A]">
               {item.title}
             </h3>
           </div>
@@ -593,18 +766,7 @@ function VisualShowcaseCard({
 
         {isLead || isSecond || isBox ? (
           <>
-            <h3
-              style={titleStyle}
-              className={`font-black leading-[1.15] shrink-0 ${
-                !item.titleFontSizePx
-                  ? isLead
-                    ? 'text-[32px]'
-                    : isSecond
-                      ? 'text-[20px]'
-                      : 'text-[16px]'
-                  : ''
-              }`}
-            >
+            <h3 style={titleStyle} className="font-black leading-[1.15] shrink-0">
               {item.title}
             </h3>
 
@@ -624,16 +786,12 @@ function VisualShowcaseCard({
                       ? `${item.imageHeightPx}px`
                       : isLead
                         ? '100%'
-                        : isSecond
-                          ? isPageTwo
-                            ? '165px'
-                            : '150px'
-                          : isPageTwo
-                            ? '145px'
-                            : '125px',
+                        : `${density.showcaseSideImgPx}px`,
                   }}
                   className={`block w-full ${fitCls} ${
-                    isLead && !item.imageHeightPx ? 'flex-1 min-h-[260px] max-h-[450px]' : ''
+                    isLead && !item.imageHeightPx
+                      ? 'flex-1 min-h-[260px] max-h-[470px]'
+                      : ''
                   }`}
                 />
                 {item.photoCredit && (
@@ -663,9 +821,7 @@ function VisualShowcaseCard({
                   style={{
                     height: item.imageHeightPx
                       ? `${item.imageHeightPx}px`
-                      : isPageTwo
-                        ? '155px'
-                        : '125px',
+                      : `${density.showcaseGridImgPx}px`,
                   }}
                   className={`block w-full ${fitCls}`}
                 />
@@ -682,12 +838,7 @@ function VisualShowcaseCard({
               </figure>
             )}
 
-            <h3
-              style={titleStyle}
-              className={`font-black leading-[1.2] text-[#1A1A1A] ${
-                !item.titleFontSizePx ? 'text-[14.5px]' : ''
-              }`}
-            >
+            <h3 style={titleStyle} className="font-black leading-[1.2] text-[#1A1A1A]">
               {item.title}
             </h3>
           </>
@@ -724,6 +875,7 @@ function ArticleCell({
   activeTemplate,
   isEditorial,
   isMobileReader,
+  density,
   forceLeadLook,
   inColumnFlow,
   horizontalFull,
@@ -734,6 +886,7 @@ function ArticleCell({
   activeTemplate: EpaperTemplateId
   isEditorial: boolean
   isMobileReader: boolean
+  density: PageDensityProfile
   forceLeadLook?: boolean
   inColumnFlow?: boolean
   horizontalFull?: boolean
@@ -745,7 +898,14 @@ function ArticleCell({
   const isBox = !forceLeadLook && item.span === 'box'
 
   const headlineColor = getHeadlineColor(activeTemplate, isLead ? 'lead' : item.span, isBox)
-  const titleStyle = buildTitleBoxStyle(item, headlineColor)
+  const fallbackTitlePx = isLead
+    ? isMobileReader
+      ? 26
+      : density.leadTitlePx
+    : isBox
+      ? density.boxTitlePx
+      : density.regTitlePx
+  const titleStyle = buildTitleBoxStyle(item, headlineColor, fallbackTitlePx)
   const jumpPageNum = parseJumpPageNumber(item)
   const bodyText = item.excerpt || item.fullExcerpt || ''
   const alignCls = getImageAlignClass(item.imageAlign)
@@ -775,10 +935,9 @@ function ArticleCell({
     )
   }
 
-  // পুরো প্রস্থ জুড়ে ব্যালেন্সড লিড নিউজ (কখনোই একপাশে খালি জায়গা রাখবে না)
   if (isLead && !isMobileReader) {
     const [firstChar, restExcerpt] = getFirstBengaliGrapheme(bodyText)
-    const leadCols = bodyText.length > 2100 ? 3 : bodyText.length > 550 ? 2 : 1
+    const leadCols = bodyText.length > 2100 ? 3 : bodyText.length > 500 ? 2 : 1
 
     return (
       <article
@@ -805,12 +964,7 @@ function ArticleCell({
           </span>
         </div>
 
-        <h3
-          style={titleStyle}
-          className={`font-black leading-[1.12] mb-1.5 ${
-            !item.titleFontSizePx ? 'text-[34px]' : ''
-          }`}
-        >
+        <h3 style={titleStyle} className="font-black leading-[1.12] mb-1.5">
           {item.title}
         </h3>
 
@@ -833,11 +987,12 @@ function ArticleCell({
             columnGap: '22px',
             columnRule: '1px solid #d1d5db',
             columnFill: 'balance',
-            fontSize: item.bodyFontSizePx ? `${item.bodyFontSizePx}px` : undefined,
+            fontSize: item.bodyFontSizePx ? `${item.bodyFontSizePx}px` : `${density.leadBodyPx}px`,
+            lineHeight: density.bodyLineHeight,
             backgroundColor: item.bodyBgColor || undefined,
             padding: item.bodyBgColor ? '6px 8px' : undefined,
           }}
-          className="font-normal text-justify text-[11.5px] leading-[1.4] text-[#1A1A1A]"
+          className="font-normal text-justify text-[#1A1A1A]"
         >
           {item.imageUrl && (
             <figure
@@ -853,7 +1008,7 @@ function ArticleCell({
                 alt={item.title}
                 style={{
                   height: item.imageHeightPx ? `${item.imageHeightPx}px` : undefined,
-                  maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : '235px',
+                  maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : `${density.leadImgPx}px`,
                 }}
                 className={`block w-full h-auto ${fitCls}`}
               />
@@ -904,7 +1059,7 @@ function ArticleCell({
               <span
                 style={{
                   float: 'left',
-                  fontSize: '38px',
+                  fontSize: `${Math.round(density.leadBodyPx * 3.2)}px`,
                   lineHeight: '0.82',
                   fontFamily: SERIF_STACK,
                   fontWeight: 900,
@@ -925,9 +1080,8 @@ function ArticleCell({
     )
   }
 
-  // একক বাকি আর্টিকেল পুরো প্রস্থ জুড়ে (যাতে শেষের অংশ ফাঁকা না থাকে)
   if (horizontalFull && !isMobileReader) {
-    const useMultiCol = bodyText.length > 650
+    const useMultiCol = bodyText.length > 550
     return (
       <article
         onClick={() => onSelectArticle?.({ ...item, excerpt: bodyText })}
@@ -951,24 +1105,26 @@ function ArticleCell({
             </span>
           )}
         </div>
-        <h3 style={titleStyle} className="font-black text-[22px] leading-[1.16] mb-1.5">
+        <h3 style={titleStyle} className="font-black leading-[1.16] mb-1.5">
           {item.title}
         </h3>
         {item.author && (
           <p className="text-[10px] font-bold text-slate-700 mb-1.5">{item.author}</p>
         )}
         <div
-          style={
-            useMultiCol
+          style={{
+            ...(useMultiCol
               ? {
-                  columnCount: bodyText.length > 1600 ? 3 : 2,
+                  columnCount: bodyText.length > 1500 ? 3 : 2,
                   columnGap: '22px',
                   columnRule: '1px solid #d1d5db',
                   columnFill: 'balance',
                 }
-              : undefined
-          }
-          className="text-[11px] leading-[1.42] text-justify text-[#1A1A1A] whitespace-pre-line"
+              : {}),
+            fontSize: item.bodyFontSizePx ? `${item.bodyFontSizePx}px` : `${density.bodyPx}px`,
+            lineHeight: density.bodyLineHeight,
+          }}
+          className="text-justify text-[#1A1A1A] whitespace-pre-line"
         >
           {item.imageUrl && (
             <figure
@@ -976,13 +1132,15 @@ function ArticleCell({
                 breakInside: 'avoid',
                 width: item.imageWidthPct ? `${item.imageWidthPct}%` : undefined,
               }}
-              className="float-left w-[250px] mr-3 mb-1.5 border border-slate-400 overflow-hidden bg-slate-50"
+              className="float-left w-[270px] mr-3 mb-1.5 border border-slate-400 overflow-hidden bg-slate-50"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={item.imageUrl}
                 alt={item.title}
-                style={{ height: item.imageHeightPx ? `${item.imageHeightPx}px` : '155px' }}
+                style={{
+                  height: item.imageHeightPx ? `${item.imageHeightPx}px` : `${density.regImgPx}px`,
+                }}
                 className={`block w-full ${fitCls}`}
               />
               {item.photoCredit && (
@@ -999,7 +1157,6 @@ function ArticleCell({
     )
   }
 
-  // সাধারণ কলাম ফ্লো আর্টিকেল (কোনো অপ্রয়োজনীয় breakInside:avoid নেই যাতে কলামগুলো সমানভাবে ব্যালেন্স হয়)
   const useFloatedThumb = !isMobileReader && !isBox && Boolean(inColumnFlow) && bodyText.length > 500
 
   return (
@@ -1034,18 +1191,7 @@ function ArticleCell({
           )}
         </div>
 
-        <h3
-          style={titleStyle}
-          className={`font-black leading-[1.16] mb-1 ${
-            !item.titleFontSizePx
-              ? isLead
-                ? 'text-[24px] sm:text-[30px]'
-                : isBox
-                  ? 'text-[16px]'
-                  : 'text-[16.5px]'
-              : ''
-          }`}
-        >
+        <h3 style={titleStyle} className="font-black leading-[1.16] mb-1">
           {item.title}
         </h3>
 
@@ -1087,7 +1233,7 @@ function ArticleCell({
             alt={item.title}
             style={{
               height: item.imageHeightPx ? `${item.imageHeightPx}px` : undefined,
-              maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : '145px',
+              maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : `${density.regImgPx}px`,
             }}
             className={`block w-full h-auto ${fitCls}`}
           />
@@ -1132,27 +1278,28 @@ function ArticleCell({
 
       <div
         style={{
-          fontSize: item.bodyFontSizePx ? `${item.bodyFontSizePx}px` : undefined,
+          fontSize: item.bodyFontSizePx
+            ? `${item.bodyFontSizePx}px`
+            : isMobileReader
+              ? '13.5px'
+              : `${density.bodyPx}px`,
+          lineHeight: isMobileReader ? 1.68 : density.bodyLineHeight,
           backgroundColor: item.bodyBgColor || undefined,
           padding: item.bodyBgColor ? '5px 7px' : undefined,
         }}
         className={`font-normal whitespace-pre-line text-[#1A1A1A] ${
-          !item.bodyFontSizePx
-            ? isMobileReader
-              ? 'text-[13.5px] leading-[1.68] text-left'
-              : 'text-[11px] leading-[1.38] text-justify'
-            : 'leading-[1.45] text-justify'
+          isMobileReader ? 'text-left' : 'text-justify'
         }`}
       >
         {useFloatedThumb && item.imageUrl && (
-          <div className="float-left w-[112px] mr-2.5 mb-1 border border-slate-400 overflow-hidden bg-slate-50">
+          <div className="float-left w-[124px] mr-2.5 mb-1 border border-slate-400 overflow-hidden bg-slate-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={item.imageUrl}
               alt={item.title}
               style={{
                 breakInside: 'avoid',
-                maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : '110px',
+                maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : `${Math.round(density.regImgPx * 0.78)}px`,
               }}
               className={`block w-full h-auto ${fitCls}`}
             />
@@ -1390,6 +1537,8 @@ function BroadsheetPaperInner({
   orgNameBn,
   orgLogoUrl,
   isMobileReader,
+  forPrint = false,
+  density,
   onSelectArticle,
   onSelectHotspot,
   onJumpToPage,
@@ -1399,6 +1548,8 @@ function BroadsheetPaperInner({
   orgNameBn: string
   orgLogoUrl: string
   isMobileReader: boolean
+  forPrint?: boolean
+  density: PageDensityProfile
   onSelectArticle?: (item: EpaperArticleItem) => void
   onSelectHotspot?: (hotspot: EpaperHotspot, page: EpaperPage) => void
   onJumpToPage?: (pageIdx: number) => void
@@ -1469,7 +1620,6 @@ function BroadsheetPaperInner({
     return rows
   }, [allRegularItems])
 
-  // বিস্তারিত পাতার জন্য (পৃষ্ঠা ৩+): লিডের পর বাকি সব নিউজ একসাথে সমান উচ্চতার কলাম ফ্লোতে
   const detailRestItems = page.items.filter((it) => it.id !== effectiveLead?.id)
   const detailRestChars = detailRestItems.reduce(
     (sum, it) => sum + (it.excerpt || it.fullExcerpt || '').length,
@@ -1560,257 +1710,268 @@ function BroadsheetPaperInner({
 
   return (
     <div
-      style={{ backgroundColor: tpl.paperTintHex, color: '#1A1A1A' }}
-      className={`w-full border border-slate-700 shadow-md font-sans print:shadow-none ${
+      style={{
+        backgroundColor: tpl.paperTintHex,
+        color: '#1A1A1A',
+        minHeight: forPrint ? '1440px' : undefined,
+      }}
+      className={`w-full border border-slate-700 shadow-md font-sans print:shadow-none flex flex-col justify-between ${
         isMobileReader ? 'p-3.5 sm:p-5' : 'p-3.5'
       }`}
     >
-      {isFrontPage
-        ? renderMasthead(
-            activeTemplate,
-            edition,
-            orgNameBn,
-            orgLogoUrl,
-            dates,
-            isMobileReader,
-            onJumpToPage
-          )
-        : renderInnerHeader(activeTemplate, page, orgNameBn, orgLogoUrl, dates)}
+      <div className="flex-1 flex flex-col">
+        {isFrontPage
+          ? renderMasthead(
+              activeTemplate,
+              edition,
+              orgNameBn,
+              orgLogoUrl,
+              dates,
+              isMobileReader,
+              onJumpToPage
+            )
+          : renderInnerHeader(activeTemplate, page, orgNameBn, orgLogoUrl, dates)}
 
-      {page.items.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-slate-400 text-slate-500">
-          <Newspaper className="size-10 mx-auto mb-2 opacity-40" />
-          <p className="font-bold">এই পাতায় এখনো কোনো সংবাদ যুক্ত করা হয়নি।</p>
-        </div>
-      ) : isCustomGridMode ? (
-        <div className="space-y-3">
-          <CustomGridPageView
-            page={page}
-            activeTemplate={activeTemplate}
-            isMobileReader={isMobileReader}
-            onSelectArticle={onSelectArticle}
-            onJumpToPage={onJumpToPage}
-          />
-        </div>
-      ) : isVisualIndexPage ? (
-        <div className="space-y-3">
-          <div
-            className={`grid gap-0 border-b-2 border-slate-900 pb-3 items-stretch ${
-              isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-12'
-            }`}
-          >
-            {effectiveLead && (
-              <div
-                className={
-                  isMobileReader
-                    ? 'col-span-1 border-b border-[#d1d5db] pb-3'
-                    : `${
-                        secondLeadItem || boxItems.length > 0
-                          ? 'col-span-7 border-r border-[#d1d5db] pr-3'
-                          : 'col-span-12'
-                      }`
-                }
-              >
-                <VisualShowcaseCard
-                  item={effectiveLead}
-                  activeTemplate={activeTemplate}
-                  variant="lead"
-                  isPageTwo={isPageTwo}
-                  onSelectArticle={onSelectArticle}
-                  onJumpToPage={onJumpToPage}
-                />
-              </div>
-            )}
-
-            {(secondLeadItem || boxItems.length > 0) && (
-              <div
-                className={
-                  isMobileReader
-                    ? 'col-span-1 flex flex-col gap-3'
-                    : `${
-                        effectiveLead ? 'col-span-5 pl-3' : 'col-span-12'
-                      } flex flex-col justify-between gap-2.5`
-                }
-              >
-                {secondLeadItem && (
-                  <div className={boxItems.length > 0 ? 'border-b border-[#d1d5db] pb-2.5 flex-1' : 'flex-1'}>
-                    <VisualShowcaseCard
-                      item={secondLeadItem}
-                      activeTemplate={activeTemplate}
-                      variant="second-lead"
-                      isPageTwo={isPageTwo}
-                      onSelectArticle={onSelectArticle}
-                      onJumpToPage={onJumpToPage}
-                    />
-                  </div>
-                )}
-
-                {boxItems.map((box) => (
-                  <div key={box.id} className="flex-1">
-                    <VisualShowcaseCard
-                      item={box}
-                      activeTemplate={activeTemplate}
-                      variant="box"
-                      isPageTwo={isPageTwo}
-                      onSelectArticle={onSelectArticle}
-                      onJumpToPage={onJumpToPage}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
+        {page.items.length === 0 ? (
+          <div className="py-16 text-center border border-dashed border-slate-400 text-slate-500">
+            <Newspaper className="size-10 mx-auto mb-2 opacity-40" />
+            <p className="font-bold">এই পাতায় এখনো কোনো সংবাদ যুক্ত করা হয়নি।</p>
           </div>
+        ) : isCustomGridMode ? (
+          <div className="space-y-3">
+            <CustomGridPageView
+              page={page}
+              activeTemplate={activeTemplate}
+              isMobileReader={isMobileReader}
+              onSelectArticle={onSelectArticle}
+              onJumpToPage={onJumpToPage}
+            />
+          </div>
+        ) : isVisualIndexPage ? (
+          <div className="space-y-3 flex-1 flex flex-col justify-between">
+            <div
+              className={`grid gap-0 border-b-2 border-slate-900 pb-3 items-stretch ${
+                isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-12'
+              }`}
+            >
+              {effectiveLead && (
+                <div
+                  className={
+                    isMobileReader
+                      ? 'col-span-1 border-b border-[#d1d5db] pb-3'
+                      : `${
+                          secondLeadItem || boxItems.length > 0
+                            ? 'col-span-7 border-r border-[#d1d5db] pr-3'
+                            : 'col-span-12'
+                        }`
+                  }
+                >
+                  <VisualShowcaseCard
+                    item={effectiveLead}
+                    activeTemplate={activeTemplate}
+                    variant="lead"
+                    density={density}
+                    onSelectArticle={onSelectArticle}
+                    onJumpToPage={onJumpToPage}
+                  />
+                </div>
+              )}
 
-          {regularRows.length > 0 && (
-            <div className="space-y-3">
-              {regularRows.map((rowItems, rIdx) => {
-                const count = rowItems.length
-                const colSpanClass =
-                  count === 1
-                    ? 'col-span-12'
-                    : count === 2
-                      ? 'col-span-6'
-                      : count === 3
-                        ? 'col-span-4'
-                        : 'col-span-3'
+              {(secondLeadItem || boxItems.length > 0) && (
+                <div
+                  className={
+                    isMobileReader
+                      ? 'col-span-1 flex flex-col gap-3'
+                      : `${
+                          effectiveLead ? 'col-span-5 pl-3' : 'col-span-12'
+                        } flex flex-col justify-between gap-2.5`
+                  }
+                >
+                  {secondLeadItem && (
+                    <div className={boxItems.length > 0 ? 'border-b border-[#d1d5db] pb-2.5 flex-1' : 'flex-1'}>
+                      <VisualShowcaseCard
+                        item={secondLeadItem}
+                        activeTemplate={activeTemplate}
+                        variant="second-lead"
+                        density={density}
+                        onSelectArticle={onSelectArticle}
+                        onJumpToPage={onJumpToPage}
+                      />
+                    </div>
+                  )}
 
-                return (
-                  <div
-                    key={`row-${rIdx}`}
-                    className={`grid gap-0 border-b border-[#d1d5db] pb-3 last:border-b-0 ${
-                      isMobileReader ? 'grid-cols-1 sm:grid-cols-2 gap-3' : 'grid-cols-12'
-                    }`}
-                  >
-                    {rowItems.map((item, cIdx) => {
-                      const isRowEnd = cIdx === count - 1
-                      return (
-                        <div
-                          key={item.id}
-                          className={
-                            isMobileReader
-                              ? 'border-b sm:border-b-0 border-[#d1d5db] pb-2.5 sm:pb-0'
-                              : `${colSpanClass} ${
-                                  cIdx === 0
-                                    ? !isRowEnd
-                                      ? 'border-r border-[#d1d5db] pr-2.5'
-                                      : ''
-                                    : isRowEnd
-                                      ? 'pl-2.5'
-                                      : 'border-r border-[#d1d5db] px-2.5'
-                                }`
-                          }
-                        >
-                          <VisualShowcaseCard
-                            item={item}
-                            activeTemplate={activeTemplate}
-                            variant="grid"
-                            isPageTwo={isPageTwo}
-                            horizontalBanner={!isMobileReader && count === 1}
-                            onSelectArticle={onSelectArticle}
-                            onJumpToPage={onJumpToPage}
-                          />
-                        </div>
-                      )
-                    })}
-                  </div>
-                )
-              })}
+                  {boxItems.map((box) => (
+                    <div key={box.id} className="flex-1">
+                      <VisualShowcaseCard
+                        item={box}
+                        activeTemplate={activeTemplate}
+                        variant="box"
+                        density={density}
+                        onSelectArticle={onSelectArticle}
+                        onJumpToPage={onJumpToPage}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
 
-          {(isFrontPage || (isPageTwo && allRegularItems.length <= 6)) &&
-            renderBottomThreeBoxes('ভেতরের পাতায় কী থাকছে')}
-        </div>
-      ) : (
-        /* ==================== বিস্তারিত পাতা (পৃষ্ঠা ৩+) : সমান উচ্চতার কলাম, কোনো সাদা ফাঁকা নেই ==================== */
-        <div className="space-y-3">
-          {isEditorial && (
-            <aside className="bg-amber-50/85 border border-amber-400 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
-              <span
-                style={{ fontFamily: SERIF_STACK, color: tpl.accentHex }}
-                className="text-sm font-black shrink-0"
-              >
-                ■ সম্পাদকীয় ও মতামত বিভাগ
-              </span>
-              <span className="text-[#1A1A1A] font-normal">
-                প্রকাশিত সকল নিবন্ধ লেখকের নিজস্ব চিন্তাধারা।
-              </span>
-              <span className="font-bold text-[10px] text-slate-700">
-                ইমেইল: mbstureportersunity@gmail.com
-              </span>
-            </aside>
-          )}
-
-          {effectiveLead && (
-            <div className={detailRestItems.length > 0 ? 'border-b-2 border-slate-800 pb-2' : ''}>
-              <ArticleCell
-                item={effectiveLead}
-                activeTemplate={activeTemplate}
-                isEditorial={isEditorial}
-                isMobileReader={isMobileReader}
-                forceLeadLook
-                onSelectArticle={onSelectArticle}
-                onJumpToPage={onJumpToPage}
-              />
-            </div>
-          )}
-
-          {detailRestItems.length > 0 &&
-            (isMobileReader ? (
+            {regularRows.length > 0 && (
               <div className="space-y-3">
-                {detailRestItems.map((item) => (
-                  <div key={item.id} className="border-b border-[#d1d5db] pb-3 last:border-0">
-                    <ArticleCell
-                      item={item}
-                      activeTemplate={activeTemplate}
-                      isEditorial={isEditorial}
-                      isMobileReader
-                      onSelectArticle={onSelectArticle}
-                      onJumpToPage={onJumpToPage}
-                    />
+                {regularRows.map((rowItems, rIdx) => {
+                  const count = rowItems.length
+                  const colSpanClass =
+                    count === 1
+                      ? 'col-span-12'
+                      : count === 2
+                        ? 'col-span-6'
+                        : count === 3
+                          ? 'col-span-4'
+                          : 'col-span-3'
+
+                  return (
+                    <div
+                      key={`row-${rIdx}`}
+                      className={`grid gap-0 border-b border-[#d1d5db] pb-3 last:border-b-0 ${
+                        isMobileReader ? 'grid-cols-1 sm:grid-cols-2 gap-3' : 'grid-cols-12'
+                      }`}
+                    >
+                      {rowItems.map((item, cIdx) => {
+                        const isRowEnd = cIdx === count - 1
+                        return (
+                          <div
+                            key={item.id}
+                            className={
+                              isMobileReader
+                                ? 'border-b sm:border-b-0 border-[#d1d5db] pb-2.5 sm:pb-0'
+                                : `${colSpanClass} ${
+                                    cIdx === 0
+                                      ? !isRowEnd
+                                        ? 'border-r border-[#d1d5db] pr-2.5'
+                                        : ''
+                                      : isRowEnd
+                                        ? 'pl-2.5'
+                                        : 'border-r border-[#d1d5db] px-2.5'
+                                  }`
+                            }
+                          >
+                            <VisualShowcaseCard
+                              item={item}
+                              activeTemplate={activeTemplate}
+                              variant="grid"
+                              density={density}
+                              horizontalBanner={!isMobileReader && count === 1}
+                              onSelectArticle={onSelectArticle}
+                              onJumpToPage={onJumpToPage}
+                            />
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {(isFrontPage || (isPageTwo && allRegularItems.length <= 6)) &&
+              renderBottomThreeBoxes('ভেতরের পাতায় কী থাকছে')}
+          </div>
+        ) : (
+          <div className="space-y-3 flex-1 flex flex-col justify-between">
+            <div className="space-y-3">
+              {isEditorial && (
+                <aside className="bg-amber-50/85 border border-amber-400 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                  <span
+                    style={{ fontFamily: SERIF_STACK, color: tpl.accentHex }}
+                    className="text-sm font-black shrink-0"
+                  >
+                    ■ সম্পাদকীয় ও মতামত বিভাগ
+                  </span>
+                  <span className="text-[#1A1A1A] font-normal">
+                    প্রকাশিত সকল নিবন্ধ লেখকের নিজস্ব চিন্তাধারা।
+                  </span>
+                  <span className="font-bold text-[10px] text-slate-700">
+                    ইমেইল: mbstureportersunity@gmail.com
+                  </span>
+                </aside>
+              )}
+
+              {effectiveLead && (
+                <div className={detailRestItems.length > 0 ? 'border-b-2 border-slate-800 pb-2' : ''}>
+                  <ArticleCell
+                    item={effectiveLead}
+                    activeTemplate={activeTemplate}
+                    isEditorial={isEditorial}
+                    isMobileReader={isMobileReader}
+                    density={density}
+                    forceLeadLook
+                    onSelectArticle={onSelectArticle}
+                    onJumpToPage={onJumpToPage}
+                  />
+                </div>
+              )}
+
+              {detailRestItems.length > 0 &&
+                (isMobileReader ? (
+                  <div className="space-y-3">
+                    {detailRestItems.map((item) => (
+                      <div key={item.id} className="border-b border-[#d1d5db] pb-3 last:border-0">
+                        <ArticleCell
+                          item={item}
+                          activeTemplate={activeTemplate}
+                          isEditorial={isEditorial}
+                          isMobileReader
+                          density={density}
+                          onSelectArticle={onSelectArticle}
+                          onJumpToPage={onJumpToPage}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : detailRestItems.length === 1 ? (
+                  <ArticleCell
+                    item={detailRestItems[0]}
+                    activeTemplate={activeTemplate}
+                    isEditorial={isEditorial}
+                    isMobileReader={false}
+                    density={density}
+                    horizontalFull
+                    onSelectArticle={onSelectArticle}
+                    onJumpToPage={onJumpToPage}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      columnCount: detailRestCols,
+                      columnGap: '22px',
+                      columnRule: '1px solid #d1d5db',
+                      columnFill: 'balance',
+                    }}
+                  >
+                    {detailRestItems.map((item) => (
+                      <div key={item.id} className="border-b border-[#d1d5db] pb-2.5 mb-2.5">
+                        <ArticleCell
+                          item={item}
+                          activeTemplate={activeTemplate}
+                          isEditorial={isEditorial}
+                          isMobileReader={false}
+                          density={density}
+                          inColumnFlow
+                          onSelectArticle={onSelectArticle}
+                          onJumpToPage={onJumpToPage}
+                        />
+                      </div>
+                    ))}
                   </div>
                 ))}
-              </div>
-            ) : detailRestItems.length === 1 ? (
-              <ArticleCell
-                item={detailRestItems[0]}
-                activeTemplate={activeTemplate}
-                isEditorial={isEditorial}
-                isMobileReader={false}
-                horizontalFull
-                onSelectArticle={onSelectArticle}
-                onJumpToPage={onJumpToPage}
-              />
-            ) : (
-              <div
-                style={{
-                  columnCount: detailRestCols,
-                  columnGap: '22px',
-                  columnRule: '1px solid #d1d5db',
-                  columnFill: 'balance',
-                }}
-              >
-                {detailRestItems.map((item) => (
-                  <div key={item.id} className="border-b border-[#d1d5db] pb-2.5 mb-2.5">
-                    <ArticleCell
-                      item={item}
-                      activeTemplate={activeTemplate}
-                      isEditorial={isEditorial}
-                      isMobileReader={false}
-                      inColumnFlow
-                      onSelectArticle={onSelectArticle}
-                      onJumpToPage={onJumpToPage}
-                    />
-                  </div>
-                ))}
-              </div>
-            ))}
+            </div>
 
-          {isBackPage && renderBottomThreeBoxes('সব পাতার সূচি')}
-        </div>
-      )}
+            {isBackPage && renderBottomThreeBoxes('সব পাতার সূচি')}
+          </div>
+        )}
+      </div>
 
-      <footer className="mt-2.5 pt-1.5 border-t-2 border-slate-900 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-slate-800">
+      <footer className="mt-2.5 pt-1.5 border-t-2 border-slate-900 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-slate-800 shrink-0">
         <span>
           {orgNameBn} কর্তৃক প্রকাশিত · কার্যালয়: কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, সন্তোষ, টাঙ্গাইল
         </span>
@@ -1850,32 +2011,22 @@ export function EpaperBroadsheet({
 }) {
   const outerRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
-  const printSheetRef = useRef<HTMLDivElement>(null)
   const [baseScale, setBaseScale] = useState<number>(1)
   const [naturalHeight, setNaturalHeight] = useState<number | null>(null)
-  const [printZoom, setPrintZoom] = useState<number>(0.55)
+
+  const isVisualIndexPage =
+    page.pageMode !== 'custom-grid' &&
+    page.items.length > 0 &&
+    (page.layout === 'front' ||
+      (page.pageNumber <= 2 && page.items.every((it) => Boolean(it.isHeadlineOnly))))
+
+  const density = useMemo(
+    () => computePageDensityProfile(page, isVisualIndexPage),
+    [page, isVisualIndexPage]
+  )
 
   const shouldScale = !forPrint && (compact || readMode === 'broadsheet')
   const effectiveZoom = compact ? 1 : Math.max(1, Math.min(2.5, zoomLevel))
-
-  useEffect(() => {
-    if (!forPrint) return
-    const updatePrintZoom = () => {
-      const el = printSheetRef.current
-      if (!el) return
-      const natH = el.offsetHeight
-      if (natH > 1845) {
-        const fitted = Math.max(0.38, Math.min(0.55, Number((SAFE_A4_PRINT_HEIGHT_PX / natH).toFixed(3))))
-        setPrintZoom(fitted)
-      } else {
-        setPrintZoom(0.55)
-      }
-    }
-    updatePrintZoom()
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updatePrintZoom) : null
-    if (ro && printSheetRef.current) ro.observe(printSheetRef.current)
-    return () => ro?.disconnect()
-  }, [forPrint, page.id, page.items.length, page.pageMode, edition.templateId])
 
   useEffect(() => {
     if (!shouldScale) {
@@ -1928,10 +2079,9 @@ export function EpaperBroadsheet({
   if (forPrint) {
     return (
       <div
-        ref={printSheetRef}
         style={{
           width: `${BROADSHEET_BASE_WIDTH}px`,
-          zoom: printZoom,
+          zoom: density.printZoom,
         }}
         className="mx-auto bg-white"
       >
@@ -1941,6 +2091,8 @@ export function EpaperBroadsheet({
           orgNameBn={orgNameBn}
           orgLogoUrl={orgLogoUrl}
           isMobileReader={false}
+          forPrint
+          density={density}
         />
       </div>
     )
@@ -1954,6 +2106,7 @@ export function EpaperBroadsheet({
         orgNameBn={orgNameBn}
         orgLogoUrl={orgLogoUrl}
         isMobileReader
+        density={density}
         onSelectArticle={onSelectArticle}
         onSelectHotspot={onSelectHotspot}
         onJumpToPage={onJumpToPage}
@@ -1995,6 +2148,7 @@ export function EpaperBroadsheet({
             orgNameBn={orgNameBn}
             orgLogoUrl={orgLogoUrl}
             isMobileReader={false}
+            density={density}
             onSelectArticle={compact ? undefined : onSelectArticle}
             onSelectHotspot={compact ? undefined : onSelectHotspot}
             onJumpToPage={compact ? undefined : onJumpToPage}
