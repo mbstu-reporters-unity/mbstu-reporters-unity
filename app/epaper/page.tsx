@@ -108,11 +108,17 @@ function CroppedHotspotImage({
   )
 }
 
+const FREQUENCY_TABS: Array<{ id: EpaperFrequency; label: string; sub: string }> = [
+  { id: 'daily', label: 'দৈনিক', sub: 'সর্বশেষ আপডেট' },
+  { id: 'weekly', label: 'সাপ্তাহিক', sub: 'বিগত ৭ দিন' },
+  { id: 'monthly', label: 'মাসিক', sub: 'বিগত ৩০ দিন' },
+]
+
 export default function EpaperPage() {
   const settings = useSiteSettings()
   const [indexList, setIndexList] = useState<EpaperIndexEntry[]>([])
   const [defaultTemplateId, setDefaultTemplateId] = useState<EpaperEdition['templateId']>('prothom-alo')
-  const [defaultMaxPages, setDefaultMaxPages] = useState<number>(6)
+  const [defaultMaxPages, setDefaultMaxPages] = useState<number>(0)
 
   const [selectedDate, setSelectedDate] = useState<string>(getTodayDhakaIso)
   const [frequency, setFrequency] = useState<EpaperFrequency>('daily')
@@ -160,16 +166,20 @@ export default function EpaperPage() {
       if (!alive) return
       setIndexList(idx)
       setDefaultTemplateId(defs.defaultTemplateId || 'prothom-alo')
-      setDefaultMaxPages(defs.defaultMaxPages || 6)
+      setDefaultMaxPages(defs.defaultMaxPages ?? 0)
+
+      const today = reqDate || getTodayDhakaIso()
+      const fq: EpaperFrequency =
+        reqFreq === 'weekly' || reqFreq === 'monthly' ? reqFreq : 'daily'
 
       let loaded: EpaperEdition | null = null
       if (reqId) {
         loaded = await getEpaperEdition(reqId)
-      } else if (reqDate && reqFreq) {
-        const match = idx.find((e) => e.date === reqDate && e.frequency === reqFreq)
-        if (match) loaded = await getEpaperEdition(match.id)
-      } else if (idx.length > 0) {
-        loaded = await getEpaperEdition(idx[0].id)
+      } else {
+        const exactMatch = idx.find((e) => e.date === today && e.frequency === fq)
+        if (exactMatch) {
+          loaded = await getEpaperEdition(exactMatch.id)
+        }
       }
 
       if (!alive) return
@@ -184,15 +194,13 @@ export default function EpaperPage() {
         return
       }
 
-      const posts = await getVisiblePosts(100)
+      const posts = await getVisiblePosts(300)
       if (!alive) return
-      const today = reqDate || getTodayDhakaIso()
-      const fq = reqFreq === 'weekly' || reqFreq === 'monthly' ? reqFreq : 'daily'
       const autoEd = autoGenerateEpaperEdition(posts, {
         date: today,
         frequency: fq,
         templateId: defs.defaultTemplateId || 'prothom-alo',
-        maxPages: defs.defaultMaxPages || 6,
+        maxPages: defs.defaultMaxPages ?? 0,
       })
       setEdition(autoEd)
       setSelectedDate(today)
@@ -208,7 +216,6 @@ export default function EpaperPage() {
     }
   }, [])
 
-  // একক আর্টিকেল প্রিন্ট শেষে স্টেট রিসেট করা
   useEffect(() => {
     const onAfterPrint = () => {
       setPrintClippingItem(null)
@@ -240,16 +247,15 @@ export default function EpaperPage() {
     setEdition(null)
     setZoomLevel(1)
 
-    const match =
-      indexList.find((e) => e.date === nextDate && e.frequency === nextFreq) ||
-      indexList.find((e) => e.date === nextDate)
+    // তারিখ এবং ধরন (দৈনিক/সাপ্তাহিক/মাসিক) দুটোই হুবহু মিললে তবেই আর্কাইভ থেকে লোড হবে
+    const match = indexList.find((e) => e.date === nextDate && e.frequency === nextFreq)
 
     if (match) {
       await selectArchiveEntry(match.id)
       return
     }
 
-    const posts = await getVisiblePosts(100)
+    const posts = await getVisiblePosts(300)
     const autoEd = autoGenerateEpaperEdition(posts, {
       date: nextDate,
       frequency: nextFreq,
@@ -259,6 +265,7 @@ export default function EpaperPage() {
     setEdition(autoEd)
     setIsAutoFallback(true)
     setPageIdx(0)
+    setAllPagesMode(false)
     setLoading(false)
   }
 
@@ -287,7 +294,7 @@ export default function EpaperPage() {
   async function openArticleReader(item: EpaperArticleItem) {
     setZoomArticle(item)
     setArticleModalTab('text')
-    setZoomFullBody(null)
+    setZoomFullBody(item.fullExcerpt || item.excerpt || null)
     if (item.postId) {
       setZoomLoading(true)
       try {
@@ -304,7 +311,7 @@ export default function EpaperPage() {
     if (!zoomArticle) return
     setPrintClippingItem({
       item: zoomArticle,
-      fullText: zoomFullBody || zoomArticle.excerpt,
+      fullText: zoomFullBody || zoomArticle.fullExcerpt || zoomArticle.excerpt,
     })
     setTimeout(() => {
       window.print()
@@ -398,7 +405,6 @@ export default function EpaperPage() {
 
   return (
     <>
-      {/* Noto Serif Bengali ফন্ট ও প্রিন্ট স্টাইল */}
       <style jsx global>{`
         @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;600;700;800;900&display=swap');
         @media print {
@@ -432,7 +438,7 @@ export default function EpaperPage() {
         </div>
       )}
 
-      {/* প্রিন্ট / PDF-এর জন্য আউটপুট: একক ক্লিপ প্রিন্ট অথবা পূর্ণ ই-পেপার */}
+      {/* প্রিন্ট / PDF-এর জন্য আউটপুট */}
       {printClippingItem ? (
         <div className="hidden print:block bg-white p-6 text-[#1A1A1A]">
           <div className="border-2 border-slate-900 bg-[#FAF9F6] p-6 space-y-3">
@@ -462,12 +468,19 @@ export default function EpaperPage() {
               </p>
             )}
             {printClippingItem.item.imageUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={printClippingItem.item.imageUrl}
-                alt={printClippingItem.item.title}
-                className="max-w-md w-full h-auto max-h-80 object-contain border border-slate-400"
-              />
+              <figure className="max-w-md border border-slate-400">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={printClippingItem.item.imageUrl}
+                  alt={printClippingItem.item.title}
+                  className="w-full h-auto max-h-80 object-contain"
+                />
+                {printClippingItem.item.photoCredit && (
+                  <figcaption className="text-right px-2 py-0.5 text-[10px] font-bold text-slate-600 bg-slate-100 border-t border-slate-300">
+                    {printClippingItem.item.photoCredit}
+                  </figcaption>
+                )}
+              </figure>
             )}
             <p className="font-normal text-sm leading-[1.7] whitespace-pre-line text-justify columns-2 gap-6">
               {printClippingItem.fullText}
@@ -524,7 +537,36 @@ export default function EpaperPage() {
               </div>
             )}
 
-            {/* তারিখ, ধরন, সংরক্ষিত সংস্করণ ও সরাসরি পাতা পরিবর্তনের ড্রপডাউন */}
+            {/* ডিফল্ট ৩টি প্রকাশের ট্যাব: দৈনিক, সাপ্তাহিক (৭ দিন), মাসিক (৩০ দিন) */}
+            <div className="grid grid-cols-3 gap-1.5 max-w-lg mx-auto bg-[var(--theme-surface-2)] p-1 rounded-xl border border-[var(--theme-card-border)]">
+              {FREQUENCY_TABS.map((tab) => {
+                const active = frequency === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => void handleDateOrFreqChange(selectedDate, tab.id)}
+                    style={active ? { color: '#ffffff' } : undefined}
+                    className={`rounded-lg py-1.5 px-2 text-center transition cursor-pointer ${
+                      active
+                        ? 'bg-[#065f46] shadow-xs font-black'
+                        : 'text-[color:var(--theme-text-title)] hover:bg-black/5 font-bold'
+                    }`}
+                  >
+                    <span className="block text-xs sm:text-sm leading-tight">{tab.label}</span>
+                    <span
+                      className={`block text-[9.5px] sm:text-[10px] leading-tight mt-0.5 ${
+                        active ? 'text-emerald-100' : 'text-[color:var(--theme-text-muted)]'
+                      }`}
+                    >
+                      {tab.sub}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* তারিখ, পাতা পরিবর্তন, সংরক্ষিত সংখ্যা ও শেয়ার */}
             <div className="flex flex-wrap items-center justify-center gap-2">
               <input
                 type="date"
@@ -533,19 +575,6 @@ export default function EpaperPage() {
                 aria-label="তারিখ নির্বাচন করুন"
                 className="rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-2.5 py-1.5 text-xs sm:text-sm font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
               />
-
-              <select
-                value={frequency}
-                onChange={(e) =>
-                  void handleDateOrFreqChange(selectedDate, e.target.value as EpaperFrequency)
-                }
-                aria-label="ই-পেপারের ধরন"
-                className="rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-2.5 py-1.5 text-xs sm:text-sm font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
-              >
-                <option value="daily">দৈনিক ই-পেপার</option>
-                <option value="weekly">সাপ্তাহিক ই-পেপার</option>
-                <option value="monthly">মাসিক ই-পেপার</option>
-              </select>
 
               {pages.length > 0 && (
                 <select
@@ -571,6 +600,7 @@ export default function EpaperPage() {
                   aria-label="সংরক্ষিত সংখ্যা"
                   className="rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-2.5 py-1.5 text-xs sm:text-sm font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
                 >
+                  <option value="">সংরক্ষিত সংখ্যা বাছাই…</option>
                   {availableForFreq.map((entry) => (
                     <option key={entry.id} value={entry.id}>
                       {entry.date} • {entry.editionLabel}
@@ -744,7 +774,7 @@ export default function EpaperPage() {
 
                 {isAutoFallback && !isFullscreen && (
                   <p className="text-[11px] font-semibold text-slate-500 pt-0.5">
-                    ● লাইভ সংস্করণ ({selectedDate}) — জুম করতে + চাপুন বা যেকোনো সংবাদে টাচ করুন
+                    ● লাইভ {frequency === 'daily' ? 'দৈনিক' : frequency === 'weekly' ? 'সাপ্তাহিক (৭ দিন)' : 'মাসিক (৩০ দিন)'} সংস্করণ ({selectedDate}) — বিস্তারিত পড়তে সংবাদে বা পৃষ্ঠা লিংকে ক্লিক করুন
                   </p>
                 )}
               </div>
@@ -812,9 +842,11 @@ export default function EpaperPage() {
                   <span className="text-[10px] text-slate-400">
                     {activePage.pageMode === 'image'
                       ? 'মুদ্রিত সংস্করণ ভিউ (সংবাদের ওপর ক্লিক করুন)'
-                      : readMode === 'broadsheet'
-                        ? 'প্রিন্ট ব্রডশিট ভিউ'
-                        : 'মোবাইল সহজ পাঠ'}
+                      : activePage.pageMode === 'custom-grid'
+                        ? 'কাস্টম ব্রডশিট লেআউট'
+                        : readMode === 'broadsheet'
+                          ? 'প্রিন্ট ব্রডশিট ভিউ'
+                          : 'মোবাইল সহজ পাঠ'}
                   </span>
                 </div>
 
@@ -917,7 +949,7 @@ export default function EpaperPage() {
         </div>
       </main>
 
-      {/* ৪. ডাইনামিক আর্টিকেল রিডার মোডাল (অ- / অ+ ফন্ট রিসাইজ ও একক ক্লিপ প্রিন্ট বাটনসহ) */}
+      {/* ৪. ডাইনামিক আর্টিকেল রিডার মোডাল */}
       {zoomArticle && (
         <div
           className="print:hidden fixed inset-0 z-[150] flex items-center justify-center bg-black/70 p-3 sm:p-5 backdrop-blur-xs"
@@ -959,7 +991,6 @@ export default function EpaperPage() {
               </div>
 
               <div className="flex items-center gap-1.5">
-                {/* ফন্ট ছোট-বড় করার বাটন (অ- / অ+) */}
                 <div className="inline-flex items-center rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] overflow-hidden text-xs font-bold">
                   <button
                     type="button"
@@ -1026,18 +1057,25 @@ export default function EpaperPage() {
                     <p className="text-xs font-bold text-slate-600">{zoomArticle.author}</p>
                   )}
                   {zoomArticle.imageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={zoomArticle.imageUrl}
-                      alt={zoomArticle.title}
-                      className="w-full h-auto max-h-80 object-contain border border-slate-400"
-                    />
+                    <figure className="border border-slate-400">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={zoomArticle.imageUrl}
+                        alt={zoomArticle.title}
+                        className="w-full h-auto max-h-80 object-contain"
+                      />
+                      {zoomArticle.photoCredit && (
+                        <figcaption className="text-right px-2 py-0.5 text-[10px] font-bold text-slate-600 bg-slate-100 border-t border-slate-300">
+                          {zoomArticle.photoCredit}
+                        </figcaption>
+                      )}
+                    </figure>
                   )}
                   <p
                     style={{ fontSize: `${Math.max(12, articleFontSize - 1)}px` }}
                     className="font-normal leading-[1.65] text-[#1A1A1A] whitespace-pre-line text-justify sm:columns-2 gap-4"
                   >
-                    {zoomFullBody || zoomArticle.excerpt}
+                    {zoomFullBody || zoomArticle.fullExcerpt || zoomArticle.excerpt}
                   </p>
                 </div>
               ) : (
@@ -1062,18 +1100,25 @@ export default function EpaperPage() {
                     </p>
                   )}
                   {zoomArticle.imageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={zoomArticle.imageUrl}
-                      alt={zoomArticle.title}
-                      className="w-full h-auto max-h-96 object-contain border border-[var(--theme-card-border)]"
-                    />
+                    <figure className="border border-[var(--theme-card-border)]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={zoomArticle.imageUrl}
+                        alt={zoomArticle.title}
+                        className="w-full h-auto max-h-96 object-contain"
+                      />
+                      {zoomArticle.photoCredit && (
+                        <figcaption className="text-right px-2 py-1 text-[11px] font-bold text-[color:var(--theme-text-muted)] border-t border-[var(--theme-card-border)]">
+                          {zoomArticle.photoCredit}
+                        </figcaption>
+                      )}
+                    </figure>
                   )}
                   <p
                     style={{ fontSize: `${articleFontSize}px` }}
                     className="font-normal leading-[1.85] text-[color:var(--theme-text-body)] whitespace-pre-line text-justify"
                   >
-                    {zoomFullBody || zoomArticle.excerpt}
+                    {zoomFullBody || zoomArticle.fullExcerpt || zoomArticle.excerpt}
                   </p>
                   {zoomLoading && (
                     <p className="text-xs text-[color:var(--theme-text-muted)]">
