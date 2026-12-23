@@ -1,14 +1,14 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   ArrowDown,
   ArrowUp,
   BarChart3,
-  BookOpen,
   CheckCircle2,
   FileText,
   Globe,
+  Image as ImageIcon,
   Info,
   LayoutGrid,
   Menu,
@@ -18,16 +18,19 @@ import {
   RotateCcw,
   Save,
   Scale,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Trash2,
   Upload,
+  X,
 } from "lucide-react"
 import { uploadImage } from "../../lib/sb"
 import { uploadNoticeFile } from "../../lib/notices"
 import {
   DEFAULT_SITE_SETTINGS,
   getSiteSettings,
+  MENU_ICON_CATALOG,
   saveSiteSettings,
   type DefaultThemeId,
   type SiteSettings,
@@ -80,10 +83,14 @@ export default function SiteSettingsManager({
   const [univLogoFile, setUnivLogoFile] = useState<File | null>(null)
   const [constitutionFile, setConstitutionFile] = useState<File | null>(null)
 
-  // স্বাক্ষর ও সিল আপলোড ফাইল স্টেট
   const [presSigFile, setPresSigFile] = useState<File | null>(null)
   const [gsSigFile, setGsSigFile] = useState<File | null>(null)
   const [sealFile, setSealFile] = useState<File | null>(null)
+
+  // মেনু আইকন ছবি আপলোড ও ফিল্টার স্টেট
+  const [iconGroupFilter, setIconGroupFilter] = useState<string>("প্রধান মেনু")
+  const [iconSearch, setIconSearch] = useState<string>("")
+  const [uploadingMenuIconId, setUploadingMenuIconId] = useState<string | null>(null)
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -102,6 +109,91 @@ export default function SiteSettingsManager({
       })
       .catch(() => setLoading(false))
   }, [])
+
+  const allIconEntries = useMemo(() => {
+    const customEntries = (cfg.menu.customLinks || [])
+      .filter((cl) => cl.labelBn.trim() || cl.labelEn.trim())
+      .map((cl) => ({
+        id: cl.id,
+        label: cl.labelBn || cl.labelEn,
+        group: "কাস্টম লিংক",
+      }))
+    return [...MENU_ICON_CATALOG, ...customEntries]
+  }, [cfg.menu.customLinks])
+
+  const iconGroups = useMemo(() => {
+    const set = new Set<string>(["সবগুলো"])
+    allIconEntries.forEach((e) => set.add(e.group))
+    return Array.from(set)
+  }, [allIconEntries])
+
+  const filteredIconEntries = useMemo(() => {
+    const q = iconSearch.trim().toLowerCase()
+    return allIconEntries.filter((entry) => {
+      if (iconGroupFilter !== "সবগুলো" && entry.group !== iconGroupFilter) {
+        return false
+      }
+      if (!q) return true
+      return (
+        entry.label.toLowerCase().includes(q) ||
+        entry.id.toLowerCase().includes(q) ||
+        entry.group.toLowerCase().includes(q)
+      )
+    })
+  }, [allIconEntries, iconGroupFilter, iconSearch])
+
+  async function handleMenuIconUpload(itemId: string, label: string, file: File | null) {
+    if (!file) return
+    if (!file.type.startsWith("image/")) {
+      setMsg("❌ অনুগ্রহ করে PNG, JPG বা WebP ছবি নির্বাচন করুন")
+      return
+    }
+    setUploadingMenuIconId(itemId)
+    setMsg(`⏳ "${label}"-এর ছবি আপলোড হচ্ছে...`)
+    try {
+      const processed = await shrink(file)
+      const url = await uploadImage(token, processed)
+      const prevHideBg = cfg.menu.iconImages?.[itemId]?.hideBg
+      const nextCfg: SiteSettings = {
+        ...cfg,
+        menu: {
+          ...cfg.menu,
+          iconImages: {
+            ...(cfg.menu.iconImages || {}),
+            [itemId]: {
+              url,
+              hideBg: prevHideBg !== undefined ? prevHideBg : true,
+            },
+          },
+        },
+      }
+      await saveSiteSettings(token, nextCfg)
+      setCfg(nextCfg)
+      setMsg(`✅ "${label}"-এর ছবি সফলভাবে আপলোড ও সেভ হয়েছে!`)
+    } catch (e: any) {
+      setMsg("❌ ছবি আপলোড ব্যর্থ: " + (e?.message || "Unknown error"))
+    }
+    setUploadingMenuIconId(null)
+  }
+
+  async function handleRemoveMenuIcon(itemId: string, label: string) {
+    const nextIcons = { ...(cfg.menu.iconImages || {}) }
+    delete nextIcons[itemId]
+    const nextCfg: SiteSettings = {
+      ...cfg,
+      menu: {
+        ...cfg.menu,
+        iconImages: nextIcons,
+      },
+    }
+    setCfg(nextCfg)
+    try {
+      await saveSiteSettings(token, nextCfg)
+      setMsg(`✅ "${label}"-এর আইকন ডিফল্ট অবস্থায় ফিরিয়ে আনা হয়েছে।`)
+    } catch (e: any) {
+      setMsg("❌ " + (e?.message || "সংরক্ষণ করা যায়নি"))
+    }
+  }
 
   async function handleSaveAll() {
     setBusy(true)
@@ -217,9 +309,12 @@ export default function SiteSettingsManager({
   const gsSigPreview = gsSigFile ? URL.createObjectURL(gsSigFile) : cfg.signatures?.gsSignatureUrl || ""
   const sealPreview = sealFile ? URL.createObjectURL(sealFile) : cfg.signatures?.sealUrl || ""
 
+  const customIconsCount = Object.keys(cfg.menu.iconImages || {}).filter(
+    (k) => Boolean(cfg.menu.iconImages?.[k]?.url)
+  ).length
+
   return (
     <div className="space-y-4 text-slate-800">
-      {/* হেডার ও সাব-ট্যাবসমূহ */}
       <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
           <div>
@@ -228,7 +323,7 @@ export default function SiteSettingsManager({
               <span>সাইট সেটিংস (Site Settings)</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              ওয়েবসাইটের লোগো, নাম, ডিজিটাল স্বাক্ষর, টপ-বার, মেনুবার, হোমপেজ সেকশন, জরুরি সেবা ও ফুটার—সবকিছু এখান থেকে নিয়ন্ত্রণ করুন।
+              ওয়েবসাইটের লোগো, নাম, ডিজিটাল স্বাক্ষর, টপ-বার, মেনুবার আইকন/ছবি, হোমপেজ সেকশন, জরুরি সেবা ও ফুটার—সবকিছু এখান থেকে নিয়ন্ত্রণ করুন।
             </p>
           </div>
           <button
@@ -531,11 +626,10 @@ export default function SiteSettingsManager({
               </div>
             </div>
 
-            {/* ১. সভাপতির স্বাক্ষর ও নাম */}
             <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <CheckCircle2 className="size-4 text-emerald-600" />
-                <span>১. সভাপতির স্বাক্ষর (President's Signature):</span>
+                <span>১. সভাপতির স্বাক্ষর (President&apos;s Signature):</span>
               </span>
 
               <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-xl border border-slate-200">
@@ -606,7 +700,7 @@ export default function SiteSettingsManager({
                 </div>
                 <div>
                   <label className="text-[11px] font-bold text-slate-600 block mb-1">
-                    President's Name (English):
+                    President&apos;s Name (English):
                   </label>
                   <input
                     className={inp}
@@ -623,11 +717,10 @@ export default function SiteSettingsManager({
               </div>
             </div>
 
-            {/* ২. সাধারণ সম্পাদকের স্বাক্ষর ও নাম */}
             <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <CheckCircle2 className="size-4 text-emerald-600" />
-                <span>২. সাধারণ সম্পাদকের স্বাক্ষর (General Secretary's Signature):</span>
+                <span>২. সাধারণ সম্পাদকের স্বাক্ষর (General Secretary&apos;s Signature):</span>
               </span>
 
               <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-xl border border-slate-200">
@@ -698,7 +791,7 @@ export default function SiteSettingsManager({
                 </div>
                 <div>
                   <label className="text-[11px] font-bold text-slate-600 block mb-1">
-                    General Secretary's Name (English):
+                    General Secretary&apos;s Name (English):
                   </label>
                   <input
                     className={inp}
@@ -715,7 +808,6 @@ export default function SiteSettingsManager({
               </div>
             </div>
 
-            {/* ৩. অফিশিয়াল সিলমোহর (Official Seal / Stamp) */}
             <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <CheckCircle2 className="size-4 text-emerald-600" />
@@ -779,9 +871,204 @@ export default function SiteSettingsManager({
         </div>
       )}
 
-      {/* ==================== ৩. মেনুবার কন্ট্রোল ==================== */}
+      {/* ==================== ৩. মেনুবার কন্ট্রোল ও ছবি/আইকন ==================== */}
       {subTab === "menu" && (
         <div className="space-y-4">
+          {/* নতুন: মেনুবারের আইকন পরিবর্তন করে PNG/JPG ছবি যোগ */}
+          <div className="bg-white rounded-2xl shadow-xs border border-cyan-200 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+              <div>
+                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                  <ImageIcon className="size-4 text-cyan-700" />
+                  <span>মেনুবারের আইকন ও ছবি পরিবর্তন (PNG / JPG)</span>
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  প্রধান মেনু ও সব সাব-মেনুর যেকোনো আইকনের বদলে আপনার পছন্দের PNG বা JPG ছবি আপলোড করুন ({customIconsCount}টিতে ছবি যুক্ত আছে)।
+                </p>
+              </div>
+            </div>
+
+            {/* সার্চ ও গ্রুপ ফিল্টার */}
+            <div className="space-y-2">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-2 size-3.5 text-slate-400" />
+                <input
+                  className={`${smallInp} pl-8 pr-8`}
+                  placeholder="মেনু খুঁজুন (যেমন: ই-পেপার, হোম, বিশ্ববিদ্যালয়, ক্যালেন্ডার)..."
+                  value={iconSearch}
+                  onChange={(e) => setIconSearch(e.target.value)}
+                />
+                {iconSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setIconSearch("")}
+                    className="absolute right-2 top-1.5 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px] font-bold">
+                {iconGroups.map((grp) => (
+                  <button
+                    key={grp}
+                    type="button"
+                    onClick={() => setIconGroupFilter(grp)}
+                    className={`shrink-0 px-2.5 py-1 rounded-lg border cursor-pointer transition ${
+                      iconGroupFilter === grp
+                        ? "bg-cyan-700 border-cyan-700 text-white"
+                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    {grp}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* আইটেম তালিকা */}
+            <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+              {filteredIconEntries.map((entry) => {
+                const iconData = cfg.menu.iconImages?.[entry.id]
+                const hasImg = Boolean(iconData?.url)
+                const hideBg = iconData ? iconData.hideBg !== false : true
+                const isUploading = uploadingMenuIconId === entry.id
+
+                return (
+                  <div
+                    key={entry.id}
+                    className={`p-2.5 rounded-xl border text-xs space-y-2 ${
+                      hasImg ? "border-cyan-300 bg-cyan-50/40" : "border-slate-200 bg-slate-50"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      {/* প্রিভিউ বক্স */}
+                      <div
+                        className={`size-10 rounded-xl shrink-0 flex items-center justify-center overflow-hidden ${
+                          hasImg && hideBg
+                            ? "bg-transparent border border-dashed border-slate-300"
+                            : "bg-white border border-slate-300"
+                        }`}
+                      >
+                        {hasImg ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={iconData!.url}
+                            alt=""
+                            className={`size-full rounded-xl ${
+                              hideBg ? "object-contain" : "object-cover"
+                            }`}
+                          />
+                        ) : (
+                          <ImageIcon className="size-4 text-slate-400" />
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-slate-900 truncate">{entry.label}</p>
+                        <p className="text-[10px] text-slate-500">
+                          {entry.group} • ID: {entry.id}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <label className="inline-flex items-center gap-1 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white px-2.5 py-1.5 text-[11px] font-bold cursor-pointer shadow-xs">
+                          <Upload className="size-3" />
+                          <span>
+                            {isUploading
+                              ? "আপলোড..."
+                              : hasImg
+                                ? "বদলান"
+                                : "PNG/JPG"}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/*"
+                            disabled={isUploading}
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0] || null
+                              e.target.value = ""
+                              void handleMenuIconUpload(entry.id, entry.label, f)
+                            }}
+                          />
+                        </label>
+
+                        {hasImg && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoveMenuIcon(entry.id, entry.label)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2 py-1.5 text-[11px] font-bold cursor-pointer"
+                            title="ডিফল্ট আইকনে ফিরুন"
+                          >
+                            <Trash2 className="size-3" />
+                            <span>রিসেট</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* ছবির ডিরেক্ট লিংক ও স্বচ্ছ ব্যাকগ্রাউন্ড টগল */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        className={`${smallInp} flex-1 min-w-[180px]`}
+                        placeholder="অথবা ছবির সরাসরি লিংক দিন (https://.../icon.png)"
+                        value={iconData?.url || ""}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          const nextIcons = { ...(cfg.menu.iconImages || {}) }
+                          if (!val.trim()) {
+                            delete nextIcons[entry.id]
+                          } else {
+                            nextIcons[entry.id] = {
+                              url: val,
+                              hideBg: iconData?.hideBg !== undefined ? iconData.hideBg : true,
+                            }
+                          }
+                          setCfg({ ...cfg, menu: { ...cfg.menu, iconImages: nextIcons } })
+                        }}
+                      />
+
+                      {hasImg && (
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer shrink-0 bg-white border border-slate-200 rounded-lg px-2 py-1">
+                          <input
+                            type="checkbox"
+                            checked={hideBg}
+                            onChange={(e) => {
+                              const nextCfg: SiteSettings = {
+                                ...cfg,
+                                menu: {
+                                  ...cfg.menu,
+                                  iconImages: {
+                                    ...(cfg.menu.iconImages || {}),
+                                    [entry.id]: {
+                                      url: iconData!.url,
+                                      hideBg: e.target.checked,
+                                    },
+                                  },
+                                },
+                              }
+                              setCfg(nextCfg)
+                            }}
+                            className="size-3.5 accent-cyan-700"
+                          />
+                          <span>স্বচ্ছ ব্যাকগ্রাউন্ড (বক্স ছাড়া)</span>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+
+              {filteredIconEntries.length === 0 && (
+                <p className="text-xs text-slate-400 text-center py-6">
+                  খোঁজার সাথে মিলছে এমন কোনো মেনু আইটেম পাওয়া যায়নি।
+                </p>
+              )}
+            </div>
+          </div>
+
           <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
             <h3 className="font-bold text-sm text-slate-900 border-b pb-2">
               মেনুবারের স্থায়ী আইটেমসমূহ (সংবাদের ক্যাটাগরি বাদে)
@@ -1471,7 +1758,6 @@ export default function SiteSettingsManager({
               ১. ছবি, পোস্ট ও গ্লোবাল ফিচার সেটিংস
             </h3>
 
-            {/* গঠনতন্ত্র PDF আপলোড ও লিংক বক্স */}
             <div className="p-4 rounded-2xl border border-cyan-200 bg-cyan-50/50 space-y-3">
               <div className="flex items-center justify-between border-b border-cyan-200/60 pb-2">
                 <span className="text-xs font-bold text-cyan-950 flex items-center gap-1.5">
@@ -1757,7 +2043,6 @@ export default function SiteSettingsManager({
             })}
           </div>
 
-          {/* ৩. আমাদের সম্পর্কে (/about) পৃষ্ঠা সম্পাদনা */}
           <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
             <div className="flex items-center gap-2 border-b pb-2">
               <Info className="size-4 text-amber-600" />
@@ -1870,7 +2155,6 @@ export default function SiteSettingsManager({
             </div>
           </div>
 
-          {/* ৪. গঠনতন্ত্র ও আচরণবিধি (/constitution) পৃষ্ঠা সম্পাদনা */}
           <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
             <div className="flex items-center gap-2 border-b pb-2">
               <Scale className="size-4 text-blue-600" />
@@ -1933,7 +2217,6 @@ export default function SiteSettingsManager({
             </div>
           </div>
 
-          {/* ৫. নীতি, স্বচ্ছতা ও নিরাপত্তা (/policies) পৃষ্ঠা সম্পাদনা */}
           <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 space-y-3">
             <div className="flex items-center gap-2 border-b pb-2">
               <ShieldCheck className="size-4 text-emerald-600" />
@@ -2049,7 +2332,6 @@ export default function SiteSettingsManager({
       {/* ==================== ৮. জরুরি সেবা (Emergency Services) ==================== */}
       {subTab === "emergency" && <EmergencyManager token={token} />}
 
-      {/* ফিক্সড/নিচের সেভ বাটন */}
       {subTab !== "emergency" && (
         <div className="sticky bottom-3 z-20 bg-white/95 backdrop-blur p-3 rounded-2xl border border-slate-200 shadow-xl">
           <button type="button" onClick={handleSaveAll} disabled={busy} className={saveBtn}>
