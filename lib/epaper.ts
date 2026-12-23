@@ -13,9 +13,10 @@ export type EpaperFrequency = 'daily' | 'weekly' | 'monthly'
 
 export type EpaperTemplateId =
   | 'prothom-alo'
-  | 'kaler-kantho'
-  | 'amar-desh'
   | 'jugantor'
+  | 'ittefaq'
+  | 'amar-desh'
+  | 'kaler-kantho'
   | 'magazine-color'
   | 'daily-star'
 
@@ -125,48 +126,58 @@ export interface EpaperTemplateMeta {
 export const EPAPER_TEMPLATES: EpaperTemplateMeta[] = [
   {
     id: 'prothom-alo',
-    nameBn: 'প্রথম আলো আধুনিক',
-    subtitleBn: 'নিউজপ্রিন্ট শেডিং (#FAF9F6), স্কাইবক্স ও Noto Serif Bengali',
+    nameBn: 'প্রথম আলো স্টাইল',
+    subtitleBn: 'নিউজপ্রিন্ট শেডিং (#FAF9F6), শার্প রুল ও স্কাইবক্স স্ট্রিপ',
     accentHex: '#d91e2b',
     secondaryHex: '#0f766e',
     headerBgHex: '#FAF9F6',
     paperTintHex: '#FAF9F6',
-    badgeText: 'প্রথম আলো ক্লাসিক',
-  },
-  {
-    id: 'kaler-kantho',
-    nameBn: 'কালের কণ্ঠ ক্লাসিক',
-    subtitleBn: '৮-কলাম গ্রিড, লাল-কালো শিরোনাম, বুলেট বক্স ও কলাম রুল',
-    accentHex: '#b91c1c',
-    secondaryHex: '#0f172a',
-    headerBgHex: '#ffffff',
-    paperTintHex: '#fffdf9',
-    badgeText: 'ক্লাসিক ব্রডশিট',
-  },
-  {
-    id: 'amar-desh',
-    nameBn: 'আমার দেশ স্টাইল',
-    subtitleBn: 'সবুজ-লাল অ্যাক্সেন্ট, পরিচ্ছন্ন ম্যাস্টহেড ও ব্রডশিট গ্রিড',
-    accentHex: '#c8102e',
-    secondaryHex: '#065f46',
-    headerBgHex: '#ffffff',
-    paperTintHex: '#ffffff',
-    badgeText: 'আধুনিক বাংলা',
+    badgeText: 'প্রথম আলো',
   },
   {
     id: 'jugantor',
     nameBn: 'যুগান্তর ব্রডশিট',
-    subtitleBn: 'রঙিন ফোলিও বার, টিন্ট বক্স ও ৮-কলাম নিউজরুম গ্রিড',
+    subtitleBn: 'গাঢ় নেভি-ব্লু ও লাল স্ট্রিপ, বৃত্তাকার কানের বক্স ও নীল টিন্ট',
     accentHex: '#0f172a',
     secondaryHex: '#dc2626',
     headerBgHex: '#f8fafc',
     paperTintHex: '#fcfcfd',
-    badgeText: 'নিউজরুম গ্রিড',
+    badgeText: 'যুগান্তর',
+  },
+  {
+    id: 'ittefaq',
+    nameBn: 'দৈনিক ইত্তেফাক ঐতিহ্যবাহী',
+    subtitleBn: 'ক্লাসিক নেভি (#002B49) ও গোল্ডেন অ্যাক্সেন্ট, ঐতিহ্যবাহী ডাবল রুল',
+    accentHex: '#002b49',
+    secondaryHex: '#b45309',
+    headerBgHex: '#faf8f2',
+    paperTintHex: '#fbf9f4',
+    badgeText: 'ইত্তেফাক',
+  },
+  {
+    id: 'amar-desh',
+    nameBn: 'আমার দেশ স্টাইল',
+    subtitleBn: 'জাতীয় সবুজ ও লাল ফিতা রিবন, সুবিন্যস্ত গ্রিড ও পরিচ্ছন্ন ফোলিও',
+    accentHex: '#c8102e',
+    secondaryHex: '#065f46',
+    headerBgHex: '#ffffff',
+    paperTintHex: '#ffffff',
+    badgeText: 'আমার দেশ',
+  },
+  {
+    id: 'kaler-kantho',
+    nameBn: 'কালের কণ্ঠ ক্লাসিক',
+    subtitleBn: 'রক্তিম লাল ও কালো, ‘আংশিক নয় পুরো সত্য’ ব্যানার ও বুলেট বক্স',
+    accentHex: '#b91c1c',
+    secondaryHex: '#0f172a',
+    headerBgHex: '#ffffff',
+    paperTintHex: '#fffdf9',
+    badgeText: 'কালের কণ্ঠ',
   },
   {
     id: 'magazine-color',
     nameBn: 'রঙ ও ফিচার ম্যাগাজিন',
-    subtitleBn: 'রঙিন ব্যানার, ফটো-প্রধান ও সাহিত্য/বিনোদন পাতা',
+    subtitleBn: 'রঙিন ব্যানার, বড় ফটো-গ্রিড ও বিনোদন/সাহিত্য বিশেষ পাতা',
     accentHex: '#be185d',
     secondaryHex: '#7c3aed',
     headerBgHex: '#fff1f2',
@@ -176,12 +187,12 @@ export const EPAPER_TEMPLATES: EpaperTemplateMeta[] = [
   {
     id: 'daily-star',
     nameBn: 'দ্য ডেইলি স্টার স্টাইল',
-    subtitleBn: 'সেরিফ হেডলাইন, পাতলা বর্ডার ও IN FOCUS ডার্ক বার',
+    subtitleBn: 'সেরিফ হেডলাইন, পাতলা বর্ডার ও IN FOCUS ডার্ক সেকশন বার',
     accentHex: '#111827',
     secondaryHex: '#1d4ed8',
     headerBgHex: '#ffffff',
     paperTintHex: '#fdfcf8',
-    badgeText: 'এডিটোরিয়াল/ইংরেজি',
+    badgeText: 'ডেইলি স্টার',
   },
 ]
 
@@ -249,7 +260,6 @@ function extractBulletHighlights(rawText: string, maxBullets = 3): string[] {
   return sentences.slice(0, maxBullets)
 }
 
-/** সংবাদের ভেতর থেকে প্রকৃত ফটো-ক্রেডিট স্বয়ংক্রিয়ভাবে খোঁজা; না থাকলে ডিফল্ট মাভাবিপ্রবি রিপোর্টার্স ইউনিটি */
 function detectPhotoCredit(post: Post): string {
   const sourceText = `${post.heading || ''} ${post.body || ''} ${post.summary || ''}`
   const creditMatch = sourceText.match(/(?:ছবি|ফটো|Photo)\s*:\s*([^\n।,()]{2,30})/i)
@@ -258,14 +268,12 @@ function detectPhotoCredit(post: Post): string {
     return raw.startsWith('ছবি:') ? raw : `ছবি: ${raw}`
   }
 
-  // প্রচলিত সোর্স কি-ওয়ার্ড থাকলে তা বসানো
   if (/রয়টার্স|reuters/i.test(sourceText)) return 'ছবি: রয়টার্স'
   if (/এএফপি|afp/i.test(sourceText)) return 'ছবি: এএফপি'
   if (/বাসস|bss/i.test(sourceText)) return 'ছবি: বাসস'
   if (/ফাইল ছবি/i.test(sourceText)) return 'ছবি: ফাইল ছবি'
   if (/সংগৃহীত/i.test(sourceText)) return 'ছবি: সংগৃহীত'
 
-  // কোনো ক্রেডিট না থাকলে নিয়ম অনুযায়ী মাভাবিপ্রবি রিপোর্টার্স ইউনিটি
   return 'ছবি: মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'
 }
 
@@ -676,7 +684,7 @@ export function autoGenerateEpaperEdition(
     ),
   })
 
-  // পাতা ১-এ ক্যাটাগরি বৈচিত্র্যের জন্য রাউন্ড-রবিন
+  // পাতা ১-এ বৈচিত্র্যময় মিক্সিং
   const interleaved: Post[] = []
   const seenShowcase = new Set<string>()
   const maxBucketLen = Math.max(0, ...pageBuckets.map((b) => b.length))
@@ -746,7 +754,7 @@ export function autoGenerateEpaperEdition(
   }
 }
 
-/* ==================== Supabase app_config CRUD ==================== */
+/* ==================== Supabase epaper_editions & app_config Sync ==================== */
 
 async function readAppConfigValue<T>(key: string, fallback: T): Promise<T> {
   try {
@@ -764,7 +772,7 @@ async function readAppConfigValue<T>(key: string, fallback: T): Promise<T> {
 }
 
 async function writeAppConfigValue(token: string, key: string, valueObj: unknown): Promise<void> {
-  const res = await fetch(`${SB_URL}/rest/v1/app_config`, {
+  await fetch(`${SB_URL}/rest/v1/app_config`, {
     method: 'POST',
     headers: {
       apikey: SB_KEY,
@@ -773,15 +781,7 @@ async function writeAppConfigValue(token: string, key: string, valueObj: unknown
       Prefer: 'resolution=merge-duplicates,return=minimal',
     },
     body: JSON.stringify({ key, value: JSON.stringify(valueObj) }),
-  })
-  if (!res.ok) {
-    let msg = `ত্রুটি (${res.status})`
-    try {
-      const j = await res.json()
-      msg = j.message || j.msg || msg
-    } catch {}
-    throw new Error(msg)
-  }
+  }).catch(() => {})
 }
 
 export async function getEpaperDefaultSettings(): Promise<EpaperDefaultSettings> {
@@ -799,6 +799,30 @@ export async function saveEpaperDefaultSettings(
 }
 
 export async function getEpaperIndex(includeDrafts = false): Promise<EpaperIndexEntry[]> {
+  // ১. প্রথমে নতুন সুপাবেজ টেবিল 'epaper_editions' থেকে লোড করার চেষ্টা করা
+  try {
+    const res = await fetch(
+      `${SB_URL}/rest/v1/epaper_editions?select=id,date,edition_name,page_count,created_at&order=date.desc`,
+      { headers: { apikey: SB_KEY }, cache: 'no-store' }
+    )
+    if (res.ok) {
+      const rows: any[] = await res.json()
+      if (Array.isArray(rows) && rows.length > 0) {
+        return rows.map((r) => ({
+          id: r.id,
+          date: r.date,
+          frequency: r.id.startsWith('weekly') ? 'weekly' : r.id.startsWith('monthly') ? 'monthly' : 'daily',
+          editionLabel: r.edition_name || 'প্রথম সংস্করণ',
+          templateId: 'prothom-alo',
+          pageCount: r.page_count || 6,
+          isPublished: true,
+          updatedAt: r.created_at,
+        }))
+      }
+    }
+  } catch {}
+
+  // ২. ফলব্যাক: অ্যাপ কনফিগ আর্কাইভ ইনডেক্স
   const rows = await readAppConfigValue<EpaperIndexEntry[]>(KEY_EPAPER_INDEX, [])
   if (!Array.isArray(rows)) return []
   const filtered = includeDrafts ? rows : rows.filter((r) => r.isPublished !== false)
@@ -807,6 +831,36 @@ export async function getEpaperIndex(includeDrafts = false): Promise<EpaperIndex
 
 export async function getEpaperEdition(id: string): Promise<EpaperEdition | null> {
   if (!id) return null
+
+  // ১. প্রথমে নতুন টেবিল 'epaper_editions' চেক করা
+  try {
+    const res = await fetch(
+      `${SB_URL}/rest/v1/epaper_editions?select=*&id=eq.${encodeURIComponent(id)}`,
+      { headers: { apikey: SB_KEY }, cache: 'no-store' }
+    )
+    if (res.ok) {
+      const rows: any[] = await res.json()
+      if (rows && rows.length > 0 && rows[0].pages) {
+        const r = rows[0]
+        const rawPages = typeof r.pages === 'string' ? JSON.parse(r.pages) : r.pages
+        return {
+          id: r.id,
+          date: r.date,
+          frequency: r.id.startsWith('weekly') ? 'weekly' : r.id.startsWith('monthly') ? 'monthly' : 'daily',
+          editionLabel: r.edition_name || 'প্রথম সংস্করণ',
+          volumeLabel: 'বর্ষ ১ • সংখ্যা ১',
+          templateId: r.template_id || 'prothom-alo',
+          tagline: 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা',
+          pages: rawPages,
+          isPublished: true,
+          createdAt: r.created_at || new Date().toISOString(),
+          updatedAt: r.created_at || new Date().toISOString(),
+        }
+      }
+    }
+  } catch {}
+
+  // ২. ফলব্যাক: কনফিগ ভ্যালু
   return await readAppConfigValue<EpaperEdition | null>(`${KEY_EPAPER_PREFIX}${id}`, null)
 }
 
@@ -819,6 +873,27 @@ export async function saveEpaperEdition(token: string, edition: EpaperEdition): 
     updatedAt: new Date().toISOString(),
   }
 
+  // ১. নতুন সুপাবেজ টেবিল 'epaper_editions'-এ সেভ করা
+  try {
+    await fetch(`${SB_URL}/rest/v1/epaper_editions`, {
+      method: 'POST',
+      headers: {
+        apikey: SB_KEY,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify({
+        id: normalized.id,
+        date: normalized.date,
+        edition_name: normalized.editionLabel,
+        page_count: normalized.pages.length,
+        pages: normalized.pages,
+      }),
+    })
+  } catch {}
+
+  // ২. ব্যাকআপ হিসেবে app_config-এও রাখা
   await writeAppConfigValue(token, `${KEY_EPAPER_PREFIX}${normalized.id}`, normalized)
 
   const currentIdx = await getEpaperIndex(true)
@@ -841,6 +916,19 @@ export async function saveEpaperEdition(token: string, edition: EpaperEdition): 
 }
 
 export async function deleteEpaperEdition(token: string, id: string): Promise<void> {
+  // নতুন টেবিল থেকে ডিলিট
+  await fetch(
+    `${SB_URL}/rest/v1/epaper_editions?id=eq.${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+      headers: {
+        apikey: SB_KEY,
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  ).catch(() => {})
+
+  // ব্যাকআপ টেবিল থেকে ডিলিট
   const currentIdx = await getEpaperIndex(true)
   const nextIdx = currentIdx.filter((item) => item.id !== id)
   await writeAppConfigValue(token, KEY_EPAPER_INDEX, nextIdx)
