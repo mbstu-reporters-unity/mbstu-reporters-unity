@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Clock, Newspaper, Quote } from 'lucide-react'
+import { Clock, Newspaper, Quote, User } from 'lucide-react'
 import {
   formatEpaperMastheadDates,
   getEpaperCornerInfo,
@@ -44,11 +44,15 @@ function highlightBoxClasses(color?: EpaperHighlightColor, templateId?: EpaperTe
         ? 'bg-[#e0f2fe] border-[#0284c7] text-[#0c4a6e]'
         : 'bg-[#eff6ff] border-[#3b82f6] text-[#1A1A1A]'
     case 'amber':
-      return 'bg-[#FFFBEB] border-[#d97706] text-[#451a03]'
+      return templateId === 'ittefaq'
+        ? 'bg-[#fef9c3]/90 border-[#b45309] text-[#451a03]'
+        : 'bg-[#FFFBEB] border-[#d97706] text-[#451a03]'
     case 'rose':
       return 'bg-[#FFF1F2] border-[#e11d48] text-[#881337]'
     case 'emerald':
-      return 'bg-[#ECFDF5] border-[#059669] text-[#064e3b]'
+      return templateId === 'amar-desh'
+        ? 'bg-[#ECFDF5] border-[#065f46] text-[#064e3b]'
+        : 'bg-[#ECFDF5] border-[#059669] text-[#064e3b]'
     case 'slate':
       return 'bg-[#F1F5F9] border-[#475569] text-[#0f172a]'
     default:
@@ -64,10 +68,11 @@ function getHeadlineColor(
   if (isBox) return 'inherit'
   const isLead = span === 'lead'
   const isSecond = span === 'second-lead'
-  if (templateId === 'prothom-alo') return isLead ? '#1A1A1A' : isSecond ? '#b91c1c' : '#1A1A1A'
-  if (templateId === 'kaler-kantho') return isLead ? '#1A1A1A' : isSecond ? '#b91c1c' : '#1A1A1A'
+  if (templateId === 'prothom-alo') return isLead ? '#1A1A1A' : isSecond ? '#d91e2b' : '#1A1A1A'
+  if (templateId === 'jugantor') return isLead ? '#0f172a' : isSecond ? '#dc2626' : '#111827'
+  if (templateId === 'ittefaq') return isLead ? '#002b49' : isSecond ? '#b45309' : '#002b49'
   if (templateId === 'amar-desh') return isLead ? '#c8102e' : isSecond ? '#065f46' : '#1A1A1A'
-  if (templateId === 'jugantor') return isLead ? '#1A1A1A' : isSecond ? '#991b1b' : '#1A1A1A'
+  if (templateId === 'kaler-kantho') return isLead ? '#1A1A1A' : isSecond ? '#b91c1c' : '#1A1A1A'
   if (templateId === 'magazine-color') return isLead ? '#9d174d' : '#4c1d95'
   return '#1A1A1A'
 }
@@ -82,7 +87,11 @@ function renderMasthead(
   onJumpToPage?: (pageIdx: number) => void
 ) {
   const tpl = getTemplateMeta(activeTemplate)
+  const isJugantor = activeTemplate === 'jugantor'
+  const isIttefaq = activeTemplate === 'ittefaq'
   const isAmarDesh = activeTemplate === 'amar-desh'
+  const isKalerKantho = activeTemplate === 'kaler-kantho'
+  const isProthomAlo = activeTemplate === 'prothom-alo'
 
   const skyboxEntries = edition.pages
     .filter((pg) => pg.pageNumber > 1 && pg.items.length > 0)
@@ -95,8 +104,13 @@ function renderMasthead(
   return (
     <header
       style={{ backgroundColor: tpl.headerBgHex }}
-      className="border-b-[3px] border-double border-slate-900 pb-2 mb-2.5"
+      className={`pb-2 mb-2.5 ${
+        isIttefaq
+          ? 'border-b-[4px] border-double border-[#002b49]'
+          : 'border-b-[3px] border-double border-slate-900'
+      }`}
     >
+      {/* ১. আমার দেশ রিবন স্ট্রিপ */}
       {isAmarDesh && (
         <div className="h-1.5 w-full mb-1.5 flex">
           <div className="flex-1 bg-[#065f46]" />
@@ -105,12 +119,36 @@ function renderMasthead(
         </div>
       )}
 
+      {/* ২. যুগান্তর টপ ব্যানার স্ট্রিপ */}
+      {isJugantor && (
+        <div className="bg-[#0f172a] text-white px-3 py-1 mb-1.5 flex items-center justify-between text-[10px] font-bold">
+          <span className="text-red-400">সত্যের সন্ধানে নির্ভীক</span>
+          <span>{dates.fullLineBn}</span>
+          <span className="bg-red-600 px-1.5 py-0.2 rounded-xs">আজকের সংখ্যা</span>
+        </div>
+      )}
+
+      {/* ৩. ইত্তেফাক ক্লাসিক ঐতিহ্যবাহী হেডার স্ট্রিপ */}
+      {isIttefaq && (
+        <div className="border-b border-[#002b49] pb-0.5 mb-1.5 flex items-center justify-between text-[10px] font-bold text-[#002b49]">
+          <span>প্রতিষ্ঠাতা সম্পাদক: তফাজ্জল হোসেন মানিক মিয়া</span>
+          <span>ঐতিহ্যের প্রতীক • সত্য প্রকাশে অবিচল</span>
+          <span>{dates.fullLineBn}</span>
+        </div>
+      )}
+
       {/* মূল মাস্টহেড অংশ */}
       <div className="flex items-stretch justify-between gap-3 py-1">
         {/* বাম কানের বক্স */}
         <div
-          className={`w-48 shrink-0 border border-slate-500 bg-white/80 text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
+          className={`w-48 shrink-0 text-[10.5px] leading-snug flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
+          } ${
+            isJugantor
+              ? 'border-2 border-red-600 rounded-lg p-2 bg-white'
+              : isIttefaq
+                ? 'border border-[#002b49] bg-[#faf8f2] p-2'
+                : 'border border-slate-500 bg-white/80'
           }`}
         >
           <div
@@ -130,9 +168,19 @@ function renderMasthead(
 
         {/* কেন্দ্রের প্রধান শিরোনাম ও স্লোগান */}
         <div className="flex-1 text-center flex flex-col items-center justify-center px-2">
-          <p className="text-[11px] font-semibold text-slate-700 tracking-wide mb-1">
-            {edition.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা'}
-          </p>
+          {isKalerKantho ? (
+            <p className="text-[11px] font-black tracking-wide text-[#b91c1c] mb-0.5 border-b-2 border-[#b91c1c] pb-0.5">
+              আংশিক নয় পুরো সত্য
+            </p>
+          ) : isJugantor ? (
+            <p className="text-[11px] font-black tracking-wide text-[#0f172a] mb-0.5">
+              সত্যের সন্ধানে নির্ভীক
+            </p>
+          ) : (
+            <p className="text-[11px] font-semibold text-slate-700 tracking-wide mb-1">
+              {edition.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা'}
+            </p>
+          )}
 
           <div className="inline-flex items-center justify-center gap-2.5 my-0.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -144,7 +192,7 @@ function renderMasthead(
             <h1
               style={{
                 fontFamily: SERIF_STACK,
-                color: '#1A1A1A',
+                color: isIttefaq ? '#002b49' : isJugantor ? '#0f172a' : '#1A1A1A',
               }}
               className={`font-black tracking-tight leading-none ${
                 isMobileReader ? 'text-2xl sm:text-4xl' : 'text-[50px]'
@@ -154,16 +202,28 @@ function renderMasthead(
             </h1>
           </div>
 
-          {/* একক ডেটলাইন */}
-          <div className="w-full border-t border-slate-400 mt-1.5 pt-1 text-[11px] font-bold text-slate-800">
+          {/* একক ডেটলাইন (কোনো ডুপ্লিকেট তারিখ নেই) */}
+          <div
+            className={`w-full mt-1.5 pt-1 text-[11px] font-bold ${
+              isIttefaq
+                ? 'border-t-2 border-[#002b49] text-[#002b49]'
+                : 'border-t border-slate-400 text-slate-800'
+            }`}
+          >
             {dates.fullLineBn}
           </div>
         </div>
 
         {/* ডান কানের বক্স */}
         <div
-          className={`w-48 shrink-0 border border-slate-500 bg-white/80 text-right text-[10.5px] leading-snug text-[#1A1A1A] flex-col justify-between ${
+          className={`w-48 shrink-0 text-right text-[10.5px] leading-snug flex-col justify-between ${
             isMobileReader ? 'hidden sm:flex' : 'flex'
+          } ${
+            isJugantor
+              ? 'border-2 border-red-600 rounded-lg p-2 bg-white'
+              : isIttefaq
+                ? 'border border-[#002b49] bg-[#faf8f2] p-2'
+                : 'border border-slate-500 bg-white/80'
           }`}
         >
           <div
@@ -248,6 +308,8 @@ function renderInnerHeader(
 ) {
   const tpl = getTemplateMeta(activeTemplate)
   const isMagazine = activeTemplate === 'magazine-color' || page.layout === 'feature'
+  const isJugantor = activeTemplate === 'jugantor'
+  const isIttefaq = activeTemplate === 'ittefaq'
 
   if (isMagazine) {
     return (
@@ -273,7 +335,15 @@ function renderInnerHeader(
   }
 
   return (
-    <header className="mb-2.5 border-b-2 border-slate-900 pb-1.5">
+    <header
+      className={`mb-2.5 pb-1.5 ${
+        isIttefaq
+          ? 'border-b-2 border-[#002b49]'
+          : isJugantor
+            ? 'border-b-2 border-red-600'
+            : 'border-b-2 border-slate-900'
+      }`}
+    >
       <div className="flex items-center justify-between text-xs font-bold text-[#1A1A1A]">
         {/* বামে: পাতা নম্বর ও বিভাগের শিরোনাম */}
         <div className="flex items-center gap-2">
@@ -286,7 +356,7 @@ function renderInnerHeader(
           <h2
             style={{
               fontFamily: SERIF_STACK,
-              color: '#1A1A1A',
+              color: isIttefaq ? '#002b49' : isJugantor ? '#0f172a' : '#1A1A1A',
             }}
             className="text-[20px] font-black leading-none"
           >
@@ -299,7 +369,7 @@ function renderInnerHeader(
           {dates.weekdayBn}, {dates.gregorianBn} • {dates.bengaliBn}
         </span>
 
-        {/* ডানে: লোগো ও পত্রিকার নাম */}
+        {/* ডানে: পরিচ্ছন্ন একক লোগো ও নাম */}
         <div className="inline-flex items-center gap-1.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -307,7 +377,10 @@ function renderInnerHeader(
             alt=""
             className="size-5 object-contain shrink-0"
           />
-          <span style={{ fontFamily: SERIF_STACK }} className="text-sm font-black text-[#1A1A1A]">
+          <span
+            style={{ fontFamily: SERIF_STACK, color: isIttefaq ? '#002b49' : '#1A1A1A' }}
+            className="text-sm font-black"
+          >
             {orgNameBn}
           </span>
         </div>
@@ -528,7 +601,7 @@ function ArticleCell({
           {item.title}
         </h3>
 
-        {/* স্বয়ংক্রিয় ব্যাকগ্রাউন্ড গ্রেডিয়েন্ট শেডসহ উপশিরোনাম */}
+        {/* উপশিরোনামে স্বয়ংক্রিয় দৃষ্টিনন্দন ব্যাকগ্রাউন্ড গ্রেডিয়েন্ট শেড */}
         {item.subtitle && (
           <div
             className="my-2 px-3 py-1.5 border-l-4 text-[12px] font-bold leading-snug rounded-r"
@@ -873,6 +946,8 @@ function BroadsheetPaperInner({
             onJumpToPage
           )
         : renderInnerHeader(activeTemplate, page, orgNameBn, orgLogoUrl, dates)}
+
+      {/* ২য় পাতার শুরুর সেই কৃত্রিম ব্যানার সম্পূর্ণ অনুপস্থিত */}
 
       {page.items.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-slate-400 text-slate-500">
