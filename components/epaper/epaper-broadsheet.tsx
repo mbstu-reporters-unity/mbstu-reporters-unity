@@ -17,6 +17,7 @@ import {
 import { toBnDigits } from '@/lib/calendar-engine'
 
 const BROADSHEET_BASE_WIDTH = 1120
+const SAFE_A4_PRINT_HEIGHT_PX = 1015
 const SERIF_STACK = "'Noto Serif Bengali', 'SolaimanLipi', Georgia, serif"
 
 function isDarkHexColor(hex?: string | null): boolean {
@@ -135,7 +136,7 @@ function hasGridCollision(items: EpaperArticleItem[]): boolean {
     const rs = it.gridRowStart
     const rspan = it.gridRowSpan || 1
     for (let r = rs; r < rs + rspan; r++) {
-      for (let c = cs; c < cs + cspan; c++) {
+      for (let c = cs; c < c + cspan; c++) {
         const key = `${r}-${c}`
         if (occupied.has(key)) return true
         occupied.add(key)
@@ -447,6 +448,7 @@ function VisualShowcaseCard({
   item,
   activeTemplate,
   variant,
+  isPageTwo = false,
   horizontalBanner = false,
   onSelectArticle,
   onJumpToPage,
@@ -454,6 +456,7 @@ function VisualShowcaseCard({
   item: EpaperArticleItem
   activeTemplate: EpaperTemplateId
   variant: 'lead' | 'second-lead' | 'box' | 'grid'
+  isPageTwo?: boolean
   horizontalBanner?: boolean
   onSelectArticle?: (item: EpaperArticleItem) => void
   onJumpToPage?: (pageIdx: number) => void
@@ -509,7 +512,7 @@ function VisualShowcaseCard({
             <img
               src={item.imageUrl}
               alt={item.title}
-              style={{ height: item.imageHeightPx ? `${item.imageHeightPx}px` : '128px' }}
+              style={{ height: item.imageHeightPx ? `${item.imageHeightPx}px` : '145px' }}
               className={`block w-full ${fitCls}`}
             />
             {item.photoCredit && (
@@ -622,8 +625,12 @@ function VisualShowcaseCard({
                       : isLead
                         ? '100%'
                         : isSecond
-                          ? '150px'
-                          : '125px',
+                          ? isPageTwo
+                            ? '165px'
+                            : '150px'
+                          : isPageTwo
+                            ? '145px'
+                            : '125px',
                   }}
                   className={`block w-full ${fitCls} ${
                     isLead && !item.imageHeightPx ? 'flex-1 min-h-[260px] max-h-[450px]' : ''
@@ -654,7 +661,11 @@ function VisualShowcaseCard({
                   src={item.imageUrl}
                   alt={item.title}
                   style={{
-                    height: item.imageHeightPx ? `${item.imageHeightPx}px` : '125px',
+                    height: item.imageHeightPx
+                      ? `${item.imageHeightPx}px`
+                      : isPageTwo
+                        ? '155px'
+                        : '125px',
                   }}
                   className={`block w-full ${fitCls}`}
                 />
@@ -765,7 +776,6 @@ function ArticleCell({
     )
   }
 
-  // একক আর্টিকেল পুরো প্রস্থ জুড়ে (যাতে শেষের অংশ ফাঁকা না থাকে)
   if (horizontalFull && !isMobileReader) {
     const useMultiCol = bodyText.length > 750
     return (
@@ -834,7 +844,6 @@ function ArticleCell({
     )
   }
 
-  // ১. লিড নিউজ
   if (isLead && !isMobileReader) {
     const hasRightMedia = Boolean(item.imageUrl || (item.highlights && item.highlights.length > 0))
     const [firstChar, restExcerpt] = getFirstBengaliGrapheme(bodyText)
@@ -982,7 +991,6 @@ function ArticleCell({
     )
   }
 
-  // ২. সাধারণ কলাম / সেকেন্ড লিড / শেডেড বক্স
   const useFloatedThumb = !isMobileReader && !isSecondLead && !isBox && Boolean(inColumnFlow)
 
   return (
@@ -1186,7 +1194,6 @@ function CustomGridPageView({
   const tpl = getTemplateMeta(activeTemplate)
   const cols = Math.max(2, Math.min(12, page.gridColumns || 8))
 
-  // যদি কাস্টম গ্রিডে কোনো কার্ডের মধ্যে ওভারল্যাপ থাকে, স্বয়ংক্রিয়ভাবে ২ডি গ্রিডে ঠিক করে বসানো
   const safeItems = useMemo(() => {
     if (!hasGridCollision(page.items)) return page.items
     return packItemsIntoGrid(page.items, cols).items
@@ -1403,6 +1410,7 @@ function BroadsheetPaperInner({
   const dates = formatEpaperMastheadDates(edition.date)
   const corner = useMemo(() => getEpaperCornerInfo(edition.date), [edition.date])
   const isFrontPage = page.pageNumber === 1
+  const isPageTwo = page.pageNumber === 2
   const isBackPage = page.layout === 'back' || page.pageNumber === edition.pages.length
   const isEditorial = page.layout === 'editorial'
 
@@ -1497,6 +1505,78 @@ function BroadsheetPaperInner({
 
   const otherPagesIndex = edition.pages.filter((p) => p.pageNumber !== 1).slice(0, 7)
 
+  const renderBottomThreeBoxes = (boxTitle = 'ভেতরের পাতায় কী থাকছে') => (
+    <div
+      className={`grid gap-2.5 pt-2 border-t-2 border-slate-900 ${
+        isMobileReader ? 'grid-cols-1' : 'grid-cols-3'
+      }`}
+    >
+      <div className="border border-emerald-800/50 bg-emerald-50/75 p-1.5 text-[10px]">
+        <p
+          style={{ backgroundColor: '#065f46' }}
+          className="hero-daylight-dark-surface text-white font-black text-center py-0.5 mb-1 text-[10px]"
+        >
+          নামাজের সময়সূচি (সন্তোষ, টাঙ্গাইল)
+        </p>
+        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-bold text-[#1A1A1A]">
+          {corner.prayerTimes.map((pt) => (
+            <div
+              key={pt.label}
+              className="flex justify-between border-b border-emerald-300/80 py-0.5"
+            >
+              <span>{pt.label}</span>
+              <span className="text-emerald-900">{pt.time}</span>
+            </div>
+          ))}
+          <div className="flex justify-between border-b border-emerald-300/80 py-0.5">
+            <span>সূর্যোদয়</span>
+            <span className="text-amber-800">{corner.sunrise}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="border border-slate-500 bg-white/80 p-1.5 text-[10px]">
+        <p
+          style={{ backgroundColor: tpl.accentHex }}
+          className="hero-daylight-dark-surface text-white font-black text-center py-0.5 mb-1 text-[10px]"
+        >
+          {boxTitle}
+        </p>
+        <ul className="space-y-0.5 font-bold text-[#1A1A1A]">
+          {otherPagesIndex.map((pg) => (
+            <li
+              key={pg.id}
+              className="flex justify-between gap-1 truncate border-b border-slate-300 pb-0.5 last:border-0"
+            >
+              <span className="truncate">{pg.sectionTitle}</span>
+              <span style={{ color: tpl.accentHex }} className="shrink-0">
+                পৃষ্ঠা {toBnDigits(pg.pageNumber)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="border border-slate-500 bg-amber-50/55 p-1.5 text-[10px] flex flex-col justify-between text-[#1A1A1A]">
+        <div>
+          <p
+            className="font-black text-[10.5px] flex items-center gap-1"
+            style={{ color: tpl.secondaryHex }}
+          >
+            <Clock className="size-3" />
+            <span>{orgNameBn}</span>
+          </p>
+          <p className="mt-0.5 font-normal leading-snug text-slate-700">
+            মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়ের সাংবাদিকদের ডিজিটাল ও মুদ্রিত সংস্করণ।
+          </p>
+        </div>
+        <p className="mt-1 pt-1 border-t border-amber-300 font-bold text-[9.5px] text-slate-700">
+          কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, সন্তোষ, টাঙ্গাইল
+        </p>
+      </div>
+    </div>
+  )
+
   return (
     <div
       style={{ backgroundColor: tpl.paperTintHex, color: '#1A1A1A' }}
@@ -1554,6 +1634,7 @@ function BroadsheetPaperInner({
                   item={effectiveLead}
                   activeTemplate={activeTemplate}
                   variant="lead"
+                  isPageTwo={isPageTwo}
                   onSelectArticle={onSelectArticle}
                   onJumpToPage={onJumpToPage}
                 />
@@ -1576,6 +1657,7 @@ function BroadsheetPaperInner({
                       item={secondLeadItem}
                       activeTemplate={activeTemplate}
                       variant="second-lead"
+                      isPageTwo={isPageTwo}
                       onSelectArticle={onSelectArticle}
                       onJumpToPage={onJumpToPage}
                     />
@@ -1588,6 +1670,7 @@ function BroadsheetPaperInner({
                       item={box}
                       activeTemplate={activeTemplate}
                       variant="box"
+                      isPageTwo={isPageTwo}
                       onSelectArticle={onSelectArticle}
                       onJumpToPage={onJumpToPage}
                     />
@@ -1640,6 +1723,7 @@ function BroadsheetPaperInner({
                             item={item}
                             activeTemplate={activeTemplate}
                             variant="grid"
+                            isPageTwo={isPageTwo}
                             horizontalBanner={!isMobileReader && count === 1}
                             onSelectArticle={onSelectArticle}
                             onJumpToPage={onJumpToPage}
@@ -1653,81 +1737,11 @@ function BroadsheetPaperInner({
             </div>
           )}
 
-          {isFrontPage && (
-            <div
-              className={`grid gap-2.5 pt-2 border-t-2 border-slate-900 ${
-                isMobileReader ? 'grid-cols-1' : 'grid-cols-3'
-              }`}
-            >
-              <div className="border border-emerald-800/50 bg-emerald-50/75 p-1.5 text-[10px]">
-                <p
-                  style={{ backgroundColor: '#065f46' }}
-                  className="hero-daylight-dark-surface text-white font-black text-center py-0.5 mb-1 text-[10px]"
-                >
-                  নামাজের সময়সূচি (সন্তোষ, টাঙ্গাইল)
-                </p>
-                <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-bold text-[#1A1A1A]">
-                  {corner.prayerTimes.map((pt) => (
-                    <div
-                      key={pt.label}
-                      className="flex justify-between border-b border-emerald-300/80 py-0.5"
-                    >
-                      <span>{pt.label}</span>
-                      <span className="text-emerald-900">{pt.time}</span>
-                    </div>
-                  ))}
-                  <div className="flex justify-between border-b border-emerald-300/80 py-0.5">
-                    <span>সূর্যোদয়</span>
-                    <span className="text-amber-800">{corner.sunrise}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="border border-slate-500 bg-white/80 p-1.5 text-[10px]">
-                <p
-                  style={{ backgroundColor: tpl.accentHex }}
-                  className="hero-daylight-dark-surface text-white font-black text-center py-0.5 mb-1 text-[10px]"
-                >
-                  ভেতরের পাতায় কী থাকছে
-                </p>
-                <ul className="space-y-0.5 font-bold text-[#1A1A1A]">
-                  {otherPagesIndex.map((pg) => (
-                    <li
-                      key={pg.id}
-                      className="flex justify-between gap-1 truncate border-b border-slate-300 pb-0.5 last:border-0"
-                    >
-                      <span className="truncate">{pg.sectionTitle}</span>
-                      <span style={{ color: tpl.accentHex }} className="shrink-0">
-                        পৃষ্ঠা {toBnDigits(pg.pageNumber)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="border border-slate-500 bg-amber-50/55 p-1.5 text-[10px] flex flex-col justify-between text-[#1A1A1A]">
-                <div>
-                  <p
-                    className="font-black text-[10.5px] flex items-center gap-1"
-                    style={{ color: tpl.secondaryHex }}
-                  >
-                    <Clock className="size-3" />
-                    <span>{orgNameBn}</span>
-                  </p>
-                  <p className="mt-0.5 font-normal leading-snug text-slate-700">
-                    মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়ের সাংবাদিকদের ডিজিটাল ও মুদ্রিত সংস্করণ।
-                  </p>
-                </div>
-                <p className="mt-1 pt-1 border-t border-amber-300 font-bold text-[9.5px] text-slate-700">
-                  কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, সন্তোষ, টাঙ্গাইল
-                </p>
-              </div>
-            </div>
-          )}
+          {(isFrontPage || (isPageTwo && allRegularItems.length <= 6)) &&
+            renderBottomThreeBoxes('ভেতরের পাতায় কী থাকছে')}
         </div>
       ) : isEditorial ? (
         <div className="space-y-2.5">
-          {/* সম্পাদকীয় বিভাগ ব্যানার (পুরো প্রস্থ জুড়ে, তাই বাম পাশে লম্বা ফাঁকা থাকবে না) */}
           <aside className="bg-amber-50/85 border border-amber-400 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
             <span
               style={{ fontFamily: SERIF_STACK, color: tpl.accentHex }}
@@ -1993,77 +2007,7 @@ function BroadsheetPaperInner({
               </div>
             ))}
 
-          {isBackPage && (
-            <div
-              className={`grid gap-2.5 pt-2 border-t-2 border-slate-900 ${
-                isMobileReader ? 'grid-cols-1' : 'grid-cols-3'
-              }`}
-            >
-              <div className="border border-emerald-800/50 bg-emerald-50/75 p-1.5 text-[10px]">
-                <p
-                  style={{ backgroundColor: '#065f46' }}
-                  className="hero-daylight-dark-surface text-white font-black text-center py-0.5 mb-1 text-[10px]"
-                >
-                  নামাজের সময়সূচি (সন্তোষ, টাঙ্গাইল)
-                </p>
-                <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-bold text-[#1A1A1A]">
-                  {corner.prayerTimes.map((pt) => (
-                    <div
-                      key={pt.label}
-                      className="flex justify-between border-b border-emerald-300/80 py-0.5"
-                    >
-                      <span>{pt.label}</span>
-                      <span className="text-emerald-900">{pt.time}</span>
-                    </div>
-                  ))}
-                  <div className="flex justify-between border-b border-emerald-300/80 py-0.5">
-                    <span>সূর্যোদয়</span>
-                    <span className="text-amber-800">{corner.sunrise}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="border border-slate-500 bg-white/80 p-1.5 text-[10px]">
-                <p
-                  style={{ backgroundColor: tpl.accentHex }}
-                  className="hero-daylight-dark-surface text-white font-black text-center py-0.5 mb-1 text-[10px]"
-                >
-                  সব পাতার সূচি
-                </p>
-                <ul className="space-y-0.5 font-bold text-[#1A1A1A]">
-                  {edition.pages.slice(0, 6).map((pg) => (
-                    <li
-                      key={pg.id}
-                      className="flex justify-between gap-1 truncate border-b border-slate-300 pb-0.5 last:border-0"
-                    >
-                      <span className="truncate">{pg.sectionTitle}</span>
-                      <span style={{ color: tpl.accentHex }} className="shrink-0">
-                        পৃষ্ঠা {toBnDigits(pg.pageNumber)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="border border-slate-500 bg-amber-50/55 p-1.5 text-[10px] flex flex-col justify-between text-[#1A1A1A]">
-                <div>
-                  <p
-                    className="font-black text-[10.5px] flex items-center gap-1"
-                    style={{ color: tpl.secondaryHex }}
-                  >
-                    <Clock className="size-3" />
-                    <span>{orgNameBn}</span>
-                  </p>
-                  <p className="mt-0.5 font-normal leading-snug text-slate-700">
-                    মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়ের সাংবাদিকদের ডিজিটাল ও মুদ্রিত সংস্করণ।
-                  </p>
-                </div>
-                <p className="mt-1 pt-1 border-t border-amber-300 font-bold text-[9.5px] text-slate-700">
-                  কক্ষ ২১৪, ছাত্র কল্যাণ ভবন, সন্তোষ, টাঙ্গাইল
-                </p>
-              </div>
-            </div>
-          )}
+          {isBackPage && renderBottomThreeBoxes('সব পাতার সূচি')}
         </div>
       )}
 
@@ -2107,11 +2051,33 @@ export function EpaperBroadsheet({
 }) {
   const outerRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
+  const printSheetRef = useRef<HTMLDivElement>(null)
   const [baseScale, setBaseScale] = useState<number>(1)
   const [naturalHeight, setNaturalHeight] = useState<number | null>(null)
+  const [printZoom, setPrintZoom] = useState<number>(0.55)
 
   const shouldScale = !forPrint && (compact || readMode === 'broadsheet')
   const effectiveZoom = compact ? 1 : Math.max(1, Math.min(2.5, zoomLevel))
+
+  // প্রিন্ট / PDF-এ প্রতিটি পাতাকে ১টি পূর্ণ A4 পাতায় নিখুঁতভাবে ফিট করা
+  useEffect(() => {
+    if (!forPrint) return
+    const updatePrintZoom = () => {
+      const el = printSheetRef.current
+      if (!el) return
+      const natH = el.offsetHeight
+      if (natH > 1845) {
+        const fitted = Math.max(0.38, Math.min(0.55, Number((SAFE_A4_PRINT_HEIGHT_PX / natH).toFixed(3))))
+        setPrintZoom(fitted)
+      } else {
+        setPrintZoom(0.55)
+      }
+    }
+    updatePrintZoom()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updatePrintZoom) : null
+    if (ro && printSheetRef.current) ro.observe(printSheetRef.current)
+    return () => ro?.disconnect()
+  }, [forPrint, page.id, page.items.length, page.pageMode, edition.templateId])
 
   useEffect(() => {
     if (!shouldScale) {
@@ -2164,9 +2130,10 @@ export function EpaperBroadsheet({
   if (forPrint) {
     return (
       <div
+        ref={printSheetRef}
         style={{
           width: `${BROADSHEET_BASE_WIDTH}px`,
-          zoom: 0.55,
+          zoom: printZoom,
         }}
         className="mx-auto bg-white"
       >
