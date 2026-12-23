@@ -119,6 +119,12 @@ function buildTitleBoxStyle(
   }
 }
 
+function getImageAlignClass(align?: EpaperArticleItem['imageAlign']): string {
+  if (align === 'left') return 'mr-auto'
+  if (align === 'right') return 'ml-auto'
+  return 'mx-auto'
+}
+
 function renderMasthead(
   activeTemplate: EpaperTemplateId,
   edition: EpaperEdition,
@@ -133,6 +139,8 @@ function renderMasthead(
   const isIttefaq = activeTemplate === 'ittefaq'
   const isAmarDesh = activeTemplate === 'amar-desh'
   const isKalerKantho = activeTemplate === 'kaler-kantho'
+
+  const ownTagline = edition.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা'
 
   const skyboxEntries = edition.pages
     .filter((pg) => pg.pageNumber > 1 && pg.items.length > 0)
@@ -151,6 +159,7 @@ function renderMasthead(
           : 'border-b-[3px] border-double border-slate-900'
       }`}
     >
+      {/* থিম ৪: জাতীয় সবুজ-লাল রিবন */}
       {isAmarDesh && (
         <div className="h-1.5 w-full mb-1.5 flex">
           <div className="flex-1 bg-[#065f46]" />
@@ -159,22 +168,27 @@ function renderMasthead(
         </div>
       )}
 
+      {/* থিম ২: গাঢ় নেভি-লাল স্ট্রিপ (আমাদের নিজস্ব স্লোগান ও তারিখ) */}
       {isJugantor && (
         <div className="bg-[#0f172a] text-white px-3 py-1 mb-1.5 flex items-center justify-between text-[10px] font-bold">
-          <span className="text-red-400">সত্যের সন্ধানে নির্ভীক</span>
-          <span>{dates.fullLineBn}</span>
-          <span className="bg-red-600 px-1.5 py-0.2 rounded-xs">আজকের সংখ্যা</span>
+          <span className="text-rose-300 truncate">{ownTagline}</span>
+          <span className="hidden sm:inline">{dates.fullLineBn}</span>
+          <span className="bg-red-600 px-1.5 py-0.2 rounded-xs shrink-0">
+            {edition.editionLabel || 'আজকের সংখ্যা'}
+          </span>
         </div>
       )}
 
+      {/* থিম ৩: ঐতিহ্যবাহী ডাবল-রুল স্ট্রিপ (সম্পূর্ণ আমাদের নিজস্ব তথ্য) */}
       {isIttefaq && (
         <div className="border-b border-[#002b49] pb-0.5 mb-1.5 flex items-center justify-between text-[10px] font-bold text-[#002b49]">
-          <span>প্রতিষ্ঠাতা সম্পাদক: তফাজ্জল হোসেন মানিক মিয়া</span>
-          <span>ঐতিহ্যের প্রতীক • সত্য প্রকাশে অবিচল</span>
+          <span>প্রকাশক: {orgNameBn}</span>
+          <span className="hidden sm:inline">{ownTagline}</span>
           <span>{dates.fullLineBn}</span>
         </div>
       )}
 
+      {/* মূল মাস্টহেড */}
       <div className="flex items-stretch justify-between gap-3 py-1">
         <div
           className={`w-48 shrink-0 text-[10.5px] leading-snug flex-col justify-between ${
@@ -191,7 +205,7 @@ function renderMasthead(
             style={{ backgroundColor: tpl.accentHex }}
             className="hero-daylight-dark-surface text-white px-2 py-0.5 font-bold text-[9.5px] tracking-wide"
           >
-            {edition.editionLabel || 'ক্যাম্পাস ও জাতীয় সংস্করণ'}
+            {edition.editionLabel || 'দৈনিক সংস্করণ'}
           </div>
           <div className="px-2.5 py-1">
             <p className="font-bold text-slate-800">{edition.volumeLabel || 'বর্ষ ১ • সংখ্যা ১'}</p>
@@ -203,19 +217,14 @@ function renderMasthead(
         </div>
 
         <div className="flex-1 text-center flex flex-col items-center justify-center px-2">
-          {isKalerKantho ? (
-            <p className="text-[11px] font-black tracking-wide text-[#b91c1c] mb-0.5 border-b-2 border-[#b91c1c] pb-0.5">
-              আংশিক নয় পুরো সত্য
-            </p>
-          ) : isJugantor ? (
-            <p className="text-[11px] font-black tracking-wide text-[#0f172a] mb-0.5">
-              সত্যের সন্ধানে নির্ভীক
-            </p>
-          ) : (
-            <p className="text-[11px] font-semibold text-slate-700 tracking-wide mb-1">
-              {edition.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা'}
-            </p>
-          )}
+          <p
+            style={{ color: isKalerKantho ? '#b91c1c' : isJugantor ? '#0f172a' : undefined }}
+            className={`text-[11px] font-bold tracking-wide mb-1 ${
+              isKalerKantho ? 'border-b-2 border-[#b91c1c] pb-0.5 font-black' : 'text-slate-700'
+            }`}
+          >
+            {ownTagline}
+          </p>
 
           <div className="inline-flex items-center justify-center gap-2.5 my-0.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -263,12 +272,12 @@ function renderMasthead(
             style={{ backgroundColor: tpl.secondaryHex }}
             className="hero-daylight-dark-surface text-white px-2 py-0.5 font-bold text-[9.5px] flex items-center justify-between"
           >
-            <span>আজকের পত্রিকা</span>
+            <span>ডিজিটাল ই-পেপার</span>
             <span>{toBnDigits(edition.pages.length)} পৃষ্ঠা</span>
           </div>
           <div className="px-2.5 py-1">
             <p className="font-bold" style={{ color: tpl.accentHex }}>
-              মূল্য: ৫ টাকা
+              মাভাবিপ্রবি ক্যাম্পাস
             </p>
             <p className="text-[10px] text-slate-600 mt-0.5">টাঙ্গাইল জেলা সংস্করণ</p>
           </div>
@@ -278,6 +287,7 @@ function renderMasthead(
         </div>
       </div>
 
+      {/* স্কাইবক্স (Skybox) স্ট্রিপ */}
       {skyboxEntries.length > 0 && (
         <div
           className={`mt-2 pt-1.5 border-t border-slate-400 grid gap-2 ${
@@ -359,7 +369,7 @@ function renderInnerHeader(
             {dates.weekdayBn}, {dates.gregorianBn} • {dates.bengaliBn}
           </span>
           <span className="text-xs font-bold">
-            {orgNameBn} • পাতা {toBnDigits(page.pageNumber)}
+            {orgNameBn} • পৃষ্ঠা {toBnDigits(page.pageNumber)}
           </span>
         </div>
       </header>
@@ -382,7 +392,7 @@ function renderInnerHeader(
             style={{ backgroundColor: tpl.accentHex }}
             className="hero-daylight-dark-surface px-2.5 py-0.5 text-white font-black text-sm leading-none"
           >
-            {toBnDigits(page.pageNumber)}
+            পৃষ্ঠা {toBnDigits(page.pageNumber)}
           </span>
           <h2
             style={{
@@ -444,6 +454,8 @@ function VisualShowcaseCard({
   )
   const jumpPageNum = parseJumpPageNumber(item)
   const titleStyle = buildTitleBoxStyle(item, headlineColor)
+  const alignCls = getImageAlignClass(item.imageAlign)
+  const fitCls = item.imageFit === 'contain' ? 'object-contain' : 'object-cover'
 
   const openModalWithFullText = () => {
     if (!onSelectArticle) return
@@ -461,7 +473,6 @@ function VisualShowcaseCard({
         } →`
       : null)
 
-  // সিঙ্গেল আইটেম পূর্ণ সারি (হরিজন্টাল ব্যানার — যাতে কোনো ফাঁকা জায়গা না থাকে)
   if (horizontalBanner) {
     return (
       <article
@@ -475,13 +486,16 @@ function VisualShowcaseCard({
         }`}
       >
         {item.imageUrl && (
-          <figure className="relative border border-slate-400 w-full sm:w-56 shrink-0 overflow-hidden bg-slate-100 flex flex-col justify-between">
+          <figure
+            style={{ width: item.imageWidthPct ? `${item.imageWidthPct}%` : undefined }}
+            className="relative border border-slate-400 w-full sm:w-56 shrink-0 overflow-hidden bg-slate-100 flex flex-col justify-between"
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={item.imageUrl}
               alt={item.title}
               style={{ height: item.imageHeightPx ? `${item.imageHeightPx}px` : '128px' }}
-              className="block w-full object-cover"
+              className={`block w-full ${fitCls}`}
             />
             {item.photoCredit && (
               <span
@@ -577,7 +591,10 @@ function VisualShowcaseCard({
             </h3>
 
             {item.imageUrl && (
-              <figure className="relative border border-slate-400 w-full overflow-hidden bg-slate-100">
+              <figure
+                style={{ width: item.imageWidthPct ? `${item.imageWidthPct}%` : '100%' }}
+                className={`relative border border-slate-400 overflow-hidden bg-slate-100 ${alignCls}`}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={item.imageUrl}
@@ -591,7 +608,7 @@ function VisualShowcaseCard({
                           ? '165px'
                           : '120px',
                   }}
-                  className="block w-full object-cover"
+                  className={`block w-full ${fitCls}`}
                 />
                 {item.photoCredit && (
                   <figcaption
@@ -609,7 +626,10 @@ function VisualShowcaseCard({
         ) : (
           <>
             {item.imageUrl && (
-              <figure className="relative border border-slate-400 w-full overflow-hidden bg-slate-100">
+              <figure
+                style={{ width: item.imageWidthPct ? `${item.imageWidthPct}%` : '100%' }}
+                className={`relative border border-slate-400 overflow-hidden bg-slate-100 ${alignCls}`}
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={item.imageUrl}
@@ -617,7 +637,7 @@ function VisualShowcaseCard({
                   style={{
                     height: item.imageHeightPx ? `${item.imageHeightPx}px` : '125px',
                   }}
-                  className="block w-full object-cover"
+                  className={`block w-full ${fitCls}`}
                 />
                 {item.photoCredit && (
                   <figcaption
@@ -696,6 +716,9 @@ function ArticleCell({
   const headlineColor = getHeadlineColor(activeTemplate, isLead ? 'lead' : item.span, isBox)
   const titleStyle = buildTitleBoxStyle(item, headlineColor)
   const jumpPageNum = parseJumpPageNumber(item)
+  const bodyText = item.excerpt || item.fullExcerpt || ''
+  const alignCls = getImageAlignClass(item.imageAlign)
+  const fitCls = item.imageFit === 'contain' ? 'object-contain' : 'object-cover'
 
   const renderJumpLink = (extraClass = '') => {
     if (!item.jumpNote) return null
@@ -724,11 +747,11 @@ function ArticleCell({
   // ১. লিড নিউজ
   if (isLead && !isMobileReader) {
     const hasRightMedia = Boolean(item.imageUrl || (item.highlights && item.highlights.length > 0))
-    const [firstChar, restExcerpt] = getFirstBengaliGrapheme(item.excerpt)
+    const [firstChar, restExcerpt] = getFirstBengaliGrapheme(bodyText)
 
     return (
       <article
-        onClick={() => onSelectArticle?.(item)}
+        onClick={() => onSelectArticle?.({ ...item, excerpt: bodyText })}
         className={
           onSelectArticle
             ? 'cursor-pointer hover:bg-amber-50/45 hover:outline hover:outline-1 hover:outline-slate-400 transition p-0.5 -m-0.5'
@@ -786,15 +809,19 @@ function ArticleCell({
           {hasRightMedia && (
             <div className="float-right w-[55%] ml-3 mb-1.5 space-y-1.5">
               {item.imageUrl && (
-                <figure className="relative border border-slate-400 w-full overflow-hidden bg-slate-50">
+                <figure
+                  style={{ width: item.imageWidthPct ? `${item.imageWidthPct}%` : '100%' }}
+                  className="relative border border-slate-400 ml-auto overflow-hidden bg-slate-50"
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={item.imageUrl}
                     alt={item.title}
                     style={{
-                      maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : '215px',
+                      height: item.imageHeightPx ? `${item.imageHeightPx}px` : undefined,
+                      maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : '220px',
                     }}
-                    className="block w-full h-auto object-cover"
+                    className={`block w-full h-auto ${fitCls}`}
                   />
                   {item.photoCredit && (
                     <figcaption
@@ -870,7 +897,7 @@ function ArticleCell({
 
   return (
     <article
-      onClick={() => onSelectArticle?.(item)}
+      onClick={() => onSelectArticle?.({ ...item, excerpt: bodyText })}
       style={isBox ? { breakInside: 'avoid' } : undefined}
       className={`${
         isBox
@@ -946,14 +973,18 @@ function ArticleCell({
 
       {item.imageUrl && !useFloatedThumb && (
         <figure
-          style={{ breakInside: 'avoid' }}
-          className="relative mb-1.5 border border-slate-400 w-full overflow-hidden bg-slate-50"
+          style={{
+            breakInside: 'avoid',
+            width: item.imageWidthPct ? `${item.imageWidthPct}%` : '100%',
+          }}
+          className={`relative mb-1.5 border border-slate-400 overflow-hidden bg-slate-50 ${alignCls}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={item.imageUrl}
             alt={item.title}
             style={{
+              height: item.imageHeightPx ? `${item.imageHeightPx}px` : undefined,
               maxHeight: item.imageHeightPx
                 ? `${item.imageHeightPx}px`
                 : isLead
@@ -962,7 +993,7 @@ function ArticleCell({
                     ? '155px'
                     : '135px',
             }}
-            className="block w-full h-auto object-cover"
+            className={`block w-full h-auto ${fitCls}`}
           />
           {item.photoCredit && (
             <figcaption
@@ -1027,7 +1058,7 @@ function ArticleCell({
                 breakInside: 'avoid',
                 maxHeight: item.imageHeightPx ? `${item.imageHeightPx}px` : '110px',
               }}
-              className="block w-full h-auto object-cover"
+              className={`block w-full h-auto ${fitCls}`}
             />
             {item.photoCredit && (
               <span
@@ -1041,7 +1072,7 @@ function ArticleCell({
             )}
           </div>
         )}
-        {item.excerpt}
+        {bodyText}
       </div>
 
       {renderJumpLink('clear-both')}
@@ -1083,6 +1114,10 @@ function CustomGridPageView({
     const isDarkBox = Boolean(item.titleBgColor && isDarkHexColor(item.titleBgColor))
     const colStart = Math.max(1, Math.min(cols, item.gridColStart || 1))
     const colSpan = Math.max(1, Math.min(cols - colStart + 1, item.gridColSpan || 2))
+    const bodyText = item.excerpt || item.fullExcerpt || ''
+    const alignCls = getImageAlignClass(item.imageAlign)
+    const fitCls = item.imageFit === 'contain' ? 'object-contain' : 'object-cover'
+
     const pageColNote =
       item.jumpNote ||
       (item.jumpTargetPage
@@ -1096,7 +1131,7 @@ function CustomGridPageView({
         onClick={() =>
           onSelectArticle?.({
             ...item,
-            excerpt: item.fullExcerpt || item.excerpt,
+            excerpt: bodyText,
           })
         }
         className={`flex flex-col justify-between h-full border border-slate-300 bg-white/95 p-2.5 overflow-hidden ${
@@ -1110,8 +1145,8 @@ function CustomGridPageView({
             <span style={{ color: tpl.accentHex }} className="truncate">
               ▪ {item.kicker || item.category || 'সংবাদ'}
             </span>
-            <span className="shrink-0 text-slate-500 bg-slate-100 border border-slate-200 px-1 py-0.2 rounded">
-              পৃ.{toBnDigits(page.pageNumber)} • ক.{toBnDigits(colStart)}
+            <span className="shrink-0 text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">
+              পৃষ্ঠা {toBnDigits(page.pageNumber)} • কলাম {toBnDigits(colStart)}
               {colSpan > 1 ? `-${toBnDigits(colStart + colSpan - 1)}` : ''}
             </span>
           </div>
@@ -1132,7 +1167,10 @@ function CustomGridPageView({
           </h3>
 
           {item.imageUrl && (
-            <figure className="relative border border-slate-400 w-full overflow-hidden bg-slate-100">
+            <figure
+              style={{ width: item.imageWidthPct ? `${item.imageWidthPct}%` : '100%' }}
+              className={`relative border border-slate-400 overflow-hidden bg-slate-100 ${alignCls}`}
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={item.imageUrl}
@@ -1140,7 +1178,7 @@ function CustomGridPageView({
                 style={{
                   height: item.imageHeightPx ? `${item.imageHeightPx}px` : '145px',
                 }}
-                className="block w-full object-cover"
+                className={`block w-full ${fitCls}`}
               />
               {item.photoCredit && (
                 <figcaption
@@ -1155,7 +1193,7 @@ function CustomGridPageView({
             </figure>
           )}
 
-          {!item.isHeadlineOnly && item.excerpt && (
+          {!item.isHeadlineOnly && bodyText && (
             <div
               style={{
                 fontSize: item.bodyFontSizePx ? `${item.bodyFontSizePx}px` : '11px',
@@ -1165,7 +1203,7 @@ function CustomGridPageView({
               }}
               className="font-normal text-justify leading-[1.42] text-[#1A1A1A] whitespace-pre-line"
             >
-              {item.excerpt}
+              {bodyText}
             </div>
           )}
         </div>
@@ -1271,7 +1309,7 @@ function BroadsheetPaperInner({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={page.pageImageUrl}
-          alt={`পাতা ${toBnDigits(page.pageNumber)} — ${page.sectionTitle}`}
+          alt={`পৃষ্ঠা ${toBnDigits(page.pageNumber)} — ${page.sectionTitle}`}
           className="w-full h-auto block select-none"
         />
         {onSelectHotspot &&
@@ -1300,7 +1338,8 @@ function BroadsheetPaperInner({
   const isVisualIndexPage =
     !isCustomGridMode &&
     page.items.length > 0 &&
-    (page.layout === 'front' || page.items.every((it) => Boolean(it.isHeadlineOnly)))
+    (page.layout === 'front' ||
+      (page.pageNumber <= 2 && page.items.every((it) => Boolean(it.isHeadlineOnly))))
 
   const explicitLead = page.items.find((it) => it.span === 'lead') || null
   const nonBoxItems = page.items.filter((it) => it.span !== 'box' && it.span !== 'second-lead')
@@ -1312,7 +1351,6 @@ function BroadsheetPaperInner({
     (it) => it.id !== effectiveLead?.id && it.id !== secondLeadItem?.id && it.span !== 'box'
   )
 
-  // নিচের গ্রিডের জন্য সারি ভাগ (প্রতিটি সারিতে ৪টি, আর শেষ সারিতে ১/২/৩টি থাকলে পুরো ১২ কলাম জুড়ে ছড়িয়ে বসবে যাতে কোনো ফাঁকা জায়গা না থাকে)
   const regularRows = useMemo(() => {
     const rows: EpaperArticleItem[][] = []
     for (let i = 0; i < allRegularItems.length; i += 4) {
@@ -1327,7 +1365,7 @@ function BroadsheetPaperInner({
     !isMobileReader &&
     !isEditorial &&
     Boolean(effectiveLead) &&
-    (effectiveLead?.excerpt.length || 0) < 1100 &&
+    ((effectiveLead?.excerpt || effectiveLead?.fullExcerpt || '').length < 1100) &&
     Boolean(secondLeadItem && boxItems.length > 0) &&
     allRegularItems.length >= 6
 
@@ -1376,7 +1414,6 @@ function BroadsheetPaperInner({
         </div>
       ) : isVisualIndexPage ? (
         <div className="space-y-3">
-          {/* ওপরের অংশ: লিড নিউজ + ডান/বাম কলামের স্ট্যাক (কোনো ফাঁকা জায়গা ছাড়াই) */}
           <div
             className={`grid gap-0 border-b-2 border-slate-900 pb-3 items-stretch ${
               isMobileReader ? 'grid-cols-1 gap-3' : 'grid-cols-12'
@@ -1441,7 +1478,6 @@ function BroadsheetPaperInner({
             )}
           </div>
 
-          {/* নিচের সারি ও কলামের প্লট: প্রতিটি সারি ১২-কলাম জুড়ে পূর্ণ থাকবে */}
           {regularRows.length > 0 && (
             <div className="space-y-3">
               {regularRows.map((rowItems, rIdx) => {
@@ -1498,7 +1534,6 @@ function BroadsheetPaperInner({
             </div>
           )}
 
-          {/* প্রথম পাতার নিচের ৩টি তথ্য-বক্স */}
           {isFrontPage && (
             <div
               className={`grid gap-2.5 pt-2 border-t-2 border-slate-900 ${
@@ -1544,7 +1579,7 @@ function BroadsheetPaperInner({
                     >
                       <span className="truncate">{pg.sectionTitle}</span>
                       <span style={{ color: tpl.accentHex }} className="shrink-0">
-                        পাতা {toBnDigits(pg.pageNumber)}
+                        পৃষ্ঠা {toBnDigits(pg.pageNumber)}
                       </span>
                     </li>
                   ))}
@@ -1558,7 +1593,7 @@ function BroadsheetPaperInner({
                     style={{ color: tpl.secondaryHex }}
                   >
                     <Clock className="size-3" />
-                    <span>মাভাবিপ্রবি রিপোর্টার্স ইউনিটি</span>
+                    <span>{orgNameBn}</span>
                   </p>
                   <p className="mt-0.5 font-normal leading-snug text-slate-700">
                     মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়ের সাংবাদিকদের ডিজিটাল ও মুদ্রিত সংস্করণ।
@@ -1850,7 +1885,7 @@ function BroadsheetPaperInner({
                     >
                       <span className="truncate">{pg.sectionTitle}</span>
                       <span style={{ color: tpl.accentHex }} className="shrink-0">
-                        পাতা {toBnDigits(pg.pageNumber)}
+                        পৃষ্ঠা {toBnDigits(pg.pageNumber)}
                       </span>
                     </li>
                   ))}
@@ -1864,7 +1899,7 @@ function BroadsheetPaperInner({
                     style={{ color: tpl.secondaryHex }}
                   >
                     <Clock className="size-3" />
-                    <span>মাভাবিপ্রবি রিপোর্টার্স ইউনিটি</span>
+                    <span>{orgNameBn}</span>
                   </p>
                   <p className="mt-0.5 font-normal leading-snug text-slate-700">
                     মাওলানা ভাসানী বিজ্ঞান ও প্রযুক্তি বিশ্ববিদ্যালয়ের সাংবাদিকদের ডিজিটাল ও মুদ্রিত সংস্করণ।
