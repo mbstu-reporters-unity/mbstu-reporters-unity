@@ -31,6 +31,7 @@ import { BackNavigation } from '@/components/portal/back-navigation'
 import { useSiteSettings } from '@/components/portal/site-settings-context'
 import {
   autoGenerateEpaperEdition,
+  enrichPostsForEpaper,
   getEpaperDefaultSettings,
   getEpaperEdition,
   getEpaperIndex,
@@ -131,7 +132,6 @@ export default function EpaperPage() {
   const [loading, setLoading] = useState<boolean>(true)
   const [isAutoFallback, setIsAutoFallback] = useState<boolean>(false)
 
-  // ডাইনামিক আর্টিকেল রিডার মোডাল ও ফন্ট রিসাইজ + একক ক্লিপ প্রিন্ট
   const [zoomArticle, setZoomArticle] = useState<EpaperArticleItem | null>(null)
   const [zoomFullBody, setZoomFullBody] = useState<string | null>(null)
   const [zoomLoading, setZoomLoading] = useState<boolean>(false)
@@ -142,7 +142,6 @@ export default function EpaperPage() {
     fullText: string
   } | null>(null)
 
-  // অপশন ২: ইমেজ হটস্পট রিডার মোডাল
   const [activeHotspot, setActiveHotspot] = useState<{
     hotspot: EpaperHotspot
     page: EpaperPage
@@ -194,7 +193,8 @@ export default function EpaperPage() {
         return
       }
 
-      const posts = await getVisiblePosts(300)
+      const rawPosts = await getVisiblePosts(300)
+      const posts = await enrichPostsForEpaper(rawPosts)
       if (!alive) return
       const autoEd = autoGenerateEpaperEdition(posts, {
         date: today,
@@ -247,7 +247,6 @@ export default function EpaperPage() {
     setEdition(null)
     setZoomLevel(1)
 
-    // তারিখ এবং ধরন (দৈনিক/সাপ্তাহিক/মাসিক) দুটোই হুবহু মিললে তবেই আর্কাইভ থেকে লোড হবে
     const match = indexList.find((e) => e.date === nextDate && e.frequency === nextFreq)
 
     if (match) {
@@ -255,7 +254,8 @@ export default function EpaperPage() {
       return
     }
 
-    const posts = await getVisiblePosts(300)
+    const rawPosts = await getVisiblePosts(300)
+    const posts = await enrichPostsForEpaper(rawPosts)
     const autoEd = autoGenerateEpaperEdition(posts, {
       date: nextDate,
       frequency: nextFreq,
@@ -438,7 +438,6 @@ export default function EpaperPage() {
         </div>
       )}
 
-      {/* প্রিন্ট / PDF-এর জন্য আউটপুট */}
       {printClippingItem ? (
         <div className="hidden print:block bg-white p-6 text-[#1A1A1A]">
           <div className="border-2 border-slate-900 bg-[#FAF9F6] p-6 space-y-3">
@@ -517,7 +516,6 @@ export default function EpaperPage() {
         <div className={`${isFullscreen ? 'mx-auto max-w-7xl' : 'mx-auto max-w-6xl px-3 sm:px-5'} space-y-4`}>
           {!isFullscreen && <BackNavigation items={[{ label: 'ই-পেপার' }]} />}
 
-          {/* ১. হেডার ও ইন্টারঅ্যাক্টিভ কন্ট্রোল বার */}
           <section className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-3 sm:p-4 shadow-xs space-y-3 text-center">
             {!isFullscreen && (
               <div className="flex flex-col items-center space-y-1">
@@ -537,7 +535,6 @@ export default function EpaperPage() {
               </div>
             )}
 
-            {/* ডিফল্ট ৩টি প্রকাশের ট্যাব: দৈনিক, সাপ্তাহিক (৭ দিন), মাসিক (৩০ দিন) */}
             <div className="grid grid-cols-3 gap-1.5 max-w-lg mx-auto bg-[var(--theme-surface-2)] p-1 rounded-xl border border-[var(--theme-card-border)]">
               {FREQUENCY_TABS.map((tab) => {
                 const active = frequency === tab.id
@@ -566,7 +563,6 @@ export default function EpaperPage() {
               })}
             </div>
 
-            {/* তারিখ, পাতা পরিবর্তন, সংরক্ষিত সংখ্যা ও শেয়ার */}
             <div className="flex flex-wrap items-center justify-center gap-2">
               <input
                 type="date"
@@ -580,7 +576,7 @@ export default function EpaperPage() {
                 <select
                   value={safePageIdx}
                   onChange={(e) => jumpToPage(Number(e.target.value))}
-                  aria-label="পাতা পরিবর্তন করুন"
+                  aria-label="পৃষ্ঠা পরিবর্তন করুন"
                   className="rounded-xl border border-[var(--theme-input-border,var(--theme-card-border))] bg-[var(--theme-input-bg,var(--theme-bg-solid))] px-2.5 py-1.5 text-xs sm:text-sm font-bold text-[color:var(--theme-input-text,var(--theme-text-title))] focus:outline-none focus:border-[var(--theme-brand)]"
                 >
                   {pages.map((pg, idx) => (
@@ -665,7 +661,7 @@ export default function EpaperPage() {
 
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
                   <span className="rounded-lg border border-[var(--theme-card-border)] bg-[var(--theme-surface-2)] px-2.5 py-1.5 text-xs font-bold text-[color:var(--theme-text-title)]">
-                    {toBnDigits(safePageIdx + 1)} / {toBnDigits(pages.length)} পাতা
+                    {toBnDigits(safePageIdx + 1)} / {toBnDigits(pages.length)} পৃষ্ঠা
                   </span>
 
                   <button
@@ -781,7 +777,6 @@ export default function EpaperPage() {
             )}
           </section>
 
-          {/* ২. মূল ই-পেপার ভিউয়ার বা সব পাতা গ্রিড */}
           {loading ? (
             <div className="rounded-2xl border border-[var(--theme-card-border)] bg-[var(--theme-card-bg)] p-14 text-center space-y-3">
               <div className="size-8 border-3 border-[var(--theme-brand)] border-t-transparent rounded-full animate-spin mx-auto" />
@@ -826,7 +821,7 @@ export default function EpaperPage() {
                         isCurrent ? 'bg-[#c8102e]' : 'bg-slate-900 group-hover:bg-[#0b6e7d]'
                       }`}
                     >
-                      পাতা {toBnDigits(pg.pageNumber)} — {pg.sectionTitle}
+                      পৃষ্ঠা {toBnDigits(pg.pageNumber)} — {pg.sectionTitle}
                     </div>
                   </button>
                 )
@@ -837,7 +832,7 @@ export default function EpaperPage() {
               <div className="relative group">
                 <div className="flex items-center justify-between py-1 px-1 text-[11px] font-bold text-slate-600 border-b border-slate-200 mb-2">
                   <span>
-                    পাতা {toBnDigits(activePage.pageNumber)}: {activePage.sectionTitle}
+                    পৃষ্ঠা {toBnDigits(activePage.pageNumber)}: {activePage.sectionTitle}
                   </span>
                   <span className="text-[10px] text-slate-400">
                     {activePage.pageMode === 'image'
@@ -890,7 +885,6 @@ export default function EpaperPage() {
             )
           )}
 
-          {/* ৩. নিচের থাম্বনেইল স্ট্রিপ */}
           {!loading && edition && pages.length > 0 && !allPagesMode && (
             <section
               aria-label="সব পাতার থাম্বনেইল"
@@ -938,7 +932,7 @@ export default function EpaperPage() {
                           isCurrent ? 'bg-[#c8102e]' : 'bg-slate-900'
                         }`}
                       >
-                        পাতা {toBnDigits(pg.pageNumber)}
+                        পৃষ্ঠা {toBnDigits(pg.pageNumber)}
                       </div>
                     </button>
                   )
@@ -949,7 +943,6 @@ export default function EpaperPage() {
         </div>
       </main>
 
-      {/* ৪. ডাইনামিক আর্টিকেল রিডার মোডাল */}
       {zoomArticle && (
         <div
           className="print:hidden fixed inset-0 z-[150] flex items-center justify-center bg-black/70 p-3 sm:p-5 backdrop-blur-xs"
@@ -1154,7 +1147,6 @@ export default function EpaperPage() {
         </div>
       )}
 
-      {/* ৫. অপশন ২: হটস্পট রিডার মোডাল */}
       {activeHotspot && activeHotspot.page.pageImageUrl && (
         <div
           className="print:hidden fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-2.5 sm:p-5 backdrop-blur-xs"
@@ -1238,7 +1230,7 @@ export default function EpaperPage() {
                   {orgNameBn}
                 </span>
                 <span className="text-slate-600">
-                  {selectedDate} · পাতা {toBnDigits(activeHotspot.page.pageNumber)}
+                  {selectedDate} · পৃষ্ঠা {toBnDigits(activeHotspot.page.pageNumber)}
                 </span>
               </div>
 
@@ -1253,7 +1245,7 @@ export default function EpaperPage() {
                     <CroppedHotspotImage
                       imageUrl={continuedTarget.page.pageImageUrl}
                       hotspot={continuedTarget.hotspot}
-                      label={`পাতা ${toBnDigits(continuedTarget.page.pageNumber)}-এ বাকি অংশ`}
+                      label={`পৃষ্ঠা ${toBnDigits(continuedTarget.page.pageNumber)}-এ বাকি অংশ`}
                     />
                   )}
                 </div>
