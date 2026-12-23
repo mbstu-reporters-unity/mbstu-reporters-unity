@@ -36,6 +36,7 @@ import {
   getEpaperEdition,
   getEpaperIndex,
   LAYOUT_LABELS,
+  packItemsIntoGrid,
   postToEpaperArticleItem,
   recalculateEditionReferences,
   saveEpaperDefaultSettings,
@@ -258,43 +259,22 @@ export default function EpaperManager({ token }: { token: string }) {
         return { ...pg, pageMode: mode }
       }
       const cols = pg.gridColumns || 8
-      const rows = pg.gridRows || 4
-      let curCol = 1
-      let curRow = 1
-      const mappedItems = pg.items.map((it, idx) => {
-        if (it.gridColStart && it.gridRowStart) return it
-        const span = idx === 0 ? Math.min(4, cols) : Math.min(2, cols)
-        const rowSpan = idx === 0 ? Math.min(2, rows) : 1
-        if (curCol + span - 1 > cols) {
-          curCol = 1
-          curRow = Math.min(rows, curRow + 1)
-        }
-        const placed: EpaperArticleItem = {
+      const { items: packed, rowsUsed } = packItemsIntoGrid(
+        pg.items.map((it) => ({
           ...it,
-          gridColStart: curCol,
-          gridColSpan: span,
-          gridRowStart: curRow,
-          gridRowSpan: rowSpan,
-          imageWidthPct: it.imageWidthPct || 100,
-          imageHeightPx: it.imageHeightPx || (idx === 0 ? 200 : 120),
-          imageFit: it.imageFit || 'cover',
-          imageAlign: it.imageAlign || 'center',
-          titleFontSizePx: it.titleFontSizePx || (idx === 0 ? 24 : 15),
-          bodyFontSizePx: it.bodyFontSizePx || 11,
-          creditFontSizePx: it.creditFontSizePx || 8.5,
-          assignedColumnNumber: curCol,
-        }
-        curCol += span
-        return placed
-      })
+          gridColStart: undefined,
+          gridRowStart: undefined,
+        })),
+        cols
+      )
       return {
         ...pg,
         pageMode: 'custom-grid',
         gridColumns: cols,
-        gridRows: rows,
+        gridRows: rowsUsed,
         colWidths: pg.colWidths || Array.from({ length: cols }, () => 1),
-        rowHeights: pg.rowHeights || Array.from({ length: rows }, () => 160),
-        items: mappedItems,
+        rowHeights: Array.from({ length: rowsUsed }, (_, i) => pg.rowHeights?.[i] || 160),
+        items: packed,
       }
     })
     setTimeout(syncDraftReferences, 0)
