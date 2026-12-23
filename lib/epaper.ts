@@ -1,4 +1,4 @@
-import { SB_KEY, SB_URL, type Post } from './sb'
+import { getPost, SB_KEY, SB_URL, type Post } from './sb'
 import {
   BN_MONTHS_GREGORIAN,
   BN_WEEKDAYS_FULL,
@@ -70,12 +70,15 @@ export interface EpaperArticleItem {
   colSpan?: 1 | 2 | 3 | 4 | 5 | 6 | 8
   highlightColor?: EpaperHighlightColor
 
-  // নতুন এডিটেবল লেআউট স্টুডিও প্রপার্টিসমূহ
+  // এডিটেবল লেআউট স্টুডিও প্রপার্টিসমূহ (প্রস্থ + উচ্চতা + ফন্ট + কালার)
   gridColStart?: number | null
   gridColSpan?: number | null
   gridRowStart?: number | null
   gridRowSpan?: number | null
+  imageWidthPct?: number | null
   imageHeightPx?: number | null
+  imageFit?: 'cover' | 'contain' | null
+  imageAlign?: 'left' | 'center' | 'right' | null
   titleFontSizePx?: number | null
   bodyFontSizePx?: number | null
   creditFontSizePx?: number | null
@@ -96,7 +99,6 @@ export interface EpaperPage {
   hotspots?: EpaperHotspot[]
   items: EpaperArticleItem[]
 
-  // কাস্টম গ্রিড (এডিটেবল ট্যাব) কনফিগারেশন
   gridColumns?: number
   gridRows?: number
   colWidths?: number[]
@@ -144,76 +146,77 @@ export interface EpaperTemplateMeta {
   badgeText: string
 }
 
+// শুধুমাত্র রঙ, বর্ডার ও লেআউট থিম — অন্য কোনো পত্রিকার নাম বা স্লোগান নয়
 export const EPAPER_TEMPLATES: EpaperTemplateMeta[] = [
   {
     id: 'prothom-alo',
-    nameBn: 'প্রথম আলো স্টাইল',
-    subtitleBn: 'নিউজপ্রিন্ট শেডিং (#FAF9F6), শার্প রুল ও স্কাইবক্স স্ট্রিপ',
+    nameBn: 'থিম ১: নিউজপ্রিন্ট ক্লাসিক',
+    subtitleBn: 'নিউজপ্রিন্ট শেডিং (#FAF9F6), লাল-সবুজ অ্যাক্সেন্ট ও পরিচ্ছন্ন স্কাইবক্স',
     accentHex: '#d91e2b',
     secondaryHex: '#0f766e',
     headerBgHex: '#FAF9F6',
     paperTintHex: '#FAF9F6',
-    badgeText: 'প্রথম আলো',
+    badgeText: 'থিম ১',
   },
   {
     id: 'jugantor',
-    nameBn: 'যুগান্তর ব্রডশিট',
-    subtitleBn: 'গাঢ় নেভি-ব্লু ও লাল স্ট্রিপ, বৃত্তাকার কানের বক্স ও নীল টিন্ট',
+    nameBn: 'থিম ২: গাঢ় নেভি ব্রডশিট',
+    subtitleBn: 'গাঢ় নেভি-ব্লু ও লাল স্ট্রিপ, গোলাকার কানের বক্স ও নীল টিন্ট',
     accentHex: '#0f172a',
     secondaryHex: '#dc2626',
     headerBgHex: '#f8fafc',
     paperTintHex: '#fcfcfd',
-    badgeText: 'যুগান্তর',
+    badgeText: 'থিম ২',
   },
   {
     id: 'ittefaq',
-    nameBn: 'দৈনিক ইত্তেফাক ঐতিহ্যবাহী',
-    subtitleBn: 'ক্লাসিক নেভি (#002B49) ও গোল্ডেন অ্যাক্সেন্ট, ঐতিহ্যবাহী ডাবল রুল',
+    nameBn: 'থিম ৩: ঐতিহ্যবাহী ডাবল-রুল',
+    subtitleBn: 'গভীর নেভি (#002B49) ও সোনালি অ্যাক্সেন্ট, ক্লাসিক ডাবল বর্ডার',
     accentHex: '#002b49',
     secondaryHex: '#b45309',
     headerBgHex: '#faf8f2',
     paperTintHex: '#fbf9f4',
-    badgeText: 'ইত্তেফাক',
+    badgeText: 'থিম ৩',
   },
   {
     id: 'amar-desh',
-    nameBn: 'আমার দেশ স্টাইল',
-    subtitleBn: 'জাতীয় সবুজ ও লাল ফিতা রিবন, সুবিন্যস্ত গ্রিড ও পরিচ্ছন্ন ফোলিও',
+    nameBn: 'থিম ৪: জাতীয় সবুজ-লাল রিবন',
+    subtitleBn: 'সবুজ ও লাল ফিতা রিবন, সুবিন্যস্ত গ্রিড ও পরিচ্ছন্ন ফোলিও',
     accentHex: '#c8102e',
     secondaryHex: '#065f46',
     headerBgHex: '#ffffff',
     paperTintHex: '#ffffff',
-    badgeText: 'আমার দেশ',
+    badgeText: 'থিম ৪',
   },
   {
     id: 'kaler-kantho',
-    nameBn: 'কালের কণ্ঠ ক্লাসিক',
-    subtitleBn: 'রক্তিম লাল ও কালো, ‘আংশিক নয় পুরো সত্য’ ব্যানার ও বুলেট বক্স',
+    nameBn: 'থিম ৫: রক্তিম লাল ও কালো',
+    subtitleBn: 'গাঢ় লাল ও কালো শিরোনাম, বর্ডারড বক্স ও শার্প কলাম লাইন',
     accentHex: '#b91c1c',
     secondaryHex: '#0f172a',
     headerBgHex: '#ffffff',
     paperTintHex: '#fffdf9',
-    badgeText: 'কালের কণ্ঠ',
+    badgeText: 'থিম ৫',
   },
   {
     id: 'magazine-color',
-    nameBn: 'রঙ ও ফিচার ম্যাগাজিন',
-    subtitleBn: 'রঙিন ব্যানার, বড় ফটো-গ্রিড ও বিনোদন/সাহিত্য বিশেষ পাতা',
+    nameBn: 'থিম ৬: রঙিন ফিচার ম্যাগাজিন',
+    subtitleBn: 'গ্রেডিয়েন্ট ব্যানার, বড় ফটো-গ্রিড ও বিশেষ ফিচার সাজসজ্জা',
     accentHex: '#be185d',
     secondaryHex: '#7c3aed',
     headerBgHex: '#fff1f2',
     paperTintHex: '#fffbfa',
-    badgeText: 'ম্যাগাজিন',
+    badgeText: 'থিম ৬',
   },
   {
     id: 'daily-star',
-    nameBn: 'দ্য ডেইলি স্টার স্টাইল',
-    subtitleBn: 'সেরিফ হেডলাইন, পাতলা বর্ডার ও IN FOCUS ডার্ক সেকশন বার',
+    nameBn: 'থিম ৭: মিনিমাল এডিটোরিয়াল',
+    subtitleBn: 'সেরিফ হেডলাইন, পাতলা বর্ডার ও সাদা-কালো প্রিমিয়াম কলাম',
     accentHex: '#111827',
     secondaryHex: '#1d4ed8',
     headerBgHex: '#ffffff',
     paperTintHex: '#fdfcf8',
-    badgeText: 'ডেইলি স্টার',
+    badgeText: 'থিম ৭',
   },
 ]
 
@@ -245,6 +248,7 @@ export function stripHtmlToCleanText(raw?: string | null): string {
   return raw
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n')
+    .replace(/<\/div>/gi, '\n')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
@@ -281,32 +285,101 @@ function extractBulletHighlights(rawText: string, maxBullets = 3): string[] {
   return sentences.slice(0, maxBullets)
 }
 
-export function detectPhotoCredit(post: Post): string {
+/**
+ * মূল সংবাদ (Post) থেকে ছবির ক্রেডিট খুঁজে বের করে।
+ * ডেটাবেজের সরাসরি ক্রেডিট/ক্যাপশন ফিল্ড এবং নিউজের টেক্সট—উভয় জায়গা থেকেই খুঁজবে।
+ */
+export function detectPhotoCredit(post: Post): string | null {
   const extra = post as unknown as Record<string, unknown>
-  const directCredit =
-    (typeof extra.photo_credit === 'string' && extra.photo_credit.trim()) ||
-    (typeof extra.image_credit === 'string' && extra.image_credit.trim()) ||
-    (typeof extra.photoCredit === 'string' && extra.photoCredit.trim()) ||
-    ''
+  const candidateFields = [
+    extra.photo_credit,
+    extra.image_credit,
+    extra.photoCredit,
+    extra.imageCredit,
+    extra.media_credit,
+    extra.credit,
+    extra.photo_caption,
+    extra.image_caption,
+    extra.caption,
+  ]
 
-  if (directCredit) {
-    return directCredit.startsWith('ছবি:') ? directCredit : `ছবি: ${directCredit}`
+  for (const val of candidateFields) {
+    if (typeof val === 'string' && val.trim().length >= 2) {
+      const cleanVal = stripHtmlToCleanText(val).trim()
+      if (cleanVal) {
+        return /^(?:ছবি|ফটো|Photo)\s*[:ঃ]/i.test(cleanVal) ? cleanVal : `ছবি: ${cleanVal}`
+      }
+    }
   }
 
-  const sourceText = `${post.heading || ''} ${post.body || ''} ${post.summary || ''}`
-  const creditMatch = sourceText.match(/(?:ছবি|ফটো|Photo)\s*:\s*([^\n।,()]{2,35})/i)
+  // HTML <figcaption> চেক করা
+  const rawHtml = `${post.body || ''} ${post.summary || ''} ${post.heading || ''}`
+  const figMatch = rawHtml.match(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/i)
+  if (figMatch && figMatch[1]) {
+    const cleanFig = stripHtmlToCleanText(figMatch[1]).trim()
+    if (cleanFig.length >= 2 && cleanFig.length <= 65) {
+      return /^(?:ছবি|ফটো|Photo)\s*[:ঃ]/i.test(cleanFig) ? cleanFig : `ছবি: ${cleanFig}`
+    }
+  }
+
+  // পরিষ্কার টেক্সটে ছবি/ফটো/Photo/Credit খোঁজা (ইংরেজি ':' ও বাংলা 'ঃ' ও '-' সহ)
+  const cleanText = stripHtmlToCleanText(rawHtml)
+  const creditMatch = cleanText.match(
+    /(?:ছবির ক্রেডিট|ফটো ক্রেডিট|ছবি|ফটো|Photo Credit|Image Credit|Photo|Credit)\s*[:ঃ\-–]\s*([^\n।()]{2,45})/i
+  )
   if (creditMatch && creditMatch[1]) {
     const raw = creditMatch[1].trim()
-    return raw.startsWith('ছবি:') ? raw : `ছবি: ${raw}`
+    return /^(?:ছবি|ফটো|Photo)\s*[:ঃ]/i.test(raw) ? raw : `ছবি: ${raw}`
   }
 
-  if (/রয়টার্স|reuters/i.test(sourceText)) return 'ছবি: রয়টার্স'
-  if (/এএফপি|afp/i.test(sourceText)) return 'ছবি: এএফপি'
-  if (/বাসস|bss/i.test(sourceText)) return 'ছবি: বাসস'
-  if (/ফাইল ছবি/i.test(sourceText)) return 'ছবি: ফাইল ছবি'
-  if (/সংগৃহীত/i.test(sourceText)) return 'ছবি: সংগৃহীত'
+  if (/রয়টার্স|reuters/i.test(cleanText)) return 'ছবি: রয়টার্স'
+  if (/এএফপি|afp/i.test(cleanText)) return 'ছবি: এএফপি'
+  if (/বাসস|bss/i.test(cleanText)) return 'ছবি: বাসস'
+  if (/ফাইল ছবি/i.test(cleanText)) return 'ছবি: ফাইল ছবি'
+  if (/সংগৃহীত/i.test(cleanText)) return 'ছবি: সংগৃহীত'
 
-  return 'ছবি: মাভাবিপ্রবি রিপোর্টার্স ইউনিটি'
+  return null
+}
+
+/**
+ * লিস্ট API থেকে শুধু শিরোনাম/সংক্ষিপ্ত তথ্য এলে getPost(id) দিয়ে প্রতিটি নিউজের
+ * সম্পূর্ণ মূল লেখা (body) ও ছবির ক্রেডিট (photo_credit) লোড করে নেয়।
+ */
+export async function enrichPostsForEpaper(posts: Post[]): Promise<Post[]> {
+  const visible = posts
+    .filter((p) => !p.hidden)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+
+  const result = [...visible]
+  const needFetchIndices: number[] = []
+
+  for (let i = 0; i < Math.min(result.length, 100); i++) {
+    const p = result[i]
+    const extra = p as unknown as Record<string, unknown>
+    const bodyLen = stripHtmlToCleanText(p.body).length
+    const hasCredit = Boolean(extra.photo_credit || extra.image_credit || extra.image_caption)
+    if (bodyLen < 80 || (!hasCredit && p.image_url && bodyLen < 160)) {
+      needFetchIndices.push(i)
+    }
+  }
+
+  // ১০টি করে ব্যাচে দ্রুত ফেচ করা
+  const BATCH = 10
+  for (let b = 0; b < needFetchIndices.length; b += BATCH) {
+    const chunk = needFetchIndices.slice(b, b + BATCH)
+    await Promise.all(
+      chunk.map(async (idx) => {
+        try {
+          const full = await getPost(result[idx].id)
+          if (full) {
+            result[idx] = { ...result[idx], ...full }
+          }
+        } catch {}
+      })
+    )
+  }
+
+  return result
 }
 
 export function formatEpaperMastheadDates(isoDate: string): {
@@ -457,7 +530,6 @@ function computePageColumnForItem(pg: EpaperPage, itemIdx: number): number {
     return 1
   }
 
-  // বিস্তারিত পাতা (পৃষ্ঠা ৩+)
   if (item.span === 'lead') return 1
   if (item.span === 'second-lead' || item.span === 'box') return 6
 
@@ -472,9 +544,6 @@ function computePageColumnForItem(pg: EpaperPage, itemIdx: number): number {
   return colIdx + 1
 }
 
-/**
- * স্বয়ংক্রিয়ভাবে সব পাতার পৃষ্ঠা নম্বর, কলাম নম্বর এবং ১ম/২য় পাতার জাম্প লিংক হালনাগাদ করে
- */
 export function recalculateEditionReferences(edition: EpaperEdition): EpaperEdition {
   const normalizedPages: EpaperPage[] = edition.pages.map((pg, idx) => ({
     ...pg,
@@ -485,7 +554,6 @@ export function recalculateEditionReferences(edition: EpaperEdition): EpaperEdit
     })),
   }))
 
-  // বিস্তারিত পাতা (পৃষ্ঠা ৩ বা তার পরের, অথবা যেগুলোতে পুরো লেখা আছে) থেকে পোস্টের অবস্থান সংগ্রহ
   const detailLocMap = new Map<string, { page: number; col: number }>()
   for (const pg of normalizedPages) {
     const isIndexShowcase = pg.pageNumber <= 2 && pg.items.every((it) => Boolean(it.isHeadlineOnly))
@@ -501,7 +569,6 @@ export function recalculateEditionReferences(edition: EpaperEdition): EpaperEdit
     }
   }
 
-  // প্রথম ও দ্বিতীয় পাতার নিউজগুলোর নিচে পৃষ্ঠা ও কলামের তথ্য আপডেট করা
   const syncedPages = normalizedPages.map((pg) => {
     const updatedItems = pg.items.map((it) => {
       if (it.postId && it.isHeadlineOnly) {
@@ -551,8 +618,6 @@ export function autoGenerateEpaperEdition(
     return !isNaN(t) && t <= targetMs && t >= minMs
   })
 
-  // দৈনিকে শুধু আপডেট নিউজ; সাপ্তাহিকে বিগত ৭ দিনের; মাসিকে ৩০ দিনের সকল নিউজ
-  // কোনো দিনে পোস্ট কম থাকলে যেন পত্রিকা খালি না থাকে সেজন্য সর্বনিম্ন ফ্লোর রাখা হয়েছে
   let pool: Post[] = []
   if (frequency === 'daily') {
     pool = inWindow.length >= 14 ? inWindow : visible.slice(0, 28)
@@ -562,15 +627,13 @@ export function autoGenerateEpaperEdition(
     pool = inWindow.length >= 12 ? inWindow : visible.slice(0, 120)
   }
 
-  // বিস্তারিত পাতার সংখ্যা নির্ধারণ:
-  // maxPages === 0 হলে অটো মোড (৭/৩০ দিনের সব নিউজ কাভার করবে)
   const explicitMax = options.maxPages
   const autoDetailCap =
     frequency === 'monthly'
       ? Math.max(4, Math.min(22, Math.ceil(pool.length / 5)))
       : frequency === 'weekly'
-        ? Math.max(3, Math.min(12, Math.ceil(pool.length / 5)))
-        : 4
+        ? Math.max(3, Math.min(14, Math.ceil(pool.length / 5)))
+        : Math.max(4, Math.min(8, Math.ceil(pool.length / 5)))
 
   const maxTotalPages =
     explicitMax && explicitMax > 0
@@ -581,7 +644,6 @@ export function autoGenerateEpaperEdition(
   const usedIds = new Set<string>()
   const usedTitles = new Set<string>()
   const postToDetailLoc = new Map<string, { page: number; col: number }>()
-  const pageBuckets: Post[][] = []
 
   const getCost = (p: Post) =>
     stripHtmlToCleanText(p.body || p.summary || p.heading || '').length + (p.image_url ? 240 : 0)
@@ -659,10 +721,8 @@ export function autoGenerateEpaperEdition(
     const chunk = takeByStrictBudget(predicate, targetBudget, hardCapBudget, 3, 9, false)
     if (chunk.length === 0) return
 
-    // পাতা ৩ থেকে বিস্তারিত নিউজ শুরু হবে (কারণ পাতা ১ ও ২ ভিজ্যুয়াল সূচি)
     const assignedPageNum = detailPages.length + 3
     usedTitles.add(title)
-    pageBuckets.push(chunk)
 
     chunk.forEach((p, idx) => {
       if (!postToDetailLoc.has(p.id)) {
@@ -686,6 +746,7 @@ export function autoGenerateEpaperEdition(
           colSpan: idx === 0 ? 5 : idx === 1 || idx === 2 ? 3 : 2,
           highlightColor: idx === 2 ? (layout === 'editorial' ? 'amber' : 'sky') : 'none',
           includeHighlights: idx === 0,
+          isHeadlineOnly: false,
           assignedColumnNumber: col,
         })
       }),
@@ -704,14 +765,12 @@ export function autoGenerateEpaperEdition(
     7000
   )
 
-  // পাতা ৪: জাতীয় ও রাজনীতি
   if (maxTotalPages >= 4) {
     addDetailPage('জাতীয় ও রাজনীতি', 'news', (p) =>
       /জাতীয়|রাজনীতি|সারাদেশ|আইন|আদালত|পরিবহন|নির্বাচন/i.test(p.category || '')
     )
   }
 
-  // পাতা ৫: সম্পাদকীয় ও অর্থনীতি
   if (maxTotalPages >= 5) {
     addDetailPage(
       'সম্পাদকীয় ও মতামত',
@@ -725,7 +784,6 @@ export function autoGenerateEpaperEdition(
     )
   }
 
-  // পাতা ৬: খেলা, সংস্কৃতি ও ফিচার
   if (maxTotalPages >= 6) {
     addDetailPage(
       'খেলা, সংস্কৃতি ও ফিচার',
@@ -737,7 +795,6 @@ export function autoGenerateEpaperEdition(
     )
   }
 
-  // বাকি সব নিউজ (বিশেষত সাপ্তাহিক ৭ দিন ও মাসিক ৩০ দিনের সব নিউজ কাভার করতে)
   const extraSectionTitles = [
     'বাংলার মুখ / সারাদেশ',
     'বিশেষ প্রতিবেদন',
@@ -780,7 +837,6 @@ export function autoGenerateEpaperEdition(
     usedTitles.add(sectionTitle)
 
     const assignedPageNum = detailPages.length + 3
-    pageBuckets.push(chunk)
     chunk.forEach((p, idx) => {
       if (!postToDetailLoc.has(p.id)) {
         postToDetailLoc.set(p.id, {
@@ -803,16 +859,15 @@ export function autoGenerateEpaperEdition(
           colSpan: idx === 0 ? 5 : idx === 1 || idx === 2 ? 3 : 2,
           highlightColor: idx === 2 ? 'rose' : 'none',
           includeHighlights: idx === 0,
+          isHeadlineOnly: false,
           assignedColumnNumber: col,
         })
       }),
     })
   }
 
-  // যদি বিস্তারিত পাতা একদমই কম থাকে, অন্তত পাতা ৩ নিশ্চিত করা
   if (detailPages.length === 0 && pool.length > 0) {
     const fallbackChunk = pool.slice(0, 6)
-    pageBuckets.push(fallbackChunk)
     fallbackChunk.forEach((p, idx) => {
       postToDetailLoc.set(p.id, {
         page: 3,
@@ -830,13 +885,13 @@ export function autoGenerateEpaperEdition(
           span: idx === 0 ? 'lead' : idx === 1 ? 'second-lead' : 'normal',
           colSpan: idx === 0 ? 5 : idx === 1 ? 3 : 2,
           includeHighlights: idx === 0,
+          isHeadlineOnly: false,
           assignedColumnNumber: estimateDetailColumn(idx, fallbackChunk.length),
         })
       ),
     })
   }
 
-  // শেষ বিস্তারিত পাতাকে 'back' লেআউট হিসেবে চিহ্নিত করা
   if (detailPages.length > 1) {
     const lastIdx = detailPages.length - 1
     detailPages[lastIdx] = {
@@ -849,15 +904,16 @@ export function autoGenerateEpaperEdition(
     }
   }
 
-  // ==================== পাতা ১ ও পাতা ২: শুধু ছবি, ছবির ক্রেডিট, ক্যাটাগরি, মূল শিরোনাম ও পৃষ্ঠা/কলাম সূচি ====================
-  // সবচেয়ে আপডেট নিউজটি প্রথম পেজের লিড হিসেবে প্রথমেই থাকবে
-  const latestLead = pool[0]
-  const restPool = pool.slice(1)
+  // পাতা ১ ও ২-এ শুধুমাত্র সেই নিউজগুলোই দেখানো হবে যেগুলোর বিস্তারিত পাতা ৩+ এ আছে
+  const detailedPool = pool.filter((p) => postToDetailLoc.has(p.id))
+  const visualSource = detailedPool.length >= 4 ? detailedPool : pool
+
+  const latestLead = visualSource[0]
+  const restPool = visualSource.slice(1)
   const restWithImg = restPool.filter((p) => Boolean(p.image_url))
   const restWithoutImg = restPool.filter((p) => !p.image_url)
   const orderedVisualRest = [...restWithImg, ...restWithoutImg]
 
-  // পাতা ১-এর জন্য: ১টি বড় লিড + ৩টি সাইড কার্ড + ৮টি গ্রিড কার্ড (মোট ১২টি, যা সম্পূর্ণ সারিতে বসে ফাঁকা জায়গা ছাড়াই)
   const page1Posts = latestLead
     ? [latestLead, ...orderedVisualRest.slice(0, 11)]
     : orderedVisualRest.slice(0, 12)
@@ -865,11 +921,10 @@ export function autoGenerateEpaperEdition(
   const page1Ids = new Set(page1Posts.map((p) => p.id))
   const remainingForPage2 = orderedVisualRest.filter((p) => !page1Ids.has(p.id))
 
-  // পাতা ২-এর জন্য: পরবর্তী ১২টি (অথবা ৮টি) নিউজ — একইভাবে ফাঁকা জায়গাবিহীন কলাম/সারি প্লটে
   const page2Posts =
     remainingForPage2.length >= 4
       ? remainingForPage2.slice(0, 12)
-      : [...remainingForPage2, ...orderedVisualRest].slice(0, Math.min(8, pool.length))
+      : [...remainingForPage2, ...orderedVisualRest].slice(0, Math.min(8, visualSource.length))
 
   const toVisualShowcaseItem = (
     p: Post,
@@ -907,7 +962,7 @@ export function autoGenerateEpaperEdition(
   const frontPage2: EpaperPage = {
     id: `page-2-${Date.now() + 1}`,
     pageNumber: 2,
-    sectionTitle: 'দ্বিতীয় পাতা (প্রথম পাতার পর)',
+    sectionTitle: 'দ্বিতীয় পাতা (সংবাদ সূচি)',
     layout: 'front',
     pageMode: 'dynamic',
     items: page2Posts.map((p, idx) => {
@@ -1018,7 +1073,7 @@ export async function getEpaperIndex(includeDrafts = false): Promise<EpaperIndex
               : r.id.startsWith('monthly')
                 ? 'monthly'
                 : 'daily',
-            editionLabel: r.edition_name || meta?.editionLabel || 'প্রথম সংস্করণ',
+            editionLabel: r.edition_name || meta?.editionLabel || 'দৈনিক সংস্করণ',
             templateId: meta?.templateId || 'prothom-alo',
             pageCount: r.page_count || meta?.pageCount || 6,
             isPublished: meta?.isPublished ?? true,
@@ -1057,7 +1112,7 @@ export async function getEpaperEdition(id: string): Promise<EpaperEdition | null
             : r.id.startsWith('monthly')
               ? 'monthly'
               : 'daily',
-          editionLabel: r.edition_name || backup?.editionLabel || 'প্রথম সংস্করণ',
+          editionLabel: r.edition_name || backup?.editionLabel || 'দৈনিক সংস্করণ',
           volumeLabel: backup?.volumeLabel || 'বর্ষ ১ • সংখ্যা ১',
           templateId: r.template_id || backup?.templateId || 'prothom-alo',
           tagline: backup?.tagline || 'সত্য, বস্তুনিষ্ঠ ও দায়িত্বশীল ক্যাম্পাস সাংবাদিকতা',
